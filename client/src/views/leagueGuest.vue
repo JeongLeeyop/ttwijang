@@ -466,7 +466,16 @@ export default class extends Vue {
   }
 
   private onDragStart(e: TouchEvent | MouseEvent): void {
-    this.fromHandle = !!(e.target as HTMLElement).closest('.league-section-handle');
+    const target = e.target as HTMLElement;
+    this.fromHandle = !!target.closest('.league-section-handle');
+    const fromContent = !!target.closest('.league-section-content');
+
+    // 펼쳐진 상태에서 콘텐츠 영역을 터치한 경우, 패널 드래그 대신
+    // 네이티브 스크롤이 동작하도록 드래그를 시작하지 않는다.
+    if (this.isExpanded && fromContent && !this.fromHandle) {
+      return;
+    }
+
     this.isDragging = true;
     this.touchMoveIntent = this.fromHandle ? 'vertical' : 'unknown';
     this.dragStartY = 'touches' in e ? e.touches[0].clientY : e.clientY;

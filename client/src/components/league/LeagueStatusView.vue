@@ -55,6 +55,7 @@
               <td class="rank-cell">
                 <span class="rank-number">{{ index + 1 }}</span>
                 <img :src="team.logo" :alt="team.name" class="team-mini-logo">
+                <span class="team-name">{{ team.name }}</span>
               </td>
               <td class="points">{{ team.points }}</td>
               <td>{{ team.wins }}</td>
