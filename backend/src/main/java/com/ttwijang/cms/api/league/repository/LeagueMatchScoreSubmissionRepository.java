@@ -13,6 +13,11 @@ public interface LeagueMatchScoreSubmissionRepository extends JpaRepository<Leag
 
     List<LeagueMatchScoreSubmission> findByMatchUid(String matchUid);
 
+    /**
+     * 여러 경기의 점수 제출 내역 일괄 조회 (N+1 방지용)
+     */
+    List<LeagueMatchScoreSubmission> findByMatchUidIn(List<String> matchUids);
+
     Optional<LeagueMatchScoreSubmission> findByMatchUidAndTeamUid(String matchUid, String teamUid);
 
     void deleteByMatchUid(String matchUid);

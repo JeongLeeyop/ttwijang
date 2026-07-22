@@ -21,6 +21,11 @@ public interface LeagueTeamRepository extends JpaRepository<LeagueTeam, String>,
 
     List<LeagueTeam> findByTeamUid(String teamUid);
 
+    /**
+     * 여러 팀의 리그 참가 전적 일괄 조회 (N+1 방지용)
+     */
+    List<LeagueTeam> findByTeamUidIn(List<String> teamUids);
+
     @Query("SELECT lt FROM LeagueTeam lt WHERE lt.leagueUid = :leagueUid ORDER BY lt.points DESC, lt.goalDifference DESC, lt.goalsFor DESC")
     List<LeagueTeam> findByLeagueUidOrderByRanking(@Param("leagueUid") String leagueUid);
 

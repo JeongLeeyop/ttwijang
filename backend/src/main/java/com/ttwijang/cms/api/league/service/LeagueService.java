@@ -7,8 +7,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
@@ -37,6 +39,7 @@ import com.ttwijang.cms.entity.LeagueMatch;
 import com.ttwijang.cms.entity.LeagueMatchApplication;
 import com.ttwijang.cms.entity.LeagueMatchScoreSubmission;
 import com.ttwijang.cms.entity.LeagueTeam;
+import com.ttwijang.cms.entity.MannerRating;
 import com.ttwijang.cms.entity.MatchConfig;
 import com.ttwijang.cms.entity.Notification;
 import com.ttwijang.cms.entity.Team;
@@ -165,12 +168,12 @@ public class LeagueService {
         
         List<LeagueMatch> matches = leagueMatchRepository.findByLeagueUidAndMatchDateBetween(
                 leagueUid, startDate, endDate);
-        
-        return matches.stream()
+
+        List<LeagueMatch> sorted = matches.stream()
                 .sorted(Comparator.comparing(LeagueMatch::getMatchDate, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(LeagueMatch::getMatchTime, Comparator.nullsLast(Comparator.naturalOrder())))
-                .map(this::toMatchResponse)
                 .collect(Collectors.toList());
+        return toMatchResponses(sorted, null);
     }
 
     /**
@@ -186,11 +189,11 @@ public class LeagueService {
      */
     @Transactional(readOnly = true)
     public List<LeagueDto.MatchResponse> getAllLeagueMatches(String leagueUid, String currentUserUid) {
-        return leagueMatchRepository.findByLeagueUid(leagueUid).stream()
+        List<LeagueMatch> sorted = leagueMatchRepository.findByLeagueUid(leagueUid).stream()
                 .sorted(Comparator.comparing(LeagueMatch::getMatchDate, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(LeagueMatch::getMatchTime, Comparator.nullsLast(Comparator.naturalOrder())))
-                .map(match -> toMatchResponse(match, currentUserUid))
                 .collect(Collectors.toList());
+        return toMatchResponses(sorted, currentUserUid);
     }
 
     /**
@@ -201,9 +204,7 @@ public class LeagueService {
         List<LeagueMatch> matches = leagueMatchRepository.findScheduledByLeagueUid(
                 leagueUid, PageRequest.of(0, limit));
 
-        return matches.stream()
-                .map(this::toMatchResponse)
-                .collect(Collectors.toList());
+        return toMatchResponses(matches, null);
     }
 
     /**
@@ -227,10 +228,8 @@ public class LeagueService {
     public List<LeagueDto.MatchResponse> getRecentResults(String leagueUid, int limit) {
         List<LeagueMatch> matches = leagueMatchRepository.findCompletedMatchesByLeagueUid(
                 leagueUid, PageRequest.of(0, limit));
-        
-        return matches.stream()
-                .map(this::toMatchResponse)
-                .collect(Collectors.toList());
+
+        return toMatchResponses(matches, null);
     }
 
     /**
@@ -994,135 +993,188 @@ public class LeagueService {
     }
 
     private LeagueDto.MatchResponse toMatchResponse(LeagueMatch match, String currentUserUid) {
-        Team homeTeam = teamRepository.findByUid(match.getHomeTeamUid()).orElse(null);
-        Team awayTeam = teamRepository.findByUid(match.getAwayTeamUid()).orElse(null);
-        League league = leagueRepository.findByUid(match.getLeagueUid()).orElse(null);
-
-        // 참여자 명단 (APPROVED 신청자)
-        List<LeagueMatchApplication> approvedApps = leagueMatchApplicationRepository
-                .findByLeagueMatchUidAndStatus(match.getUid(), LeagueMatchApplication.ApplicationStatus.APPROVED);
-        List<LeagueDto.LeagueMatchParticipant> participants = approvedApps.stream()
-                .map(app -> {
-                    User u = userRepository.findById(app.getUserUid()).orElse(null);
-                    Team t = teamRepository.findByUid(app.getTeamUid()).orElse(null);
-                    return LeagueDto.LeagueMatchParticipant.builder()
-                            .uid(app.getUserUid())
-                            .name(u != null ? u.getActualName() : "알 수 없음")
-                            .teamUid(app.getTeamUid())
-                            .teamName(t != null ? t.getName() : "")
-                            .profileImageUrl(u != null ? u.getProfileImageUrl() : null)
-                            .build();
-                })
-                .collect(Collectors.toList());
-
-        boolean alreadyApplied = false;
-        boolean hasRatedManner = false;
-        boolean isTeamOwner = false;
-        String myTeamUid = null;
-        if (currentUserUid != null && !currentUserUid.isEmpty()) {
-            alreadyApplied = leagueMatchApplicationRepository
-                    .existsByLeagueMatchUidAndUserUidAndStatus(
-                            match.getUid(), currentUserUid,
-                            LeagueMatchApplication.ApplicationStatus.APPROVED);
-            hasRatedManner = mannerRatingRepository
-                    .existsByMatchUidAndRaterUserUid(match.getUid(), currentUserUid);
-            // 홈팀/원정팀의 OWNER 또는 MANAGER 여부 확인
-            isTeamOwner = isTeamManagerOrOwner(homeTeam, currentUserUid)
-                    || isTeamManagerOrOwner(awayTeam, currentUserUid);
-            // 사용자가 소속된 팀 확인 (홈팀 또는 원정팀)
-            if (teamMemberRepository.existsByTeamUidAndUserUidAndStatus(
-                    match.getHomeTeamUid(), currentUserUid, TeamMember.MemberStatus.APPROVED)) {
-                myTeamUid = match.getHomeTeamUid();
-            } else if (teamMemberRepository.existsByTeamUidAndUserUidAndStatus(
-                    match.getAwayTeamUid(), currentUserUid, TeamMember.MemberStatus.APPROVED)) {
-                myTeamUid = match.getAwayTeamUid();
-            }
-        }
-
-        int[] homeRecord = getTeamTotalRecord(match.getHomeTeamUid());
-        int[] awayRecord = getTeamTotalRecord(match.getAwayTeamUid());
-
-        Double homeTeamAverageAge = calculateAverageAge(match.getHomeTeamUid());
-        Double awayTeamAverageAge = calculateAverageAge(match.getAwayTeamUid());
-
-        // 점수 제출 정보
-        List<LeagueMatchScoreSubmission> submissions = leagueMatchScoreSubmissionRepository.findByMatchUid(match.getUid());
-        LeagueMatchScoreSubmission homeSub = submissions.stream()
-                .filter(s -> s.getTeamUid().equals(match.getHomeTeamUid())).findFirst().orElse(null);
-        LeagueMatchScoreSubmission awaySub = submissions.stream()
-                .filter(s -> s.getTeamUid().equals(match.getAwayTeamUid())).findFirst().orElse(null);
-
-        LeagueDto.ScoreSubmissionInfo homeSubmissionInfo = homeSub == null ? null
-                : LeagueDto.ScoreSubmissionInfo.builder()
-                        .teamUid(homeSub.getTeamUid()).homeScore(homeSub.getHomeScore())
-                        .awayScore(homeSub.getAwayScore()).submittedByUid(homeSub.getSubmittedByUid()).build();
-        LeagueDto.ScoreSubmissionInfo awaySubmissionInfo = awaySub == null ? null
-                : LeagueDto.ScoreSubmissionInfo.builder()
-                        .teamUid(awaySub.getTeamUid()).homeScore(awaySub.getHomeScore())
-                        .awayScore(awaySub.getAwayScore()).submittedByUid(awaySub.getSubmittedByUid()).build();
-
-        boolean myTeamSubmitted = false;
-        if (currentUserUid != null && !currentUserUid.isEmpty()) {
-            myTeamSubmitted = submissions.stream().anyMatch(s -> {
-                boolean isHomeMember = teamMemberRepository.existsByTeamUidAndUserUidAndStatus(
-                        match.getHomeTeamUid(), currentUserUid, TeamMember.MemberStatus.APPROVED);
-                boolean isAwayMember = teamMemberRepository.existsByTeamUidAndUserUidAndStatus(
-                        match.getAwayTeamUid(), currentUserUid, TeamMember.MemberStatus.APPROVED);
-                return (isHomeMember && s.getTeamUid().equals(match.getHomeTeamUid()))
-                        || (isAwayMember && s.getTeamUid().equals(match.getAwayTeamUid()));
-            });
-        }
-
-        return LeagueDto.MatchResponse.builder()
-                .uid(match.getUid())
-                .leagueUid(match.getLeagueUid())
-                .leagueName(league != null ? league.getName() : "")
-                .leagueStatus(league != null ? league.getStatus() : null)
-                .homeTeamUid(match.getHomeTeamUid())
-                .homeTeamName(homeTeam != null ? homeTeam.getName() : "")
-                .homeTeamLogoUrl(homeTeam != null ? homeTeam.getLogoFileUid() : null)
-                .awayTeamUid(match.getAwayTeamUid())
-                .awayTeamName(awayTeam != null ? awayTeam.getName() : "")
-                .awayTeamLogoUrl(awayTeam != null ? awayTeam.getLogoFileUid() : null)
-                .matchDate(match.getMatchDate())
-                .matchTime(match.getMatchTime())
-                .durationMinutes(match.getDurationMinutes())
-                .stadiumName(match.getStadiumName())
-                .stadiumAddress(match.getStadiumAddress())
-                .homeScore(match.getHomeScore())
-                .awayScore(match.getAwayScore())
-                .status(match.getStatus())
-                .round(match.getRound())
-                .alreadyApplied(alreadyApplied)
-                .hasRatedManner(hasRatedManner)
-                .isTeamOwner(isTeamOwner)
-                .myTeamUid(myTeamUid)
-                .participants(participants)
-                .homeTeamHomeStadium(homeTeam != null ? homeTeam.getHomeStadium() : null)
-                .homeTeamMemberCount(homeTeam != null ? homeTeam.getMemberCount() : null)
-                .homeTeamTotalWins(homeRecord[0])
-                .homeTeamTotalDraws(homeRecord[1])
-                .homeTeamTotalLosses(homeRecord[2])
-                .awayTeamHomeStadium(awayTeam != null ? awayTeam.getHomeStadium() : null)
-                .awayTeamMemberCount(awayTeam != null ? awayTeam.getMemberCount() : null)
-                .awayTeamTotalWins(awayRecord[0])
-                .awayTeamTotalDraws(awayRecord[1])
-                .awayTeamTotalLosses(awayRecord[2])
-                .homeTeamAverageAge(homeTeamAverageAge)
-                .awayTeamAverageAge(awayTeamAverageAge)
-                .homeSubmission(homeSubmissionInfo)
-                .awaySubmission(awaySubmissionInfo)
-                .myTeamSubmitted(myTeamSubmitted)
-                .build();
+        return toMatchResponses(Collections.singletonList(match), currentUserUid).get(0);
     }
 
-    private Double calculateAverageAge(String teamUid) {
-        List<TeamMember> members = teamMemberRepository.findByTeamUidAndStatus(
-                teamUid, TeamMember.MemberStatus.APPROVED);
+    /**
+     * 경기 목록을 응답 DTO로 변환 (배치 조회로 N+1 방지)
+     * 경기 수와 무관하게 고정된 수의 쿼리만 실행된다.
+     */
+    private List<LeagueDto.MatchResponse> toMatchResponses(List<LeagueMatch> matches, String currentUserUid) {
+        if (matches.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        Set<String> teamUidSet = new HashSet<>();
+        Set<String> matchUidSet = new HashSet<>();
+        for (LeagueMatch match : matches) {
+            teamUidSet.add(match.getHomeTeamUid());
+            teamUidSet.add(match.getAwayTeamUid());
+            matchUidSet.add(match.getUid());
+        }
+        List<String> teamUids = new ArrayList<>(teamUidSet);
+        List<String> matchUids = new ArrayList<>(matchUidSet);
+
+        Map<String, League> leagueMap = matches.stream()
+                .map(LeagueMatch::getLeagueUid)
+                .distinct()
+                .map(leagueUid -> leagueRepository.findByUid(leagueUid).orElse(null))
+                .filter(league -> league != null)
+                .collect(Collectors.toMap(League::getUid, league -> league));
+
+        Map<String, Team> teamMap = teamRepository.findAllById(teamUids).stream()
+                .collect(Collectors.toMap(Team::getUid, team -> team));
+
+        List<LeagueMatchApplication> approvedApps = leagueMatchApplicationRepository
+                .findByLeagueMatchUidInAndStatus(matchUids, LeagueMatchApplication.ApplicationStatus.APPROVED);
+        Map<String, List<LeagueMatchApplication>> appsByMatch = approvedApps.stream()
+                .collect(Collectors.groupingBy(LeagueMatchApplication::getLeagueMatchUid));
+
+        List<String> participantUserUids = approvedApps.stream()
+                .map(LeagueMatchApplication::getUserUid).distinct().collect(Collectors.toList());
+        Map<String, User> participantUserMap = participantUserUids.isEmpty() ? Collections.emptyMap()
+                : userRepository.findAllById(participantUserUids).stream()
+                        .collect(Collectors.toMap(User::getUid, u -> u));
+
+        List<LeagueTeam> leagueTeams = leagueTeamRepository.findByTeamUidIn(teamUids);
+        Map<String, List<LeagueTeam>> leagueTeamsByTeam = leagueTeams.stream()
+                .collect(Collectors.groupingBy(LeagueTeam::getTeamUid));
+
+        List<TeamMember> approvedMembers = teamMemberRepository
+                .findByTeamUidInAndStatus(teamUids, TeamMember.MemberStatus.APPROVED);
+        Map<String, List<TeamMember>> membersByTeam = approvedMembers.stream()
+                .collect(Collectors.groupingBy(TeamMember::getTeamUid));
+
+        List<LeagueMatchScoreSubmission> submissions = leagueMatchScoreSubmissionRepository.findByMatchUidIn(matchUids);
+        Map<String, List<LeagueMatchScoreSubmission>> submissionsByMatch = submissions.stream()
+                .collect(Collectors.groupingBy(LeagueMatchScoreSubmission::getMatchUid));
+
+        boolean hasUser = currentUserUid != null && !currentUserUid.isEmpty();
+        Set<String> ratedMatchUids = hasUser
+                ? mannerRatingRepository.findByRaterUserUidAndMatchUidIn(currentUserUid, matchUids).stream()
+                        .map(MannerRating::getMatchUid).collect(Collectors.toSet())
+                : Collections.emptySet();
+
         LocalDate today = LocalDate.now();
+        List<LeagueDto.MatchResponse> responses = new ArrayList<>();
+        for (LeagueMatch match : matches) {
+            Team homeTeam = teamMap.get(match.getHomeTeamUid());
+            Team awayTeam = teamMap.get(match.getAwayTeamUid());
+            League league = leagueMap.get(match.getLeagueUid());
+
+            List<LeagueMatchApplication> matchApps = appsByMatch.getOrDefault(match.getUid(), Collections.emptyList());
+            List<LeagueDto.LeagueMatchParticipant> participants = matchApps.stream()
+                    .map(app -> {
+                        User u = participantUserMap.get(app.getUserUid());
+                        Team t = teamMap.get(app.getTeamUid());
+                        return LeagueDto.LeagueMatchParticipant.builder()
+                                .uid(app.getUserUid())
+                                .name(u != null ? u.getActualName() : "알 수 없음")
+                                .teamUid(app.getTeamUid())
+                                .teamName(t != null ? t.getName() : "")
+                                .profileImageUrl(u != null ? u.getProfileImageUrl() : null)
+                                .build();
+                    })
+                    .collect(Collectors.toList());
+
+            List<TeamMember> homeMembers = membersByTeam.getOrDefault(match.getHomeTeamUid(), Collections.emptyList());
+            List<TeamMember> awayMembers = membersByTeam.getOrDefault(match.getAwayTeamUid(), Collections.emptyList());
+
+            boolean alreadyApplied = false;
+            boolean hasRatedManner = false;
+            boolean isTeamOwner = false;
+            String myTeamUid = null;
+            if (hasUser) {
+                alreadyApplied = matchApps.stream().anyMatch(a -> a.getUserUid().equals(currentUserUid));
+                hasRatedManner = ratedMatchUids.contains(match.getUid());
+                isTeamOwner = isTeamManagerOrOwner(homeTeam, currentUserUid, homeMembers)
+                        || isTeamManagerOrOwner(awayTeam, currentUserUid, awayMembers);
+                if (homeMembers.stream().anyMatch(m -> m.getUserUid().equals(currentUserUid))) {
+                    myTeamUid = match.getHomeTeamUid();
+                } else if (awayMembers.stream().anyMatch(m -> m.getUserUid().equals(currentUserUid))) {
+                    myTeamUid = match.getAwayTeamUid();
+                }
+            }
+
+            int[] homeRecord = sumRecord(leagueTeamsByTeam.getOrDefault(match.getHomeTeamUid(), Collections.emptyList()));
+            int[] awayRecord = sumRecord(leagueTeamsByTeam.getOrDefault(match.getAwayTeamUid(), Collections.emptyList()));
+
+            Double homeTeamAverageAge = averageAge(homeMembers, today);
+            Double awayTeamAverageAge = averageAge(awayMembers, today);
+
+            List<LeagueMatchScoreSubmission> matchSubmissions = submissionsByMatch.getOrDefault(match.getUid(), Collections.emptyList());
+            LeagueMatchScoreSubmission homeSub = matchSubmissions.stream()
+                    .filter(s -> s.getTeamUid().equals(match.getHomeTeamUid())).findFirst().orElse(null);
+            LeagueMatchScoreSubmission awaySub = matchSubmissions.stream()
+                    .filter(s -> s.getTeamUid().equals(match.getAwayTeamUid())).findFirst().orElse(null);
+
+            LeagueDto.ScoreSubmissionInfo homeSubmissionInfo = homeSub == null ? null
+                    : LeagueDto.ScoreSubmissionInfo.builder()
+                            .teamUid(homeSub.getTeamUid()).homeScore(homeSub.getHomeScore())
+                            .awayScore(homeSub.getAwayScore()).submittedByUid(homeSub.getSubmittedByUid()).build();
+            LeagueDto.ScoreSubmissionInfo awaySubmissionInfo = awaySub == null ? null
+                    : LeagueDto.ScoreSubmissionInfo.builder()
+                            .teamUid(awaySub.getTeamUid()).homeScore(awaySub.getHomeScore())
+                            .awayScore(awaySub.getAwayScore()).submittedByUid(awaySub.getSubmittedByUid()).build();
+
+            boolean myTeamSubmitted = false;
+            if (hasUser) {
+                boolean isHomeMember = homeMembers.stream().anyMatch(m -> m.getUserUid().equals(currentUserUid));
+                boolean isAwayMember = awayMembers.stream().anyMatch(m -> m.getUserUid().equals(currentUserUid));
+                myTeamSubmitted = matchSubmissions.stream().anyMatch(s ->
+                        (isHomeMember && s.getTeamUid().equals(match.getHomeTeamUid()))
+                                || (isAwayMember && s.getTeamUid().equals(match.getAwayTeamUid())));
+            }
+
+            responses.add(LeagueDto.MatchResponse.builder()
+                    .uid(match.getUid())
+                    .leagueUid(match.getLeagueUid())
+                    .leagueName(league != null ? league.getName() : "")
+                    .leagueStatus(league != null ? league.getStatus() : null)
+                    .homeTeamUid(match.getHomeTeamUid())
+                    .homeTeamName(homeTeam != null ? homeTeam.getName() : "")
+                    .homeTeamLogoUrl(homeTeam != null ? homeTeam.getLogoFileUid() : null)
+                    .awayTeamUid(match.getAwayTeamUid())
+                    .awayTeamName(awayTeam != null ? awayTeam.getName() : "")
+                    .awayTeamLogoUrl(awayTeam != null ? awayTeam.getLogoFileUid() : null)
+                    .matchDate(match.getMatchDate())
+                    .matchTime(match.getMatchTime())
+                    .durationMinutes(match.getDurationMinutes())
+                    .stadiumName(match.getStadiumName())
+                    .stadiumAddress(match.getStadiumAddress())
+                    .homeScore(match.getHomeScore())
+                    .awayScore(match.getAwayScore())
+                    .status(match.getStatus())
+                    .round(match.getRound())
+                    .alreadyApplied(alreadyApplied)
+                    .hasRatedManner(hasRatedManner)
+                    .isTeamOwner(isTeamOwner)
+                    .myTeamUid(myTeamUid)
+                    .participants(participants)
+                    .homeTeamHomeStadium(homeTeam != null ? homeTeam.getHomeStadium() : null)
+                    .homeTeamMemberCount(homeTeam != null ? homeTeam.getMemberCount() : null)
+                    .homeTeamTotalWins(homeRecord[0])
+                    .homeTeamTotalDraws(homeRecord[1])
+                    .homeTeamTotalLosses(homeRecord[2])
+                    .awayTeamHomeStadium(awayTeam != null ? awayTeam.getHomeStadium() : null)
+                    .awayTeamMemberCount(awayTeam != null ? awayTeam.getMemberCount() : null)
+                    .awayTeamTotalWins(awayRecord[0])
+                    .awayTeamTotalDraws(awayRecord[1])
+                    .awayTeamTotalLosses(awayRecord[2])
+                    .homeTeamAverageAge(homeTeamAverageAge)
+                    .awayTeamAverageAge(awayTeamAverageAge)
+                    .homeSubmission(homeSubmissionInfo)
+                    .awaySubmission(awaySubmissionInfo)
+                    .myTeamSubmitted(myTeamSubmitted)
+                    .build());
+        }
+        return responses;
+    }
+
+    private Double averageAge(List<TeamMember> members, LocalDate today) {
         List<Integer> ages = new ArrayList<>();
         for (TeamMember member : members) {
-            User u = userRepository.findById(member.getUserUid()).orElse(null);
+            User u = member.getUser();
             if (u != null && u.getBirth() != null) {
                 ages.add(Period.between(u.getBirth(), today).getYears());
             }
@@ -1138,6 +1190,15 @@ public class LeagueService {
                 .map(m -> m.getRole() == TeamMember.MemberRole.OWNER
                         || m.getRole() == TeamMember.MemberRole.MANAGER)
                 .orElse(false);
+    }
+
+    private boolean isTeamManagerOrOwner(Team team, String userUid, List<TeamMember> teamMembers) {
+        if (team == null || userUid == null) return false;
+        if (userUid.equals(team.getOwnerUid())) return true;
+        return teamMembers.stream()
+                .filter(m -> m.getUserUid().equals(userUid))
+                .anyMatch(m -> m.getRole() == TeamMember.MemberRole.OWNER
+                        || m.getRole() == TeamMember.MemberRole.MANAGER);
     }
 
     /**
@@ -1264,10 +1325,9 @@ public class LeagueService {
         return java.time.LocalDateTime.now().isAfter(startAt);
     }
 
-    private int[] getTeamTotalRecord(String teamUid) {
-        List<com.ttwijang.cms.entity.LeagueTeam> leagueTeams = leagueTeamRepository.findByTeamUid(teamUid);
+    private int[] sumRecord(List<LeagueTeam> leagueTeams) {
         int wins = 0, draws = 0, losses = 0;
-        for (com.ttwijang.cms.entity.LeagueTeam lt : leagueTeams) {
+        for (LeagueTeam lt : leagueTeams) {
             wins += lt.getWins() != null ? lt.getWins() : 0;
             draws += lt.getDraws() != null ? lt.getDraws() : 0;
             losses += lt.getLosses() != null ? lt.getLosses() : 0;

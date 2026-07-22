@@ -152,6 +152,7 @@
               type="checkbox"
             />
             <label for="term1">전체동의</label>
+            <a class="term-view-link" href="/terms" target="_blank" rel="noopener">이용약관 보기</a>
           </div>
           <div class="term-item">
             <input
@@ -168,6 +169,7 @@
               type="checkbox"
             />
             <label for="term3">개인정보 수집 및 이용 동의 (필수)</label>
+            <a class="term-view-link" href="/privacy" target="_blank" rel="noopener">보기</a>
           </div>
           <div class="term-item">
             <input
@@ -176,6 +178,7 @@
               type="checkbox"
             />
             <label for="term4">개인정보 제3자 제공 동의 (필수)</label>
+            <a class="term-view-link" href="/privacy" target="_blank" rel="noopener">보기</a>
           </div>
           <div class="term-item">
             <input

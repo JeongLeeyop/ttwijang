@@ -24,6 +24,16 @@
       </div>
 
       <div class="welcome-text">Welcome!</div>
+
+      <div class="login-footer-links">
+        <router-link to="/business-info">사업자정보</router-link>
+        <span class="dot">·</span>
+        <router-link to="/terms">이용약관</router-link>
+        <span class="dot">·</span>
+        <router-link to="/privacy">개인정보처리방침</router-link>
+        <span class="dot">·</span>
+        <router-link to="/refund-policy">환불정책</router-link>
+      </div>
     </div>
   </div>
 </template>
@@ -137,6 +147,27 @@ export default class extends Vue {
   /* eslint-enable */
 }
 </script>
+
+<style scoped>
+.login-footer-links {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.6);
+  padding: 16px 20px;
+}
+
+.login-footer-links a {
+  color: rgba(255, 255, 255, 0.75);
+  text-decoration: none;
+}
+
+.login-footer-links .dot {
+  margin: 0 6px;
+  color: rgba(255, 255, 255, 0.35);
+}
+</style>
 
 <style scoped lang="scss">
 @font-face {

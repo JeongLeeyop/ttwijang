@@ -21,6 +21,12 @@ public interface LeagueMatchApplicationRepository extends JpaRepository<LeagueMa
     List<LeagueMatchApplication> findByLeagueMatchUidAndStatus(
             String leagueMatchUid, LeagueMatchApplication.ApplicationStatus status);
 
+    /**
+     * 여러 경기의 승인된 참가자 일괄 조회 (N+1 방지용)
+     */
+    List<LeagueMatchApplication> findByLeagueMatchUidInAndStatus(
+            List<String> leagueMatchUids, LeagueMatchApplication.ApplicationStatus status);
+
     List<LeagueMatchApplication> findByUserUidOrderByCreatedDateDesc(String userUid);
 
     void deleteByLeagueMatchUidIn(List<String> leagueMatchUids);

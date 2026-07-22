@@ -23,6 +23,12 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, String>,
 
     List<TeamMember> findByTeamUidAndStatus(String teamUid, TeamMember.MemberStatus status);
 
+    /**
+     * 여러 팀의 특정 상태 멤버 일괄 조회 (N+1 방지용, user 즉시 로딩)
+     */
+    @EntityGraph(attributePaths = {"user"})
+    List<TeamMember> findByTeamUidInAndStatus(List<String> teamUids, TeamMember.MemberStatus status);
+
     List<TeamMember> findByTeamUidAndStatusIn(String teamUid, java.util.List<TeamMember.MemberStatus> statuses);
 
     @EntityGraph(attributePaths = {"user"})

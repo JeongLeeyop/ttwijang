@@ -324,6 +324,30 @@ export const constantRoutes: Array<RouteConfig> = [
 				component: () => import('@/views/about.vue'),
 			},
 			{
+				path: '/business-info',
+				name: 'BusinessInfo',
+				meta: { title: '사업자정보' },
+				component: () => import('@/views/businessInfo.vue'),
+			},
+			{
+				path: '/terms',
+				name: 'Terms',
+				meta: { title: '이용약관' },
+				component: () => import('@/views/terms.vue'),
+			},
+			{
+				path: '/privacy',
+				name: 'Privacy',
+				meta: { title: '개인정보처리방침' },
+				component: () => import('@/views/privacy.vue'),
+			},
+			{
+				path: '/refund-policy',
+				name: 'RefundPolicy',
+				meta: { title: '환불정책' },
+				component: () => import('@/views/refundPolicy.vue'),
+			},
+			{
 				path: '/team-settings',
 				name: 'TeamSettings',
 				meta: {

@@ -134,6 +134,34 @@
             <span class="menu-text">공지사항</span>
             <i class="el-icon-arrow-right"></i>
           </div>
+          <div class="menu-item" @click="navigateTo('business-info')">
+            <div class="menu-icon">
+              <i class="el-icon-office-building"></i>
+            </div>
+            <span class="menu-text">사업자정보</span>
+            <i class="el-icon-arrow-right"></i>
+          </div>
+          <div class="menu-item" @click="navigateTo('terms')">
+            <div class="menu-icon">
+              <i class="el-icon-document"></i>
+            </div>
+            <span class="menu-text">이용약관</span>
+            <i class="el-icon-arrow-right"></i>
+          </div>
+          <div class="menu-item" @click="navigateTo('privacy')">
+            <div class="menu-icon">
+              <i class="el-icon-lock"></i>
+            </div>
+            <span class="menu-text">개인정보처리방침</span>
+            <i class="el-icon-arrow-right"></i>
+          </div>
+          <div class="menu-item" @click="navigateTo('refund-policy')">
+            <div class="menu-icon">
+              <i class="el-icon-money"></i>
+            </div>
+            <span class="menu-text">환불정책</span>
+            <i class="el-icon-arrow-right"></i>
+          </div>
           <!-- 설정 — 미구현 (TODO)
           <div class="menu-item" @click="navigateTo('settings')">
             <div class="menu-icon">
@@ -414,6 +442,10 @@ export default class MyPage extends Vue {
       'sponsor-apply': 'SponsorApply',
       faq: 'Faq',
       notice: 'Notice',
+      'business-info': 'BusinessInfo',
+      terms: 'Terms',
+      privacy: 'Privacy',
+      'refund-policy': 'RefundPolicy',
     };
     const routeName = routeMap[name];
     if (routeName) {
