@@ -97,7 +97,7 @@ export default class UploadTeamMark extends Vue {
         const teamFormData = this.$store.state.teamCreation.formData;
         const completeTeamData = {
           ...teamFormData,
-          logo: this.teamMarkImage,
+          logo: `/api/attached-file/${uploadedFile.uid}`,
           logoFileUid: uploadedFile.uid,
         };
 
