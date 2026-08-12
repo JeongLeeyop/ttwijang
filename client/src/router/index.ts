@@ -372,6 +372,12 @@ export const constantRoutes: Array<RouteConfig> = [
 				component: () => import('@/views/refundPolicy.vue'),
 			},
 			{
+				path: '/service-info',
+				name: 'ServiceInfo',
+				meta: { title: '서비스 제공방법 및 제공기간' },
+				component: () => import('@/views/serviceInfo.vue'),
+			},
+			{
 				path: '/team-settings',
 				name: 'TeamSettings',
 				meta: {

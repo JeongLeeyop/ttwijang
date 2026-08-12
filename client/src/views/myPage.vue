@@ -162,6 +162,13 @@
             <span class="menu-text">환불정책</span>
             <i class="el-icon-arrow-right"></i>
           </div>
+          <div class="menu-item" @click="navigateTo('service-info')">
+            <div class="menu-icon">
+              <i class="el-icon-time"></i>
+            </div>
+            <span class="menu-text">서비스 제공방법 및 제공기간</span>
+            <i class="el-icon-arrow-right"></i>
+          </div>
           <!-- 설정 — 미구현 (TODO)
           <div class="menu-item" @click="navigateTo('settings')">
             <div class="menu-icon">
@@ -446,6 +453,7 @@ export default class MyPage extends Vue {
       terms: 'Terms',
       privacy: 'Privacy',
       'refund-policy': 'RefundPolicy',
+      'service-info': 'ServiceInfo',
     };
     const routeName = routeMap[name];
     if (routeName) {

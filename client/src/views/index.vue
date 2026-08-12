@@ -33,6 +33,8 @@
         <router-link to="/privacy">개인정보처리방침</router-link>
         <span class="dot">·</span>
         <router-link to="/refund-policy">환불정책</router-link>
+        <span class="dot">·</span>
+        <router-link to="/service-info">서비스 제공안내</router-link>
       </div>
     </div>
   </div>
