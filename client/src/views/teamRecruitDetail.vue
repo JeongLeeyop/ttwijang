@@ -276,6 +276,8 @@ export default class TeamRecruitDetail extends Vue {
         await joinTeamByInviteCode(this.invitationCode);
         Message.success('팀에 가입되었습니다!');
         this.$router.push('/team-dashboard');
+      } else if (this.team.monthlyFee > 0) {
+        this.$router.push({ name: 'CardRegister', query: { teamUid: this.team.uid } });
       } else {
         await joinTeam({
           teamUid: this.team.uid,

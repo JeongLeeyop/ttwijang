@@ -248,6 +248,22 @@ export const constantRoutes: Array<RouteConfig> = [
 				component: () => import('@/views/cashRefund.vue'),
 			},
 			{
+				path: '/card-register',
+				name: 'CardRegister',
+				meta: {
+					title: '정기결제 카드 등록',
+				},
+				component: () => import('@/views/cardRegister.vue'),
+			},
+			{
+				path: '/billing-result',
+				name: 'BillingResult',
+				meta: {
+					title: '카드 등록 결과',
+				},
+				component: () => import('@/views/billingResult.vue'),
+			},
+			{
 				path: '/payment/result',
 				name: 'PaymentResult',
 				meta: {

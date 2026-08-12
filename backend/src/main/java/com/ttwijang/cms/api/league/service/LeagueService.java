@@ -1222,15 +1222,26 @@ public class LeagueService {
 
         // 사용자의 소속 팀 — 홈팀 또는 원정팀 APPROVED 멤버 여부 확인
         String belongingTeamUid = null;
-        if (teamMemberRepository.existsByTeamUidAndUserUidAndStatus(
-                match.getHomeTeamUid(), userUid, TeamMember.MemberStatus.APPROVED)) {
+        TeamMember belongingMember = teamMemberRepository
+                .findByTeamUidAndUserUid(match.getHomeTeamUid(), userUid)
+                .filter(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED)
+                .orElse(null);
+        if (belongingMember != null) {
             belongingTeamUid = match.getHomeTeamUid();
-        } else if (teamMemberRepository.existsByTeamUidAndUserUidAndStatus(
-                match.getAwayTeamUid(), userUid, TeamMember.MemberStatus.APPROVED)) {
-            belongingTeamUid = match.getAwayTeamUid();
+        } else {
+            belongingMember = teamMemberRepository
+                    .findByTeamUidAndUserUid(match.getAwayTeamUid(), userUid)
+                    .filter(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED)
+                    .orElse(null);
+            if (belongingMember != null) {
+                belongingTeamUid = match.getAwayTeamUid();
+            }
         }
-        if (belongingTeamUid == null) {
+        if (belongingTeamUid == null || belongingMember == null) {
             throw new IllegalArgumentException("해당 경기에 참여하는 팀의 승인된 멤버만 신청할 수 있습니다.");
+        }
+        if (belongingMember.isFeeOverdue()) {
+            throw new IllegalArgumentException("월 회비 미납으로 리그 경기 신청이 제한되었습니다. 회비 납부 후 다시 시도해주세요.");
         }
 
         // 기존 신청 레코드가 있으면 상태 복원 (재신청)

@@ -59,6 +59,11 @@ public class TeamMember implements Serializable {
     @Column(length = 20)
     private MemberStatus status;
 
+    // 월 회비 미납 여부 — true면 리그 경기 신청 등 팀 이용이 제한됨 (monthlyFee가 없는 팀은 항상 false)
+    @Column(columnDefinition = "BOOLEAN DEFAULT false")
+    @Builder.Default
+    private boolean feeOverdue = false;
+
     // 가입 신청서 - 지역
     private String applicationRegion;
 
