@@ -240,6 +240,14 @@ export const constantRoutes: Array<RouteConfig> = [
 				component: () => import('@/views/cashHistory.vue'),
 			},
 			{
+				path: '/cash-refund',
+				name: 'CashRefund',
+				meta: {
+					title: '캐쉬 환불 신청',
+				},
+				component: () => import('@/views/cashRefund.vue'),
+			},
+			{
 				path: '/payment/result',
 				name: 'PaymentResult',
 				meta: {

@@ -12,6 +12,9 @@
           <button class="action-btn charge-btn" @click="goToCharge">
             충전하기
           </button>
+          <button class="action-btn refund-btn" @click="goToRefund">
+            환불 신청
+          </button>
         </div>
       </div>
 
@@ -240,12 +243,12 @@ export default class CashHistory extends Vue {
     return '+';
   }
 
-  private handleRefund(): void {
-    this.$message.info('캐쉬 환불 기능은 준비 중입니다.');
-  }
-
   private goToCharge(): void {
     this.$router.push({ name: 'CashCharge' });
+  }
+
+  private goToRefund(): void {
+    this.$router.push({ name: 'CashRefund' });
   }
 }
 </script>

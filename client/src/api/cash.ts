@@ -38,6 +38,20 @@ export function useCash(data: UseRequest) {
   });
 }
 
+// 캐시 충전 환불 신청
+export interface RefundRequest {
+  transactionUids: string[]
+  amount: number
+}
+
+export function requestCashRefund(data: RefundRequest) {
+  return request({
+    url: '/cash/refund',
+    method: 'post',
+    data,
+  });
+}
+
 // 거래 내역 조회
 export function getTransactions(params?: {
   page?: number
