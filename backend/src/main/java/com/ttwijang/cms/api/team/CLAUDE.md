@@ -40,6 +40,12 @@ if (!team.getOwnerUid().equals(userUid)) {
 }
 ```
 
+## 삭제된 팀 접근 차단
+
+`getTeamDetail(uid)` / `getTeamByCode(teamCode)` 모두 `status == DELETED`면 "존재하지 않는 팀입니다"
+예외를 던짐 — 삭제된 팀의 `teamCode`(`DEL_...`)로 직접 URL 접근(`/team/:teamCode`) 시에도 상세 정보가
+노출되지 않도록 방지 (2026-08). 프론트 `teamPage.vue`는 이 예외를 받으면 홈으로 리다이렉트.
+
 ## 팀 코드
 
 - 8자리 대문자 + 숫자 랜덤 생성 (`SecureRandom`)

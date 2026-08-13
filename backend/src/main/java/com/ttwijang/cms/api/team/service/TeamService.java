@@ -115,6 +115,9 @@ public class TeamService {
     public TeamDto.DetailResponse getTeamDetail(String uid) {
         Team team = teamRepository.findByUid(uid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
+        if (team.getStatus() == Team.TeamStatus.DELETED) {
+            throw new IllegalArgumentException("존재하지 않는 팀입니다.");
+        }
         return toDetailResponse(team);
     }
 
@@ -125,6 +128,9 @@ public class TeamService {
     public TeamDto.DetailResponse getTeamByCode(String teamCode) {
         Team team = teamRepository.findByTeamCode(teamCode)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
+        if (team.getStatus() == Team.TeamStatus.DELETED) {
+            throw new IllegalArgumentException("존재하지 않는 팀입니다.");
+        }
         return toDetailResponse(team);
     }
 

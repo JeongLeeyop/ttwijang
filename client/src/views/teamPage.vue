@@ -982,6 +982,7 @@ export default class TeamPage extends Vue {
       } catch (e) {
         console.error('팀 코드로 조회 실패:', e);
         this.$message.error('존재하지 않는 팀입니다.');
+        this.$router.replace('/');
         return;
       }
     } else {
