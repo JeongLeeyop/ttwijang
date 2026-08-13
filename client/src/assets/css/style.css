@@ -802,7 +802,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  justify-content: center;
+  justify-content: start;
 }
 
 .league-table table tbody tr td.rank-cell .rank-number {
