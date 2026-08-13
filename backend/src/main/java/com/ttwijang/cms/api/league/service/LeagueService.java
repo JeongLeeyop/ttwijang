@@ -129,26 +129,28 @@ public class LeagueService {
 
         int ranking = 1;
         for (LeagueTeam lt : leagueTeams) {
-            if (lt.isWithdrawn()) continue;
             Team team = teamRepository.findByUid(lt.getTeamUid()).orElse(null);
-            if (team != null) {
-                standings.add(LeagueDto.LeagueStandingResponse.builder()
-                        .ranking(ranking++)
-                        .teamUid(team.getUid())
-                        .teamCode(team.getTeamCode())
-                        .teamName(team.getName())
-                        .teamLogoUrl(team.getLogoFileUid())
-                        .played(lt.getPlayed())
-                        .wins(lt.getWins())
-                        .draws(lt.getDraws())
-                        .losses(lt.getLosses())
-                        .goalsFor(lt.getGoalsFor())
-                        .goalsAgainst(lt.getGoalsAgainst())
-                        .goalDifference(lt.getGoalDifference())
-                        .points(lt.getPoints())
-                        .mannerScore(lt.getMannerScore())
-                        .build());
-            }
+            if (team == null) continue;
+            boolean deleted = team.getStatus() == Team.TeamStatus.DELETED;
+            // withdrawn(리그 탈퇴) 팀은 순위표에서 제외하되, 팀 삭제로 인한 자동 탈퇴는 예외적으로 노출
+            if (lt.isWithdrawn() && !deleted) continue;
+            standings.add(LeagueDto.LeagueStandingResponse.builder()
+                    .ranking(ranking++)
+                    .teamUid(team.getUid())
+                    .teamCode(team.getTeamCode())
+                    .teamName(team.getName())
+                    .teamLogoUrl(team.getLogoFileUid())
+                    .played(lt.getPlayed())
+                    .wins(lt.getWins())
+                    .draws(lt.getDraws())
+                    .losses(lt.getLosses())
+                    .goalsFor(lt.getGoalsFor())
+                    .goalsAgainst(lt.getGoalsAgainst())
+                    .goalDifference(lt.getGoalDifference())
+                    .points(lt.getPoints())
+                    .mannerScore(lt.getMannerScore())
+                    .deleted(deleted)
+                    .build());
         }
         return standings;
     }

@@ -83,6 +83,6 @@ findBySigunguAndStatus(sigungu, status, pageable)
 | `addTeamToLeague` | 팀 추가 + currentTeams 증가 (BR-12) |
 | `removeTeamFromLeague` | 팀 제거 + currentTeams 감소 (BR-12) |
 | `updateMatchResult` | 경기 결과 입력 + 전적 자동 갱신 |
-| `getLeagueStandings` | 순위표 조회 (ranking 오름차순) |
+| `getLeagueStandings` | 순위표 조회 (ranking 오름차순). withdrawn 팀은 제외하되, **팀 삭제(`Team.status=DELETED`)로 인한 자동 withdrawn 처리는 예외적으로 순위표에 노출**(`deleted=true` 플래그 포함) — 관리자가 리그에서 임의로 제거한(`removeTeamFromLeague`) 팀만 실제로 숨김 (2026-08 변경) |
 | `getLeagueSchedule` | 월별 경기 일정 (year/month 없으면 현재 월) |
 | `getUpcomingMatchesByRegion` | 지역별 다가오는 경기 조회 (전체 리그 통합) |

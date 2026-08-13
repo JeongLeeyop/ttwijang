@@ -50,7 +50,8 @@
               v-for="(team, index) in leagueTable"
               :key="index"
               class="team-row"
-              @click="navigateToTeam(team.teamCode)"
+              :class="{ 'team-row--deleted': team.deleted }"
+              @click="navigateToTeam(team)"
             >
               <td class="rank-cell">
                 <span class="rank-number">{{ index + 1 }}</span>
@@ -115,6 +116,7 @@ interface LeagueTeam {
   goals: number
   conceded: number
   difference: number
+  deleted: boolean
 }
 
 interface Match {
@@ -187,10 +189,9 @@ export default class LeagueStatusView extends Vue {
     });
   }
 
-  private navigateToTeam(teamCode?: string): void {
-    if (teamCode) {
-      this.$router.push(`/team/${teamCode}`);
-    }
+  private navigateToTeam(team: LeagueTeam): void {
+    if (team.deleted || !team.teamCode) return;
+    this.$router.push(`/team/${team.teamCode}`);
   }
 
   private async loadLeagueData(): Promise<void> {
@@ -253,6 +254,7 @@ export default class LeagueStatusView extends Vue {
         goals: team.goalsFor,
         conceded: team.goalsAgainst,
         difference: team.goalDifference,
+        deleted: !!team.deleted,
       }));
     } catch (error) {
       this.$message.error('순위표를 불러오지 못했습니다.');
@@ -359,5 +361,24 @@ export default class LeagueStatusView extends Vue {
 
 .team-row:active {
   background-color: rgba(0, 122, 255, 0.1);
+}
+
+.team-row--deleted {
+  cursor: default;
+  color: #999;
+}
+
+.team-row--deleted:hover,
+.team-row--deleted:active {
+  background-color: transparent;
+}
+
+.team-deleted-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background-color: #f2f2f2;
+  color: #999;
+  font-size: 11px;
 }
 </style>

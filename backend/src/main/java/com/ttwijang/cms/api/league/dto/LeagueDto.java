@@ -171,6 +171,9 @@ public class LeagueDto {
 
         @Schema(description = "매너 점수")
         private Double mannerScore;
+
+        @Schema(description = "삭제된 팀 여부")
+        private boolean deleted;
     }
 
     @Data
