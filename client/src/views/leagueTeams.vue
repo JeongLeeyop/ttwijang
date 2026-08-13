@@ -113,7 +113,8 @@
         v-for="team in teams"
         :key="team.teamUid + '_' + team.leagueUid"
         class="team-card"
-        @click="goToTeam(team.teamCode)"
+        :class="{ 'team-card--deleted': team.deleted }"
+        @click="goToTeam(team)"
       >
         <div class="card-logo">
           <img
@@ -143,7 +144,7 @@
             </span>
           </div>
         </div>
-        <i class="el-icon-arrow-right card-arrow" />
+        <i v-if="!team.deleted" class="el-icon-arrow-right card-arrow" />
       </div>
 
       <!-- 더 보기 -->
@@ -181,6 +182,7 @@ interface LeagueTeamItem {
   regionSigungu: string
   ranking: number
   points: number
+  deleted: boolean
 }
 
 @Component
@@ -316,8 +318,9 @@ export default class LeagueTeams extends Vue {
     return `/api/attached-file/${raw}`;
   }
 
-  private goToTeam(teamCode: string): void {
-    this.$router.push(`/team/${teamCode}`);
+  private goToTeam(team: LeagueTeamItem): void {
+    if (team.deleted || !team.teamCode) return;
+    this.$router.push(`/team/${team.teamCode}`);
   }
 }
 </script>
@@ -447,6 +450,26 @@ export default class LeagueTeams extends Vue {
 
 .team-card:active {
   transform: scale(0.98);
+}
+
+.team-card--deleted {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.team-card--deleted:active {
+  transform: none;
+}
+
+.deleted-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #f2f2f2;
+  color: #999;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .card-logo {

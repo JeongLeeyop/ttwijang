@@ -904,12 +904,14 @@ public class LeagueService {
         List<String> targetLeagueUids = new ArrayList<>(leagueCache.keySet());
         List<LeagueTeam> leagueTeams = leagueTeamRepository.findByLeagueUidIn(targetLeagueUids);
 
-        // 3. 팀 정보 매핑 + 키워드 필터 (해제된 팀 제외)
+        // 3. 팀 정보 매핑 + 키워드 필터
+        // withdrawn 팀은 제외하되, 팀 삭제로 인한 자동 withdrawn 처리는 예외적으로 노출 (deleted=true)
         List<LeagueDto.LeagueTeamResponse> responses = leagueTeams.stream()
-                .filter(lt -> !lt.isWithdrawn())
                 .map(lt -> {
                     Team team = teamRepository.findByUid(lt.getTeamUid()).orElse(null);
                     if (team == null) return null;
+                    boolean deleted = team.getStatus() == Team.TeamStatus.DELETED;
+                    if (lt.isWithdrawn() && !deleted) return null;
                     if (keyword != null && !keyword.isEmpty()
                             && !team.getName().contains(keyword)) return null;
                     League league = leagueCache.get(lt.getLeagueUid());
@@ -924,6 +926,7 @@ public class LeagueService {
                             .regionSigungu(league != null ? league.getRegionSigungu() : "")
                             .ranking(lt.getRanking())
                             .points(lt.getPoints())
+                            .deleted(deleted)
                             .build();
                 })
                 .filter(r -> r != null)

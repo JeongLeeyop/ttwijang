@@ -436,6 +436,9 @@ public class LeagueDto {
 
         @Schema(description = "승점")
         private Integer points;
+
+        @Schema(description = "삭제된 팀 여부")
+        private boolean deleted;
     }
 
     /**
