@@ -23,6 +23,14 @@ service.interceptors.request.use((config) => {
 
 let isRedirectingToLogin = false;
 
+// 실패한 요청이 사용했던 토큰이 현재 저장된 토큰과 다르면, 그 사이 새 로그인(소셜 로그인 등)으로
+// 세션이 이미 갱신된 것이다 — 이때는 오래된 요청의 401 실패로 새 세션을 지우면 안 된다.
+const isStaleRequest = (config: any) => {
+  const requestToken = config?.headers?.Authorization;
+  const currentToken = window.localStorage.getItem('jwttoken');
+  return !!requestToken && !!currentToken && requestToken !== `Bearer ${currentToken}`;
+};
+
 const handleUnauthorized = () => {
   if (isRedirectingToLogin) return;
   isRedirectingToLogin = true;
@@ -56,6 +64,11 @@ service.interceptors.response.use(
     }
 
     const { config, response } = error;
+
+    // 요청을 보낸 이후 새 로그인으로 세션이 갱신됐다면, 이 401은 옛 토큰 때문일 뿐이므로 무시한다.
+    if (response.status === 401 && isStaleRequest(config)) {
+      return Promise.reject(error);
+    }
 
     // 자동로그인: access token 만료(401) 시 refresh token으로 한 번만 재시도
     if (response.status === 401 && config && !config._retry && getRefreshToken()) {
