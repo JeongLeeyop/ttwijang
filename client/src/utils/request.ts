@@ -1,7 +1,8 @@
 import axios from 'axios';
 import { Message } from 'element-ui';
 import router from '@/router';
-import { removeToken } from '@/utils/cookies';
+import { removeToken, removeRefreshToken, getRefreshToken } from '@/utils/cookies';
+import { performTokenRefresh } from '@/utils/tokenRefresh';
 
 /* eslint-disable */
 const service = axios.create({
@@ -27,6 +28,7 @@ const handleUnauthorized = () => {
   isRedirectingToLogin = true;
 
   removeToken();
+  removeRefreshToken();
   window.localStorage.removeItem('jwttoken');
 
   const currentPath = router.currentRoute.fullPath;
@@ -47,14 +49,30 @@ service.interceptors.response.use(
     }
     return response;
   },
-  (error) => {
+  async (error) => {
     // 네트워크 오류/타임아웃 등 — error.response 없음
     if (!error.response) {
       return Promise.reject(error);
     }
-    if (error.response.status === 401) {
+
+    const { config, response } = error;
+
+    // 자동로그인: access token 만료(401) 시 refresh token으로 한 번만 재시도
+    if (response.status === 401 && config && !config._retry && getRefreshToken()) {
+      config._retry = true;
+      try {
+        const newAccessToken = await performTokenRefresh();
+        config.headers = config.headers || {};
+        config.headers.Authorization = `Bearer ${newAccessToken}`;
+        return await service(config);
+      } catch (refreshError) {
+        handleUnauthorized();
+        return Promise.reject(error);
+      }
+    }
+
+    if (response.status === 401) {
       handleUnauthorized();
-      return Promise.reject(error);
     }
     return Promise.reject(error);
   },

@@ -7,6 +7,7 @@ import {
 } from 'vuex-module-decorators';
 import {
   getToken, getTokenDecode, setToken, removeToken,
+  setRefreshToken, removeRefreshToken,
 } from '@/utils/cookies';
 import {
   getNaverLogin,
@@ -18,6 +19,7 @@ import {
   emailLogin,
 } from '@/api/oauth';
 import { getUserInfo } from '@/api/user';
+import { performTokenRefresh } from '@/utils/tokenRefresh';
 import store from '@/store';
 import router from '@/router';
 import { storageKey } from '@/enums/localStorage';
@@ -114,6 +116,9 @@ class User extends VuexModule implements IUserState {
       setToken(accessToken);
       this.SET_TOKEN(accessToken);
       window.localStorage.setItem('jwttoken', accessToken);
+      if (response.data.refresh_token) {
+        setRefreshToken(response.data.refresh_token);
+      }
       await this.GetUserInfo();
     } catch (error: any) {
       const errorMsg = error.response?.data?.error_description || '로그인에 실패했습니다.';
@@ -131,6 +136,9 @@ class User extends VuexModule implements IUserState {
       setToken(accessToken);
       this.SET_TOKEN(accessToken);
       window.localStorage.setItem('jwttoken', accessToken);
+      if (jwtRes.data.refresh_token) {
+        setRefreshToken(jwtRes.data.refresh_token);
+      }
       await this.GetUserInfo();
     } catch (error: any) {
       const errorMsg = error.response?.data?.error_description || '카카오 로그인에 실패했습니다.';
@@ -157,6 +165,9 @@ class User extends VuexModule implements IUserState {
     setToken(accessToken);
     this.SET_TOKEN(accessToken);
     window.localStorage.setItem('jwttoken', accessToken);
+    if (jwt.data.body.refresh_token) {
+      setRefreshToken(jwt.data.body.refresh_token);
+    }
     await this.GetUserInfo();
   }
 
@@ -179,19 +190,35 @@ class User extends VuexModule implements IUserState {
         setToken(jwt.data.body.access_token);
         this.SET_TOKEN(jwt.data.body.access_token);
         window.localStorage.setItem('jwttoken', jwt.data.body.access_token);
+        if (jwt.data.body.refresh_token) {
+          setRefreshToken(jwt.data.body.refresh_token);
+        }
         this.GetUserInfo();
         resolve('');
       });
     });
   }
 
+  /**
+   * 이미 저장되어 있는 access token으로 세션을 복원한다 (자동로그인 부팅 경로).
+   * LogOut()과 달리 저장소를 건드리지 않고 그대로 재사용한다.
+   */
   @Action
   public async LoadJwt(jwttoken: any) {
-    this.LogOut();
     window.localStorage.setItem('jwttoken', jwttoken);
     setToken(jwttoken);
     this.SET_TOKEN(jwttoken);
-    this.GetUserInfo();
+    await this.GetUserInfo();
+  }
+
+  /**
+   * 자동로그인: refresh token으로 access token을 재발급하여 세션을 복원한다.
+   */
+  @Action
+  public async RefreshAccessToken(): Promise<void> {
+    const accessToken = await performTokenRefresh();
+    this.SET_TOKEN(accessToken);
+    await this.GetUserInfo();
   }
 
   @Action
@@ -218,6 +245,7 @@ class User extends VuexModule implements IUserState {
   @Action
   public async LogOut() {
     removeToken();
+    removeRefreshToken();
     window.localStorage.removeItem('jwttoken');
     window.localStorage.removeItem('isRegister');
     window.localStorage.removeItem(storageKey.pickUpPlace);

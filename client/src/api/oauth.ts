@@ -91,6 +91,26 @@ export const getNiceLogin = (encodeData: any) => {
   });
 };
 
+/**
+ * 자동로그인: refresh token으로 access token 재발급
+ */
+export const refreshAccessToken = (refreshToken: string) => {
+  const data = qs.stringify({
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+  });
+
+  return axios({
+    url: '/oauth/token',
+    method: 'post',
+    headers: {
+      Authorization: OAUTH_AUTH_HEADER,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    data,
+  });
+};
+
 export const getAccessToken = (code: any) => {
   const data: any = {};
   data.grant_type = 'authorization_code';
