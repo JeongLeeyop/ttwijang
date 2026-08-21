@@ -176,7 +176,8 @@ class User extends VuexModule implements IUserState {
     try {
       const res = await getNaverMe(this.token);
       this.SET_NAME(res.data.body.response.name);
-      this.SET_TEL(res.data.body.response.mobile);
+      // 네이버는 하이픈이 섞인 형태("010-1234-5678")로 내려주므로 폼 입력 형식(숫자만)에 맞춘다
+      this.SET_TEL((res.data.body.response.mobile || '').replace(/[^0-9]/g, ''));
       this.SET_EMAIL(res.data.body.response.email);
     } catch (e) {
       // 프로필 정보 조회 실패는 로그인 흐름에 영향 없음

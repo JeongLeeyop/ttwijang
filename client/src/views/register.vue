@@ -47,6 +47,7 @@
             v-model="form.name"
             type="text"
             placeholder="이름을 입력하세요."
+            :disabled="isNameLocked"
           />
         </div>
 
@@ -103,7 +104,7 @@
               type="text"
               placeholder="휴대폰 번호를 입력하세요."
               maxlength="11"
-              :disabled="isVerified"
+              :disabled="isVerified || isPhoneLocked"
             />
             <button
               class="verify-button"
@@ -252,6 +253,24 @@ export default class Register extends Vue {
   private resendTimer = 0;
 
   private timerInterval: number | null = null;
+
+  private isNameLocked = false;
+
+  private isPhoneLocked = false;
+
+  created(): void {
+    // 소셜 로그인(네이버)에서 받아온 이름/휴대폰 번호는 자동입력하고 수정하지 못하게 잠근다
+    if (this.isSocialMode) {
+      if (UserModule.infoName) {
+        this.form.name = UserModule.infoName;
+        this.isNameLocked = true;
+      }
+      if (UserModule.infoTel) {
+        this.form.phoneNumber = UserModule.infoTel;
+        this.isPhoneLocked = true;
+      }
+    }
+  }
 
   @Watch('form.phoneNumber')
   onPhoneNumberChange() {

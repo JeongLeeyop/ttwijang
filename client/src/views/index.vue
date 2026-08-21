@@ -116,8 +116,8 @@ export default class extends Vue {
       this.loading = true;
       try {
         await UserModule.NaverLogin(code);
-        UserModule.NaverMe();
-        await UserModule.NaverAccess();
+        // 회원가입 페이지에서 이름/휴대폰 자동입력에 쓰이므로 완료를 기다린다
+        await Promise.all([UserModule.NaverMe(), UserModule.NaverAccess()]);
         this.loading = false;
         this.loginSuccess();
       } catch (e) {
