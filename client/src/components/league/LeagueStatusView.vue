@@ -347,6 +347,7 @@ export default class LeagueStatusView extends Vue {
   }
 
   private previousMonth(): void {
+    this.standingsMode = 'monthly';
     if (this.currentMonthIndex === 0) {
       this.currentMonthIndex = 11;
       this.currentYear -= 1;
@@ -356,6 +357,7 @@ export default class LeagueStatusView extends Vue {
   }
 
   private nextMonth(): void {
+    this.standingsMode = 'monthly';
     if (this.currentMonthIndex === 11) {
       this.currentMonthIndex = 0;
       this.currentYear += 1;
