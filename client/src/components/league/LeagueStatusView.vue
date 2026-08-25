@@ -22,7 +22,11 @@
     <!-- Calendar Navigation -->
     <div class="calendar-nav">
       <i class="el-icon-arrow-left" @click="previousMonth"></i>
-      <span class="current-month">{{ currentMonth }}</span>
+      <span
+        class="current-month current-month--toggle"
+        :title="standingsMode === 'monthly' ? '전체 순위표 보기' : '월별 순위표로 돌아가기'"
+        @click="toggleStandingsMode"
+      >{{ standingsLabel }}</span>
       <i class="el-icon-arrow-right" @click="nextMonth"></i>
     </div>
 
@@ -103,7 +107,7 @@ import {
   Vue, Component, Watch, Prop,
 } from 'vue-property-decorator';
 import {
-  getLeagueList, getLeagueStandings, getLeagueSchedule, getLeagueDetail,
+  getLeagueList, getLeagueStandings, getLeagueStandingsByMonth, getLeagueSchedule, getLeagueDetail,
 } from '@/api/league';
 
 interface LeagueTeam {
@@ -145,6 +149,8 @@ export default class LeagueStatusView extends Vue {
 
   private suppressMonthWatch = false
 
+  private standingsMode: 'monthly' | 'all' = 'monthly'
+
   private isLoading = false
 
   private currentLeagueUid = ''
@@ -161,6 +167,10 @@ export default class LeagueStatusView extends Vue {
     return `${this.currentYear}년 ${this.currentMonthIndex + 1}월`;
   }
 
+  get standingsLabel(): string {
+    return this.standingsMode === 'monthly' ? this.currentMonth : '전체';
+  }
+
   async created() {
     await this.loadLeagueData();
   }
@@ -175,13 +185,22 @@ export default class LeagueStatusView extends Vue {
     if (this.suppressMonthWatch) return;
     if (this.currentLeagueUid) {
       await this.loadScheduleData();
+      if (this.standingsMode === 'monthly') {
+        await this.loadStandingsData();
+      }
     }
   }
 
   private async onLeagueSelect(): Promise<void> {
     this.currentLeagueUid = this.selectedLeagueUid;
-    await this.loadStandingsData();
     await this.jumpToMostRecentResultMonth();
+    await this.loadStandingsData();
+  }
+
+  /** 가운데 월 라벨 클릭 시 "월별 순위표" ↔ "전체 누적 순위표" 전환 */
+  private async toggleStandingsMode(): Promise<void> {
+    this.standingsMode = this.standingsMode === 'monthly' ? 'all' : 'monthly';
+    await this.loadStandingsData();
   }
 
   /**
@@ -240,8 +259,8 @@ export default class LeagueStatusView extends Vue {
         this.currentLeagueUid = leagues[0].uid;
         this.selectedLeagueUid = leagues[0].uid;
 
-        await this.loadStandingsData();
         await this.jumpToMostRecentResultMonth();
+        await this.loadStandingsData();
       } else {
         this.currentLeagueUid = '';
         this.selectedLeagueUid = '';
@@ -266,7 +285,9 @@ export default class LeagueStatusView extends Vue {
 
   private async loadStandingsData(): Promise<void> {
     try {
-      const standingsResponse = await getLeagueStandings(this.currentLeagueUid);
+      const standingsResponse = this.standingsMode === 'monthly'
+        ? await getLeagueStandingsByMonth(this.currentLeagueUid, this.currentYear, this.currentMonthIndex + 1)
+        : await getLeagueStandings(this.currentLeagueUid);
       const standings = standingsResponse.data || [];
 
       this.leagueTable = standings.map((team: any) => ({
@@ -407,5 +428,11 @@ export default class LeagueStatusView extends Vue {
   background-color: #f2f2f2;
   color: #999;
   font-size: 11px;
+}
+
+.current-month--toggle {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 </style>

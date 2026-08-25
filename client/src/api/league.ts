@@ -41,6 +41,15 @@ export function getLeagueStandings(leagueUid: string) {
   });
 }
 
+// 리그 월별 순위표 조회 (해당 월 완료 경기만 집계)
+export function getLeagueStandingsByMonth(leagueUid: string, year: number, month: number) {
+  return request({
+    url: `/league/${leagueUid}/standings/monthly`,
+    method: 'get',
+    params: { year, month },
+  });
+}
+
 // 리그 일정 조회 (월별)
 export function getLeagueSchedule(leagueUid: string, params?: {
   year?: number

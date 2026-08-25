@@ -120,6 +120,92 @@ public class LeagueService {
     }
 
     /**
+     * 리그 월별 순위표 조회 — 해당 월에 완료된 경기만으로 승/무/패/승점/득실차 집계.
+     * (전체 누적 순위표(getLeagueStandings)와 달리 LeagueTeam의 누적 필드를 쓰지 않고
+     *  그 달의 LeagueMatch 기록에서 직접 재계산함)
+     */
+    @Transactional(readOnly = true)
+    public List<LeagueDto.LeagueStandingResponse> getLeagueStandingsByMonth(String leagueUid, int year, int month) {
+        LocalDate startDate = LocalDate.of(year, month, 1);
+        LocalDate endDate = startDate.plusMonths(1).minusDays(1);
+
+        List<LeagueMatch> matches = leagueMatchRepository
+                .findByLeagueUidAndMatchDateBetween(leagueUid, startDate, endDate)
+                .stream()
+                .filter(m -> m.getStatus() == LeagueMatch.MatchStatus.COMPLETED)
+                .collect(Collectors.toList());
+
+        // teamUid -> [played, wins, draws, losses, goalsFor, goalsAgainst, points]
+        Map<String, int[]> stats = new HashMap<>();
+        for (LeagueMatch m : matches) {
+            int homeScore = m.getHomeScore() != null ? m.getHomeScore() : 0;
+            int awayScore = m.getAwayScore() != null ? m.getAwayScore() : 0;
+            int[] home = stats.computeIfAbsent(m.getHomeTeamUid(), k -> new int[7]);
+            int[] away = stats.computeIfAbsent(m.getAwayTeamUid(), k -> new int[7]);
+
+            home[0]++;
+            away[0]++;
+            home[4] += homeScore;
+            home[5] += awayScore;
+            away[4] += awayScore;
+            away[5] += homeScore;
+
+            if (homeScore > awayScore) {
+                home[1]++;
+                home[6] += 3;
+                away[3]++;
+            } else if (homeScore < awayScore) {
+                away[1]++;
+                away[6] += 3;
+                home[3]++;
+            } else {
+                home[2]++;
+                home[6] += 1;
+                away[2]++;
+                away[6] += 1;
+            }
+        }
+
+        List<LeagueTeam> leagueTeams = leagueTeamRepository.findByLeagueUidOrderByRanking(leagueUid);
+        List<LeagueDto.LeagueStandingResponse> monthlyStandings = new ArrayList<>();
+        for (LeagueTeam lt : leagueTeams) {
+            Team team = teamRepository.findByUid(lt.getTeamUid()).orElse(null);
+            if (team == null) continue;
+            boolean deleted = team.getStatus() == Team.TeamStatus.DELETED;
+            if (lt.isWithdrawn() && !deleted) continue;
+
+            int[] s = stats.getOrDefault(lt.getTeamUid(), new int[7]);
+            monthlyStandings.add(LeagueDto.LeagueStandingResponse.builder()
+                    .teamUid(team.getUid())
+                    .teamCode(team.getTeamCode())
+                    .teamName(team.getName())
+                    .teamLogoUrl(team.getLogoFileUid())
+                    .played(s[0])
+                    .wins(s[1])
+                    .draws(s[2])
+                    .losses(s[3])
+                    .goalsFor(s[4])
+                    .goalsAgainst(s[5])
+                    .goalDifference(s[4] - s[5])
+                    .points(s[6])
+                    .mannerScore(lt.getMannerScore())
+                    .deleted(deleted)
+                    .build());
+        }
+
+        monthlyStandings.sort(Comparator
+                .comparingInt(LeagueDto.LeagueStandingResponse::getPoints).reversed()
+                .thenComparing(Comparator.comparingInt(LeagueDto.LeagueStandingResponse::getGoalDifference).reversed()));
+
+        int monthlyRanking = 1;
+        for (LeagueDto.LeagueStandingResponse r : monthlyStandings) {
+            r.setRanking(monthlyRanking++);
+        }
+
+        return monthlyStandings;
+    }
+
+    /**
      * 리그 순위표 조회
      */
     @Transactional(readOnly = true)

@@ -76,6 +76,15 @@ public class LeagueController {
         return ResponseEntity.ok(leagueService.getLeagueStandings(leagueUid));
     }
 
+    @Operation(summary = "리그 월별 순위표 조회 (해당 월 완료 경기만 집계)")
+    @GetMapping("/{leagueUid}/standings/monthly")
+    public ResponseEntity<List<LeagueDto.LeagueStandingResponse>> getLeagueStandingsByMonth(
+            @PathVariable String leagueUid,
+            @RequestParam int year,
+            @RequestParam int month) {
+        return ResponseEntity.ok(leagueService.getLeagueStandingsByMonth(leagueUid, year, month));
+    }
+
     @Operation(summary = "리그 일정 조회 (월별)")
     @GetMapping("/{leagueUid}/schedule")
     public ResponseEntity<List<LeagueDto.MatchResponse>> getLeagueSchedule(
