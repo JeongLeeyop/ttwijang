@@ -102,7 +102,9 @@
 import {
   Vue, Component, Watch, Prop,
 } from 'vue-property-decorator';
-import { getLeagueList, getLeagueStandings, getLeagueSchedule } from '@/api/league';
+import {
+  getLeagueList, getLeagueStandings, getLeagueSchedule, getLeagueDetail,
+} from '@/api/league';
 
 interface LeagueTeam {
   teamCode?: string
@@ -141,6 +143,8 @@ export default class LeagueStatusView extends Vue {
 
   private currentMonthIndex = new Date().getMonth()
 
+  private suppressMonthWatch = false
+
   private isLoading = false
 
   private currentLeagueUid = ''
@@ -168,6 +172,7 @@ export default class LeagueStatusView extends Vue {
 
   @Watch('currentMonthIndex')
   async onMonthChange() {
+    if (this.suppressMonthWatch) return;
     if (this.currentLeagueUid) {
       await this.loadScheduleData();
     }
@@ -176,6 +181,28 @@ export default class LeagueStatusView extends Vue {
   private async onLeagueSelect(): Promise<void> {
     this.currentLeagueUid = this.selectedLeagueUid;
     await this.loadStandingsData();
+    await this.jumpToMostRecentResultMonth();
+  }
+
+  /**
+   * 달력 기본값을 오늘 날짜가 아니라 "가장 최근 완료 경기가 있었던 달"로 맞춤.
+   * 리그 일정이 지난 달/시즌에 몰려 있으면 오늘 날짜 기준으로는 항상 빈 목록만 보였음.
+   */
+  private async jumpToMostRecentResultMonth(): Promise<void> {
+    try {
+      const detailResponse = await getLeagueDetail(this.currentLeagueUid);
+      const recentResults = detailResponse.data?.recentResults || [];
+      const latestMatchDate = recentResults[0]?.matchDate;
+      if (latestMatchDate) {
+        const date = new Date(latestMatchDate);
+        this.suppressMonthWatch = true;
+        this.currentYear = date.getFullYear();
+        this.currentMonthIndex = date.getMonth();
+        this.$nextTick(() => { this.suppressMonthWatch = false; });
+      }
+    } catch (error) {
+      // 조회 실패 시 오늘 날짜 기준으로 계속 진행
+    }
     await this.loadScheduleData();
   }
 
@@ -214,7 +241,7 @@ export default class LeagueStatusView extends Vue {
         this.selectedLeagueUid = leagues[0].uid;
 
         await this.loadStandingsData();
-        await this.loadScheduleData();
+        await this.jumpToMostRecentResultMonth();
       } else {
         this.currentLeagueUid = '';
         this.selectedLeagueUid = '';
