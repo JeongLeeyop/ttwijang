@@ -105,8 +105,7 @@ toss:
 # Firebase (FCM 푸시)
 # Firebase 콘솔 > 프로젝트 설정 > 서비스 계정 > 새 비공개 키 생성 으로 발급받은 JSON 파일 경로.
 # 파일이 없으면 FirebaseConfig가 경고만 남기고 푸시 기능만 비활성화됨(앱 구동은 정상).
-firebase:
-  credentials-path: firebase-service-account.json
+# 실제 경로는 profile별로 아래에서 지정 (비밀키라 git에는 올리지 않음 — .gitignore 처리됨).
 
 # 문자알리고 SMS API 설정
 sms:
@@ -143,7 +142,11 @@ spring:
 attached-file:
   upload-directory: ./attached-file
 
----   
+# Firebase 서비스 계정 키 — classpath(src/main/resources)에 둔 파일명 그대로 지정
+firebase:
+  credentials-path: ttwijang-firebase-adminsdk-fbsvc-22c1824c9f.json
+
+---
 server:
   port: 8080
 spring:
@@ -169,6 +172,10 @@ spring:
 attached-file:
   upload-directory: /home/ttwijang/attached-file
   # upload-directory: ./attached-file
+
+# Firebase 서비스 계정 키 — 서버 파일시스템 절대경로 (배포 시 별도로 업로드 필요, git에는 없음)
+firebase:
+  credentials-path: /home/ttwijang/firebase-service-account.json
 
 
 # logging:

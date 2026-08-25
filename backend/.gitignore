@@ -32,3 +32,8 @@ build/
 ### VS Code ###
 .vscode/
 
+### Firebase ###
+# 서비스 계정 비공개 키 — 절대 커밋 금지
+src/main/resources/*firebase-adminsdk*.json
+src/main/resources/firebase-service-account.json
+

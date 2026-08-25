@@ -4,8 +4,12 @@ gradle-wrapper.jar
 /gradlew
 /gradlew.bat
 /local.properties
+/build/
 GeneratedPluginRegistrant.java
 .cxx/
+
+# Firebase 클라이언트 설정 — 프로젝트별로 다르고 배포 시 별도로 넣는 값이라 커밋 제외
+app/google-services.json
 
 # Remember to never publicly share your keystore.
 # See https://flutter.dev/to/reference-keystore
