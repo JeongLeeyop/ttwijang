@@ -46,6 +46,14 @@ public class CashController {
         return ResponseEntity.ok(cashService.charge(request, userDetails.getUser().getUid()));
     }
 
+    @Operation(summary = "캐시 충전 환불 신청", security = @SecurityRequirement(name = "bearerAuth"))
+    @PostMapping("/refund")
+    public ResponseEntity<List<CashDto.TransactionResponse>> refund(
+            @Valid @RequestBody CashDto.RefundRequest request,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(cashService.refundCharge(request.getTransactionUids(), userDetails.getUser().getUid()));
+    }
+
     @Operation(summary = "캐시 사용", security = @SecurityRequirement(name = "bearerAuth"))
     @PostMapping("/use")
     public ResponseEntity<CashDto.TransactionResponse> use(

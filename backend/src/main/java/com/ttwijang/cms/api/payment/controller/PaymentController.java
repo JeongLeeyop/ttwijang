@@ -24,7 +24,7 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 
 import com.ttwijang.cms.api.payment.dto.PaymentRequestDto;
 import com.ttwijang.cms.api.payment.repository.PaymentRequestRepository;
-import com.ttwijang.cms.api.payment.service.TossPaymentService;
+import com.ttwijang.cms.api.payment.service.PaymentGatewayService;
 import com.ttwijang.cms.entity.PaymentRequest;
 import com.ttwijang.cms.oauth.SinghaUser;
 
@@ -35,7 +35,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PaymentController {
 
-    private final TossPaymentService tossPaymentService;
+    private final PaymentGatewayService paymentGatewayService;
     private final PaymentRequestRepository paymentRequestRepository;
 
     @Value("${toss.frontend-result-url}")
@@ -91,7 +91,7 @@ public class PaymentController {
         dto.setAmount(amount);
 
         try {
-            tossPaymentService.payment(dto);
+            paymentGatewayService.confirmPayment(dto);
             headers.setLocation(URI.create(frontendResultUrl
                     + "?success=true&amount=" + amount));
         } catch (WebClientResponseException e) {

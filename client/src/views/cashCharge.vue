@@ -24,16 +24,16 @@
         <label class="section-label">결제 방법</label>
         <div class="payment-methods">
           <button
-            :class="['payment-button', { active: paymentMethod === 'BANK_TRANSFER' }]"
-            @click="paymentMethod = 'BANK_TRANSFER'"
+            :class="['payment-button', { active: paymentMethod === 'CARD' }]"
+            @click="paymentMethod = 'CARD'"
           >
-            퀵 계좌이체
+            신용카드
           </button>
           <button
-            :class="['payment-button', { active: paymentMethod === 'VIRTUAL_ACCOUNT' }]"
-            @click="paymentMethod = 'VIRTUAL_ACCOUNT'"
+            :class="['payment-button', { active: paymentMethod === 'KAKAOPAY' }]"
+            @click="paymentMethod = 'KAKAOPAY'"
           >
-            가상 계좌
+            카카오페이
           </button>
         </div>
       </div>
@@ -63,7 +63,6 @@ export default class CashCharge extends Vue {
     5000, 8000, 10000,
     12000, 15000, 20000,
     25000, 30000, 50000,
-    60000, 80000, 100000,
   ];
 
   private selectedAmount: number | null = null;
@@ -128,6 +127,9 @@ export default class CashCharge extends Vue {
       const res = await preparePayment({ amount: this.selectedAmount, orderName: '캐쉬 충전' });
       const { orderId, orderName, amount } = res.data;
 
+      // TODO: PG 전환 작업 중 (Toss → KG이니시스). 이니시스 연동 자료(MID/signKey) 확보 후
+      // 이 블록을 이니시스 웹표준결제 SDK 호출로 교체 필요. 그때까지는 결제수단으로
+      // '신용카드'/'카카오페이'를 선택하지만 실제 결제창은 뜨지 않음.
       // 2. Toss SDK 로드
       await this.loadTossScript();
 
@@ -138,7 +140,7 @@ export default class CashCharge extends Vue {
       const tossPayments = (window as any).TossPayments(tossKey);
 
       // 3. 결제 요청 (Toss가 successUrl로 리다이렉트)
-      const tossMethod = this.paymentMethod === 'BANK_TRANSFER' ? '계좌이체' : '가상계좌';
+      const tossMethod = this.paymentMethod === 'CARD' ? '카드' : '카카오페이';
       await tossPayments.requestPayment(tossMethod, {
         amount,
         orderId,

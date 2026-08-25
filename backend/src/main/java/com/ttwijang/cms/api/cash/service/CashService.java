@@ -1,6 +1,7 @@
 package com.ttwijang.cms.api.cash.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -14,6 +15,7 @@ import com.ttwijang.cms.api.cash.repository.CashTransactionRepository;
 import com.ttwijang.cms.api.cash.repository.CashWalletRepository;
 import com.ttwijang.cms.api.cash.repository.TeamSponsorshipRepository;
 import com.ttwijang.cms.api.notification.service.NotificationService;
+import com.ttwijang.cms.api.payment.service.PaymentGatewayClient;
 import com.ttwijang.cms.api.sponsor.repository.SponsorSettingRepository;
 import com.ttwijang.cms.api.team.repository.TeamMemberRepository;
 import com.ttwijang.cms.api.team.repository.TeamRepository;
@@ -41,8 +43,10 @@ public class CashService {
     private final NotificationService notificationService;
     private final UserRepository userRepository;
     private final TeamMemberRepository teamMemberRepository;
+    private final PaymentGatewayClient paymentGatewayClient;
 
     private static final String DEFAULT_SETTING_UID = "default";
+    private static final int REFUND_ELIGIBLE_DAYS = 7;
 
     /**
      * 지갑 조회 (없으면 생성)
@@ -96,6 +100,79 @@ public class CashService {
         transaction = transactionRepository.save(transaction);
 
         return toTransactionResponse(transaction);
+    }
+
+    /**
+     * 캐시 충전 환불 — 충전일로부터 7일 이내, 미사용(잔액 범위 내) 건만
+     * 원 결제수단(Toss)으로 환불 처리
+     */
+    @Transactional
+    public List<CashDto.TransactionResponse> refundCharge(List<String> transactionUids, String userUid) {
+        CashWallet wallet = walletRepository.findByUserUid(userUid)
+                .orElseThrow(() -> new IllegalArgumentException("지갑이 존재하지 않습니다."));
+
+        List<CashTransaction> targets = transactionRepository.findAllById(transactionUids);
+        if (targets.size() != transactionUids.size()) {
+            throw new IllegalArgumentException("존재하지 않는 거래 내역이 포함되어 있습니다.");
+        }
+
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(REFUND_ELIGIBLE_DAYS);
+        int totalRefundAmount = 0;
+        for (CashTransaction t : targets) {
+            if (!t.getUserUid().equals(userUid)) {
+                throw new IllegalArgumentException("본인의 거래 내역만 환불할 수 있습니다.");
+            }
+            if (t.getType() != CashTransaction.TransactionType.CHARGE) {
+                throw new IllegalArgumentException("충전 내역만 환불할 수 있습니다.");
+            }
+            if (t.getStatus() == CashTransaction.TransactionStatus.CANCELLED) {
+                throw new IllegalArgumentException("이미 환불된 충전 내역이 포함되어 있습니다.");
+            }
+            if (t.getCreatedDate().isBefore(cutoff)) {
+                throw new IllegalArgumentException("충전일로부터 7일이 지나 환불할 수 없는 내역이 포함되어 있습니다.");
+            }
+            if (t.getPaymentUid() == null || t.getPaymentUid().isBlank()) {
+                throw new IllegalArgumentException("결제 정보가 없어 환불할 수 없는 내역이 포함되어 있습니다.");
+            }
+            totalRefundAmount += t.getAmount();
+        }
+
+        if (wallet.getBalance() < totalRefundAmount) {
+            throw new IllegalArgumentException("이미 사용된 캐시가 있어 선택한 금액을 환불할 수 없습니다.");
+        }
+
+        List<CashDto.TransactionResponse> responses = new ArrayList<>();
+        for (CashTransaction t : targets) {
+            try {
+                paymentGatewayClient.cancelPayment(t.getPaymentUid(), "고객 요청에 의한 캐시 충전 환불");
+            } catch (Exception e) {
+                throw new IllegalArgumentException("환불 처리 중 결제 취소에 실패했습니다. 잠시 후 다시 시도해주세요.");
+            }
+
+            t.setStatus(CashTransaction.TransactionStatus.CANCELLED);
+            transactionRepository.save(t);
+
+            int newBalance = wallet.getBalance() - t.getAmount();
+            wallet.setBalance(newBalance);
+            walletRepository.save(wallet);
+
+            CashTransaction refundTransaction = CashTransaction.builder()
+                    .walletUid(wallet.getUid())
+                    .userUid(userUid)
+                    .type(CashTransaction.TransactionType.REFUND)
+                    .amount(t.getAmount())
+                    .balanceAfter(newBalance)
+                    .description("캐시 충전 환불 (원 결제수단으로 환불)")
+                    .paymentUid(t.getPaymentUid())
+                    .referenceUid(t.getUid())
+                    .referenceType("CHARGE_REFUND")
+                    .status(CashTransaction.TransactionStatus.COMPLETED)
+                    .build();
+            refundTransaction = transactionRepository.save(refundTransaction);
+            responses.add(toTransactionResponse(refundTransaction));
+        }
+
+        return responses;
     }
 
     /**

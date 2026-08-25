@@ -1,8 +1,11 @@
 package com.ttwijang.cms.api.cash.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
+import javax.validation.constraints.Max;
 import javax.validation.constraints.Min;
+import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 
 import com.ttwijang.cms.entity.CashTransaction;
@@ -24,7 +27,8 @@ public class CashDto {
     public static class ChargeRequest {
         @NotNull(message = "충전 금액은 필수입니다")
         @Min(value = 1000, message = "최소 충전 금액은 1,000원입니다")
-        @Schema(description = "충전 금액", required = true, minimum = "1000")
+        @Max(value = 50000, message = "1회 최대 충전 금액은 50,000원입니다")
+        @Schema(description = "충전 금액", required = true, minimum = "1000", maximum = "50000")
         private Integer amount;
 
         @Schema(description = "결제 수단 (CARD, BANK, KAKAO, NAVER)")
@@ -53,6 +57,17 @@ public class CashDto {
 
         @Schema(description = "참조 유형 (MATCH, GUEST, SPONSORSHIP)")
         private String referenceType;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "캐시 충전 환불 요청")
+    public static class RefundRequest {
+        @NotEmpty(message = "환불할 충전 거래를 선택해주세요")
+        @Schema(description = "환불할 충전 거래 UID 목록", required = true)
+        private List<String> transactionUids;
     }
 
     @Data

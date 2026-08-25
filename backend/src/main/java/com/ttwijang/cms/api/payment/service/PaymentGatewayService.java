@@ -16,18 +16,21 @@ import com.ttwijang.cms.api.payment.dto.PaymentResultDto;
 import com.ttwijang.cms.api.payment.repository.PaymentRequestRepository;
 import com.ttwijang.cms.api.payment.repository.PaymentResultRepository;
 import com.ttwijang.cms.entity.PaymentRequest;
-import com.ttwijang.cms.oauth.SinghaUser;
 
 import lombok.RequiredArgsConstructor;
 
-public interface TossPaymentService {
-    void payment(PaymentRequestDto.approval dto) throws Exception;
-    void refund(Integer orderGroupId, PaymentRequestDto.refund dto, SinghaUser authUser);
+/**
+ * PG사에 관계없이 결제 승인을 처리하는 인터페이스.
+ * 현재는 Toss 구현체(TossPaymentServiceImpl)만 존재하며, PG 전환 시 새 구현체를
+ * 추가하고 이 클래스는 제거하면 됨(둘 다 두고 프로필로 스위칭할 필요 없음 — 항상 하나만 활성).
+ */
+public interface PaymentGatewayService {
+    void confirmPayment(PaymentRequestDto.approval dto) throws Exception;
 }
 
 @Service
 @RequiredArgsConstructor
-class TossPaymentServiceImpl implements TossPaymentService {
+class TossPaymentServiceImpl implements PaymentGatewayService {
 
     private static final String TOSS_CONFIRM_URL = "https://api.tosspayments.com/v1/payments/confirm";
 
@@ -41,7 +44,7 @@ class TossPaymentServiceImpl implements TossPaymentService {
 
     @Override
     @Transactional
-    public void payment(PaymentRequestDto.approval dto) throws Exception {
+    public void confirmPayment(PaymentRequestDto.approval dto) throws Exception {
         // 1. orderId로 결제 요청 조회 → userUid 확인
         PaymentRequest paymentRequest = paymentRequestRepository.findByOrderId(dto.getOrderId())
                 .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 orderId입니다."));
@@ -78,11 +81,5 @@ class TossPaymentServiceImpl implements TossPaymentService {
                 .paymentReferenceId(dto.getPaymentKey())
                 .build();
         cashService.charge(chargeRequest, paymentRequest.getUserUid());
-    }
-
-    @Override
-    @Transactional
-    public void refund(Integer orderGroupId, PaymentRequestDto.refund dto, SinghaUser authUser) {
-        // TODO: 환불 구현
     }
 }
