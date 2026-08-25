@@ -107,7 +107,7 @@ import {
   Vue, Component, Watch, Prop,
 } from 'vue-property-decorator';
 import {
-  getLeagueList, getLeagueStandings, getLeagueStandingsByMonth, getLeagueSchedule, getLeagueDetail,
+  getLeagueList, getLeagueStandings, getLeagueStandingsByMonth, getLeagueSchedule, getLeagueAllMatches, getLeagueDetail,
 } from '@/api/league';
 
 interface LeagueTeam {
@@ -183,12 +183,11 @@ export default class LeagueStatusView extends Vue {
   @Watch('currentMonthIndex')
   async onMonthChange() {
     if (this.suppressMonthWatch) return;
-    if (this.currentLeagueUid) {
-      await this.loadScheduleData();
-      if (this.standingsMode === 'monthly') {
-        await this.loadStandingsData();
-      }
-    }
+    if (!this.currentLeagueUid) return;
+    // '전체' 모드에서는 달을 옮겨도 순위표·경기 목록 모두 전체 기준이라 다시 불러올 필요 없음
+    if (this.standingsMode !== 'monthly') return;
+    await this.loadScheduleData();
+    await this.loadStandingsData();
   }
 
   private async onLeagueSelect(): Promise<void> {
@@ -197,10 +196,10 @@ export default class LeagueStatusView extends Vue {
     await this.loadStandingsData();
   }
 
-  /** 가운데 월 라벨 클릭 시 "월별 순위표" ↔ "전체 누적 순위표" 전환 */
+  /** 가운데 월 라벨 클릭 시 순위표+경기 목록을 "월별" ↔ "전체"로 함께 전환 */
   private async toggleStandingsMode(): Promise<void> {
     this.standingsMode = this.standingsMode === 'monthly' ? 'all' : 'monthly';
-    await this.loadStandingsData();
+    await Promise.all([this.loadStandingsData(), this.loadScheduleData()]);
   }
 
   /**
@@ -311,10 +310,12 @@ export default class LeagueStatusView extends Vue {
 
   private async loadScheduleData(): Promise<void> {
     try {
-      const scheduleResponse = await getLeagueSchedule(this.currentLeagueUid, {
-        year: this.currentYear,
-        month: this.currentMonthIndex + 1,
-      });
+      const scheduleResponse = this.standingsMode === 'all'
+        ? await getLeagueAllMatches(this.currentLeagueUid)
+        : await getLeagueSchedule(this.currentLeagueUid, {
+          year: this.currentYear,
+          month: this.currentMonthIndex + 1,
+        });
       const matches = scheduleResponse.data?.content || scheduleResponse.data || [];
 
       const dayNames = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
