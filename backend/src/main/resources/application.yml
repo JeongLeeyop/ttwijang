@@ -122,13 +122,13 @@ spring:
   datasource:
     resource:
       driver-class-name: com.mysql.cj.jdbc.Driver
-      jdbc-url: jdbc:mysql://localhost:3306/ttwijang2
+      jdbc-url: jdbc:mysql://localhost:3306/ttwijang0812
       username: ttwijang
       password: ttwijang1!
       connection-init-sql: "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci"
     oauth:
       driver-class-name: com.mysql.cj.jdbc.Driver
-      jdbc-url: jdbc:mysql://localhost:3306/ttwijang2
+      jdbc-url: jdbc:mysql://localhost:3306/ttwijang0812
       username: ttwijang
       password: ttwijang1!
       connection-init-sql: "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci"
