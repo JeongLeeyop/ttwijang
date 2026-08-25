@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_config.dart';
+import '../services/push_notification_service.dart';
 
 const _jwtStorageKey = 'jwttoken';
 const _refreshTokenStorageKey = 'refreshToken';
@@ -62,6 +63,38 @@ class _WebViewScreenState extends State<WebViewScreen> {
         await _controller?.reload();
       },
     );
+    _initPush();
+  }
+
+  Future<void> _initPush() async {
+    final push = PushNotificationService.instance;
+    push.onNotificationTap = _navigateToActionUrl;
+    await push.initialize();
+    push.listenTokenRefresh(_sendFcmTokenToWeb);
+    final token = await push.getToken();
+    if (token != null) {
+      await _sendFcmTokenToWeb(token);
+    }
+  }
+
+  /// 웹(Vue) 앱의 nativeBridge.ts가 듣고 있는 CustomEvent로 FCM 토큰을 전달.
+  /// 로그인 여부 판단과 백엔드 등록 API 호출은 전부 웹 쪽(client/src/utils/nativeBridge.ts)에서 처리함.
+  Future<void> _sendFcmTokenToWeb(String token) async {
+    final encoded = jsonEncode(token);
+    await _controller?.evaluateJavascript(
+      source:
+          "window.dispatchEvent(new CustomEvent('nativeFcmToken', { detail: $encoded }));",
+    );
+  }
+
+  /// 알림 탭 시 actionUrl(예: /match-detail/{uid}?type=match)로 웹뷰 이동.
+  void _navigateToActionUrl(String actionUrl) {
+    final uri = Uri.tryParse(AppConfig.baseUrl)?.replace(
+      path: Uri.tryParse(actionUrl)?.path,
+      query: Uri.tryParse(actionUrl)?.query,
+    );
+    if (uri == null) return;
+    _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(uri.toString())));
   }
 
   Future<bool> _handleBackPress() async {
@@ -129,6 +162,11 @@ class _WebViewScreenState extends State<WebViewScreen> {
                   onLoadStop: (controller, uri) async {
                     _currentUri = uri;
                     await _pullToRefreshController?.endRefreshing();
+                    // 새 페이지가 로드되면 nativeBridge.ts의 리스너도 새로 등록되므로 다시 전달.
+                    final token = await PushNotificationService.instance.getToken();
+                    if (token != null) {
+                      await _sendFcmTokenToWeb(token);
+                    }
                   },
                   onProgressChanged: (controller, progress) {
                     setState(() => _progress = progress / 100);

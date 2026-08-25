@@ -3,6 +3,8 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    // FCM 푸시 — google-services.json이 이 모듈(android/app/) 아래에 있어야 함
+    id("com.google.gms.google-services")
 }
 
 android {

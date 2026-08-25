@@ -21,6 +21,24 @@ export const getUserInfo = () => request({
 });
 
 /**
+ * FCM 푸시 토큰 등록/갱신 (안드로이드/iOS 앱 전용)
+ */
+export const saveFcmToken = (token: string) => request({
+  url: `${PATH}/fcm-token`,
+  method: 'post',
+  data: { token },
+});
+
+/**
+ * FCM 푸시 토큰 삭제 (로그아웃 시)
+ */
+export const deleteFcmToken = (token: string) => request({
+  url: `${PATH}/fcm-token`,
+  method: 'delete',
+  params: { token },
+});
+
+/**
  * 회원가입
  */
 export interface RegisterData {

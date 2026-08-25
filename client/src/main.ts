@@ -6,9 +6,12 @@ import router from './router';
 import store from './store';
 import * as filters from './filters';
 import './permission';
+import { initNativeBridge } from './utils/nativeBridge';
 // import i18n from './i18n';
 
 Vue.config.productionTip = false;
+
+initNativeBridge();
 
 Vue.use(ElementUI, { locale });
 

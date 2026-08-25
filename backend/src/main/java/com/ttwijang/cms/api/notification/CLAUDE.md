@@ -2,8 +2,31 @@
 
 ## 개요
 
-사용자에게 인앱 알림을 저장하고 조회하는 단순 CRUD 도메인.
-**DB 저장 방식** (FCM push 연동은 별도 — `UserFcmTokenService` 참고).
+사용자에게 인앱 알림을 저장하고 조회하는 CRUD 도메인.
+**DB 저장 + FCM 푸시 발송을 함께 처리함** (2026-08). `createNotification()` 호출 시
+DB에 저장한 뒤 `FirebasePushService.sendToUser()`로 등록된 기기에 푸시도 함께 발송.
+푸시 발송은 best-effort — 실패해도 예외를 던지지 않고 DB 알림 저장에는 영향 없음.
+
+## FCM 연동 구조
+
+```
+NotificationService.createNotification()
+  → DB에 Notification 저장
+  → FirebasePushService.sendToUser(userUid, title, content, data)
+      → UserFcmTokenRepository로 사용자의 등록된 토큰 조회
+      → FirebaseMessaging.send()로 발송
+      → UNREGISTERED/INVALID_ARGUMENT 에러 시 해당 토큰 자동 삭제
+```
+
+- `FirebaseConfig`(`config` 패키지) — 앱 구동 시 서비스 계정 키로 `FirebaseApp` 초기화. 키 파일이
+  없으면 경고만 남기고 푸시 기능만 비활성화(앱 자체는 정상 구동).
+- `ClientUserController`의 `POST/DELETE /api/client/user/fcm-token` — 안드로이드/iOS 앱이 로그인 후
+  토큰을 등록하고, 로그아웃 시 삭제하는 엔드포인트. `UserFcmTokenService`가 실제 저장/삭제 처리.
+- `UserFcmToken`(`api/user/dto` 패키지, PK=userUid) — **계정당 토큰 1개만 저장**. 같은 계정으로
+  안드로이드+iPhone 동시 로그인 시 나중에 등록된 기기만 푸시를 받음(멀티 디바이스 미지원).
+- 프론트 `client/src/utils/nativeBridge.ts` — Flutter 앱(`app/`)이 `window.dispatchEvent(new
+  CustomEvent('nativeFcmToken', { detail: token }))`으로 넘긴 토큰을 받아 로그인 상태일 때 백엔드에 등록.
+  로그인 전에 토큰이 먼저 도착하면 보관해뒀다가 `UserModule.GetUserInfo()` 성공 시 재전송.
 
 ## 알림 타입 (NotificationType)
 
@@ -45,9 +68,9 @@ createNotification(
 ## 미완성 기능 (TODO)
 
 - [ ] 상대팀 멤버에게 매너 평가 알림 발송 (`MatchService` 주석 처리된 코드 활성화)
-- [ ] FCM 푸시 연동 (`UserFcmTokenService` 존재하나 NotificationService와 미연결)
 - [ ] 팀 가입 신청/승인/거절 알림
 - [ ] 게스트 신청 알림
+- [ ] `UserFcmToken` 멀티 디바이스 지원 (현재 계정당 1개, PK=userUid라 여러 기기 동시 등록 불가)
 
 ## 주의사항
 

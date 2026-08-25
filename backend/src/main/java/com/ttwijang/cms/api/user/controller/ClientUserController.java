@@ -15,10 +15,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ttwijang.cms.api.user.dto.ClientUserDto;
+import com.ttwijang.cms.api.user.dto.UserFcmTokenDto;
 import com.ttwijang.cms.api.user.service.ClientUserService;
+import com.ttwijang.cms.api.user.service.UserFcmTokenService;
 import com.ttwijang.cms.api.user.service.UserService;
 import com.ttwijang.cms.oauth.SinghaUser;
 
@@ -28,9 +31,10 @@ import lombok.AllArgsConstructor;
 @RequestMapping("/api/client/user")
 @AllArgsConstructor
 public class ClientUserController {
-	
+
 	private final UserService userService;
 	private final ClientUserService clientUserService;
+	private final UserFcmTokenService userFcmTokenService;
 
 	@GetMapping("info")
 	public ResponseEntity<ClientUserDto.info> info(@AuthenticationPrincipal SinghaUser authUser) {
@@ -120,9 +124,31 @@ public class ClientUserController {
 		String newPassword = request.get("newPassword");
 		
 		clientUserService.resetPassword(resetToken, newPassword);
-		
+
 		Map<String, String> response = new HashMap<>();
 		response.put("message", "비밀번호가 성공적으로 변경되었습니다.");
 		return ResponseEntity.ok(response);
+	}
+
+	/**
+	 * FCM 푸시 토큰 등록/갱신 (안드로이드/iOS 앱에서 로그인 후 호출)
+	 */
+	@PostMapping("/fcm-token")
+	public ResponseEntity saveFcmToken(
+			@Valid @RequestBody UserFcmTokenDto.Save dto,
+			@AuthenticationPrincipal SinghaUser authUser) {
+		userFcmTokenService.saveUserFcmToken(dto, authUser);
+		return ResponseEntity.ok().build();
+	}
+
+	/**
+	 * FCM 푸시 토큰 삭제 (로그아웃 시 호출)
+	 */
+	@DeleteMapping("/fcm-token")
+	public ResponseEntity deleteFcmToken(
+			@RequestParam("token") String token,
+			@AuthenticationPrincipal SinghaUser authUser) {
+		userFcmTokenService.deleteUserFcmToken(token, authUser);
+		return ResponseEntity.ok().build();
 	}
 }

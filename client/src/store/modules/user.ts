@@ -20,6 +20,7 @@ import {
 } from '@/api/oauth';
 import { getUserInfo } from '@/api/user';
 import { performTokenRefresh } from '@/utils/tokenRefresh';
+import { resendFcmTokenIfPending, clearFcmTokenOnLogout } from '@/utils/nativeBridge';
 import store from '@/store';
 import router from '@/router';
 import { storageKey } from '@/enums/localStorage';
@@ -235,6 +236,7 @@ class User extends VuexModule implements IUserState {
       } catch (e) {
         // API 실패 시 기존 로그인 상태 유지
       }
+      resendFcmTokenIfPending();
     }
   }
 
@@ -245,6 +247,7 @@ class User extends VuexModule implements IUserState {
 
   @Action
   public async LogOut() {
+    clearFcmTokenOnLogout();
     removeToken();
     removeRefreshToken();
     window.localStorage.removeItem('jwttoken');

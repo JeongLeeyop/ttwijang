@@ -18,9 +18,10 @@ import lombok.RequiredArgsConstructor;
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
+    private final FirebasePushService firebasePushService;
 
     /**
-     * 알림 생성
+     * 알림 생성 + FCM 푸시 발송(best-effort, 실패해도 알림 저장에는 영향 없음)
      */
     @Transactional
     public void createNotification(String userUid, Notification.NotificationType type,
@@ -38,6 +39,12 @@ public class NotificationService {
                 .actionUrl(actionUrl)
                 .build();
         notificationRepository.save(notification);
+
+        java.util.Map<String, String> data = new java.util.HashMap<>();
+        data.put("notificationUid", notification.getUid());
+        data.put("type", type.name());
+        if (actionUrl != null) data.put("actionUrl", actionUrl);
+        firebasePushService.sendToUser(userUid, title, content, data);
     }
 
     /**
