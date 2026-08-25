@@ -116,9 +116,9 @@
               <span class="feature-icon">🤝</span>
             </div>
             <div class="feature-content">
-              <div class="feature-name">구단 후원 시스템</div>
+              <div class="feature-name">팀 광고 시스템</div>
               <div class="feature-desc">
-                팀을 후원하고 구단주가 되어보세요.
+                팀에 광고하고 구단주가 되어보세요.
                 팀 성장을 함께 이끌어갑니다.
               </div>
             </div>

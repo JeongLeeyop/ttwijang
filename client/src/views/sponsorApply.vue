@@ -4,7 +4,7 @@
       <button class="back-button" @click="$router.go(-1)">
         <i class="el-icon-arrow-left"></i>
       </button>
-      <h1 class="header-title">구단 후원 신청</h1>
+      <h1 class="header-title">팀 광고 신청</h1>
     </div>
 
     <div class="content">
@@ -19,7 +19,7 @@
         <div v-if="ownerThreshold > 0" class="owner-info-card">
           <i class="el-icon-star-on"></i>
           <span>
-            <strong>{{ ownerThreshold.toLocaleString() }}원 이상</strong> 후원 시,
+            <strong>{{ ownerThreshold.toLocaleString() }}원 이상</strong> 광고 시,
             구단주가 없는 팀의 구단주가 됩니다.
           </span>
         </div>
@@ -60,9 +60,9 @@
           </div>
         </div>
 
-        <!-- 후원 금액 -->
+        <!-- 광고 금액 -->
         <div class="form-section">
-          <label class="form-label">후원 금액 (최소 1,000원)</label>
+          <label class="form-label">광고 금액 (최소 1,000원)</label>
           <el-input
             v-model.number="amount"
             type="number"
@@ -79,14 +79,14 @@
               구단주로 등록됩니다!
             </span>
             <span v-else-if="amount >= ownerThreshold && selectedTeam && selectedTeam.sponsorOwnerUid" class="hint-warn">
-              이미 구단주가 있어 일반 후원으로 처리됩니다.
+              이미 구단주가 있어 일반 광고로 처리됩니다.
             </span>
           </div>
         </div>
 
-        <!-- 후원 메시지 -->
+        <!-- 광고 메시지 -->
         <div class="form-section">
-          <label class="form-label">후원 메시지 (선택)</label>
+          <label class="form-label">광고 메시지 (선택)</label>
           <el-input
             v-model="message"
             type="textarea"
@@ -97,6 +97,32 @@
           />
         </div>
 
+        <!-- 광고 배너 이미지 -->
+        <div class="form-section">
+          <label class="form-label">광고 배너 이미지 (선택)</label>
+          <p class="banner-hint">이미지를 첨부하면 팀 페이지 상단 광고 배너에 노출됩니다.</p>
+          <el-upload
+            class="banner-image-upload"
+            action="#"
+            :auto-upload="false"
+            :on-change="handleImageChange"
+            :show-file-list="false"
+            :limit="1"
+            accept="image/*"
+          >
+            <div class="banner-upload-area" v-if="!bannerImage">
+              <i class="el-icon-picture-outline"></i>
+              <span>배너 이미지 업로드</span>
+            </div>
+            <div class="banner-preview-area" v-else>
+              <img :src="bannerImage" class="banner-preview-image">
+              <button class="banner-remove-btn" type="button" @click.stop="removeImage">
+                <i class="el-icon-close"></i>
+              </button>
+            </div>
+          </el-upload>
+        </div>
+
         <!-- 제출 버튼 -->
         <button
           class="submit-btn"
@@ -104,7 +130,7 @@
           @click="submit"
         >
           <span v-if="isSubmitting"><i class="el-icon-loading"></i> 처리 중...</span>
-          <span v-else>후원하기</span>
+          <span v-else>광고 신청하기</span>
         </button>
       </div>
     </div>
@@ -116,6 +142,9 @@ import { Vue, Component } from 'vue-property-decorator';
 import { searchTeams } from '@/api/team';
 import { getSponsorFee } from '@/api/sponsor';
 import { getWallet, sponsorTeam } from '@/api/cash';
+import { uploadFile } from '@/api/attachedFile';
+
+const MAX_BANNER_FILE_SIZE = 100 * 1024 * 1024;
 
 @Component
 export default class SponsorApply extends Vue {
@@ -135,6 +164,10 @@ export default class SponsorApply extends Vue {
 
   private message = '';
 
+  private bannerImage = '';
+
+  private bannerImageFile: File | null = null;
+
   private isSubmitting = false;
 
   get canSubmit(): boolean {
@@ -146,6 +179,12 @@ export default class SponsorApply extends Vue {
 
   async created(): Promise<void> {
     await Promise.all([this.fetchFee(), this.fetchBalance()]);
+  }
+
+  beforeDestroy(): void {
+    if (this.bannerImage.startsWith('blob:')) {
+      URL.revokeObjectURL(this.bannerImage);
+    }
   }
 
   private async fetchFee(): Promise<void> {
@@ -170,6 +209,26 @@ export default class SponsorApply extends Vue {
     if (this.amount > 0) {
       this.amount = Math.round(this.amount / 1000) * 1000;
     }
+  }
+
+  private handleImageChange(file: any): void {
+    if (file.raw.size > MAX_BANNER_FILE_SIZE) {
+      this.$message.error('파일 용량은 100MB를 초과할 수 없습니다.');
+      return;
+    }
+    if (this.bannerImage.startsWith('blob:')) {
+      URL.revokeObjectURL(this.bannerImage);
+    }
+    this.bannerImageFile = file.raw;
+    this.bannerImage = URL.createObjectURL(file.raw);
+  }
+
+  private removeImage(): void {
+    if (this.bannerImage.startsWith('blob:')) {
+      URL.revokeObjectURL(this.bannerImage);
+    }
+    this.bannerImage = '';
+    this.bannerImageFile = null;
   }
 
   private async searchTeams(keyword: string): Promise<void> {
@@ -210,12 +269,24 @@ export default class SponsorApply extends Vue {
 
     this.isSubmitting = true;
     try {
+      let bannerImageUrl: string | undefined;
+      if (this.bannerImageFile) {
+        const formData = new FormData();
+        formData.append('file', this.bannerImageFile);
+        const uploadResponse = await uploadFile('sponsor', formData);
+        const uploadedFile = uploadResponse.data;
+        if (uploadedFile && uploadedFile.uid) {
+          bannerImageUrl = `/api/attached-file/${uploadedFile.uid}`;
+        }
+      }
+
       await sponsorTeam({
         teamUid: this.selectedTeamUid,
         amount: this.amount,
         message: this.message || undefined,
+        bannerImageUrl,
       });
-      this.$message.success('후원이 완료되었습니다!');
+      this.$message.success('광고 신청이 완료되었습니다!');
       this.$router.go(-1);
     } catch (e) {
       // axios interceptor가 처리
@@ -382,6 +453,64 @@ export default class SponsorApply extends Vue {
 
 .hint-warn {
   color: #e65100;
+}
+
+.banner-hint {
+  font-size: 12px;
+  color: #999;
+  margin: 0;
+}
+
+.banner-image-upload {
+  width: 100%;
+}
+
+.banner-upload-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 140px;
+  border: 1px dashed #ccc;
+  border-radius: 10px;
+  color: #999;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.banner-upload-area i {
+  font-size: 26px;
+}
+
+.banner-preview-area {
+  position: relative;
+  width: 100%;
+}
+
+.banner-preview-image {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+
+.banner-remove-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
 }
 
 .submit-btn {

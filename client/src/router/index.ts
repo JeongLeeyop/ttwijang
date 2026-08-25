@@ -332,7 +332,7 @@ export const constantRoutes: Array<RouteConfig> = [
 			{
 				path: '/sponsor-apply',
 				name: 'SponsorApply',
-				meta: { title: '구단 후원 신청' },
+				meta: { title: '팀 광고 신청' },
 				component: () => import('@/views/sponsorApply.vue'),
 			},
 			{

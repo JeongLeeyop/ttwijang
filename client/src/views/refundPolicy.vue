@@ -12,7 +12,7 @@
         <p class="article-body">
           1. <strong>충전일로부터 7일 이내</strong>의 충전 건에 한해 환불 신청이 가능합니다. 마이페이지 >
           캐쉬 사용내역 > 환불 신청 메뉴에서 환불 대상 충전 내역을 선택해 신청할 수 있습니다.<br><br>
-          2. 환불 신청 시 원래 결제하신 수단(카드, 가상계좌 등)으로 <strong>자동으로 환불</strong>되며,
+          2. 환불 신청 시 원래 결제하신 <strong>신용카드로 자동 환불</strong>되며,
           영업일 기준 1~3일 이내 처리됩니다.<br><br>
           3. 충전일로부터 7일이 경과한 충전 건은 환불 신청 대상에서 제외됩니다.<br><br>
           4. 이미 매치·리그 참가비 등으로 사용되어 잔액이 부족한 경우, 사용되지 않고 남은 금액 범위
@@ -70,7 +70,15 @@
       </section>
 
       <section class="card-section">
-        <h3 class="article-title">7. 문의</h3>
+        <h3 class="article-title">7. 민원처리 책임</h3>
+        <p class="article-body">
+          모든 거래에 대한 책임과 환불, 민원 처리는 <strong>리볼브</strong>에서 진행합니다.<br><br>
+          민원담당자: 장규인 (010-8554-3951)
+        </p>
+      </section>
+
+      <section class="card-section">
+        <h3 class="article-title">8. 문의</h3>
         <p class="article-body">
           환불 관련 문의는 고객센터(010-8554-3951)로 연락해 주시기 바랍니다.
         </p>

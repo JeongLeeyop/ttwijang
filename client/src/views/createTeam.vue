@@ -40,7 +40,7 @@
 
         <!-- Sponsor Account - Bank Name -->
         <div class="form-group">
-          <label>팀 후원 계좌번호</label>
+          <label>팀 환불 계좌번호</label>
           <input
             v-model="sponsorAccount.bank"
             type="text"

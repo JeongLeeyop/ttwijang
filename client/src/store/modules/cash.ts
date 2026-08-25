@@ -138,7 +138,7 @@ export default class CashModule extends VuexModule implements CashState {
       await this.fetchWallet();
       return response.data;
     } catch (error: any) {
-      this.SET_ERROR(error.message || '후원에 실패했습니다.');
+      this.SET_ERROR(error.message || '광고 신청에 실패했습니다.');
       throw error;
     } finally {
       this.SET_LOADING(false);
@@ -153,7 +153,7 @@ export default class CashModule extends VuexModule implements CashState {
       const response = await getMySponsorships();
       this.SET_MY_SPONSORSHIPS(response.data || []);
     } catch (error: any) {
-      this.SET_ERROR(error.message || '후원 내역을 불러오는데 실패했습니다.');
+      this.SET_ERROR(error.message || '광고 내역을 불러오는데 실패했습니다.');
     } finally {
       this.SET_LOADING(false);
     }

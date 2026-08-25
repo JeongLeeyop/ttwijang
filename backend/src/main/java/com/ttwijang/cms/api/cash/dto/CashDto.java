@@ -162,13 +162,16 @@ public class CashDto {
         @Schema(description = "후원 유형 (서버에서 자동 결정)")
         private TeamSponsorship.SponsorshipType sponsorshipType;
 
-        @NotNull(message = "후원 금액은 필수입니다")
-        @Min(value = 1000, message = "최소 후원 금액은 1,000원입니다")
+        @NotNull(message = "광고 금액은 필수입니다")
+        @Min(value = 1000, message = "최소 광고 금액은 1,000원입니다")
         @Schema(description = "후원 금액", required = true)
         private Integer amount;
 
         @Schema(description = "후원 메시지")
         private String message;
+
+        @Schema(description = "광고 배너 이미지 URL (선택, 팀 페이지 광고 배너 영역에 노출됨)")
+        private String bannerImageUrl;
     }
 
     @Data

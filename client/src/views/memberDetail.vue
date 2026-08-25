@@ -58,7 +58,7 @@
           <span class="info-value">{{ joinDateLabel }}</span>
         </div>
         <div class="info-row">
-          <span class="info-label">총 후원금액</span>
+          <span class="info-label">총 광고금액</span>
           <span class="info-value sponsor-amount">{{ totalSponsorshipAmount > 0 ? totalSponsorshipAmount.toLocaleString() + '원' : '-' }}</span>
         </div>
       </div>

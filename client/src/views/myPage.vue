@@ -117,7 +117,7 @@
             <div class="menu-icon">
               <i class="el-icon-thumb"></i>
             </div>
-            <span class="menu-text">구단 후원 신청</span>
+            <span class="menu-text">팀 광고 신청</span>
             <i class="el-icon-arrow-right"></i>
           </div>
           <div class="menu-item" @click="navigateTo('faq')">

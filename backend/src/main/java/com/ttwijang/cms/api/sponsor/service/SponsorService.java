@@ -1,5 +1,6 @@
 package com.ttwijang.cms.api.sponsor.service;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -24,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class SponsorService {
 
     private static final String DEFAULT_SETTING_UID = "default";
+    private static final int MAX_BANNER_IMAGES = 20;
 
     private final SponsorSettingRepository sponsorSettingRepository;
     private final TeamSponsorBannerRepository teamSponsorBannerRepository;
@@ -99,6 +101,41 @@ public class SponsorService {
         if (request.getDescription() != null) banner.setDescription(request.getDescription());
         banner = teamSponsorBannerRepository.save(banner);
         return toTeamBannerResponse(banner);
+    }
+
+    /**
+     * 팀 광고(후원) 결제 시 사용자가 첨부한 이미지를 배너에 추가.
+     * 팀당 배너 레코드가 있으면 이미지 목록에 이어붙이고(최대 MAX_BANNER_IMAGES개, 오래된 것부터 제거),
+     * 없으면 새로 생성. 관리자가 등록한 description은 덮어쓰지 않음.
+     */
+    @Transactional
+    public void appendSponsorBannerImage(String teamUid, String teamName, String imageUrl, String message) {
+        if (imageUrl == null || imageUrl.isBlank()) return;
+
+        List<TeamSponsorBanner> banners = teamSponsorBannerRepository.findByTeamUid(teamUid);
+        TeamSponsorBanner banner = banners.isEmpty() ? null : banners.get(0);
+
+        if (banner == null) {
+            banner = TeamSponsorBanner.builder()
+                    .teamUid(teamUid)
+                    .teamName(teamName)
+                    .imageUrls(serializeImageUrls(Collections.singletonList(imageUrl)))
+                    .description(message)
+                    .build();
+            teamSponsorBannerRepository.save(banner);
+            return;
+        }
+
+        List<String> imageUrls = new ArrayList<>(parseImageUrls(banner.getImageUrls()));
+        imageUrls.add(imageUrl);
+        while (imageUrls.size() > MAX_BANNER_IMAGES) {
+            imageUrls.remove(0);
+        }
+        banner.setImageUrls(serializeImageUrls(imageUrls));
+        if (banner.getDescription() == null || banner.getDescription().isBlank()) {
+            banner.setDescription(message);
+        }
+        teamSponsorBannerRepository.save(banner);
     }
 
     @Transactional

@@ -537,7 +537,7 @@
           </div>
         </div>
 
-        <!-- ========== 후원내역 Tab ========== -->
+        <!-- ========== 광고내역 Tab ========== -->
         <div v-show="activeTab === 'sponsorship'" class="team-tab-content sponsorship-tab">
           <!-- 배너 목록 -->
           <div v-if="teamBanners.length > 0" class="sponsor-banner-area">
@@ -558,10 +558,10 @@
               </template>
             </div>
           </div>
-          <!-- 후원 멤버 리스트 -->
+          <!-- 광고 멤버 리스트 -->
           <div v-if="sponsorships.length === 0" class="empty-state">
             <i class="el-icon-present"></i>
-            <p>후원 내역이 없습니다.</p>
+            <p>광고 내역이 없습니다.</p>
           </div>
           <div v-else class="sponsor-member-list">
             <div
@@ -613,11 +613,11 @@
                 >
                 <div class="owner-info-name">{{ ownerSponsor.sponsorName || '구단주' }}</div>
                 <div class="owner-info-stat">
-                  <span class="owner-stat-label">총 후원금액</span>
+                  <span class="owner-stat-label">총 광고금액</span>
                   <span class="owner-stat-value">{{ (ownerSponsor.totalSponsorAmount || 0).toLocaleString() }}원</span>
                 </div>
                 <div class="owner-info-stat">
-                  <span class="owner-stat-label">후원횟수</span>
+                  <span class="owner-stat-label">광고횟수</span>
                   <span class="owner-stat-value">{{ ownerSponsor.sponsorCount || 0 }}회</span>
                 </div>
                 <div class="owner-info-stat">
@@ -891,7 +891,7 @@ export default class TeamPage extends Vue {
     { key: 'match', label: '매치경기' },
     { key: 'league', label: '리그경기' },
     { key: 'members', label: '회원정보' },
-    { key: 'sponsorship', label: '후원내역' },
+    { key: 'sponsorship', label: '광고내역' },
   ]
 
   // ===== Computed =====
@@ -1723,7 +1723,7 @@ export default class TeamPage extends Vue {
       this.sponsorships = spRes.data || [];
       this.teamBanners = bannerRes.data || [];
     } catch (error) {
-      console.warn('후원 내역 로드 실패:', error);
+      console.warn('광고 내역 로드 실패:', error);
       this.sponsorships = [];
     }
   }
@@ -1734,7 +1734,7 @@ export default class TeamPage extends Vue {
       REGULAR: '정기',
       ONE_TIME: '1회',
     };
-    return typeMap[type] || '후원';
+    return typeMap[type] || '광고';
   }
 
   private getSponsorRoleBadgeClass(type: string): string {
@@ -3250,7 +3250,7 @@ export default class TeamPage extends Vue {
 }
 
 /* ========================================
-   후원내역 Tab
+   광고내역 Tab
    ======================================== */
 
 /* 배너 목록 */
@@ -3313,7 +3313,7 @@ export default class TeamPage extends Vue {
   margin: 0;
 }
 
-/* 후원 멤버 리스트 */
+/* 광고 멤버 리스트 */
 .sponsor-member-list {
   display: flex;
   flex-direction: column;

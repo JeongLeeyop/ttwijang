@@ -76,12 +76,13 @@ export function getTransactionsByDateRange(startDate: string, endDate: string, p
   });
 }
 
-// 팀 후원하기
+// 팀 광고 신청하기
 export interface SponsorshipRequest {
   teamUid: string
   sponsorshipType?: 'OWNER' | 'ONE_TIME' | 'REGULAR'
   amount: number
   message?: string
+  bannerImageUrl?: string
 }
 
 export function sponsorTeam(data: SponsorshipRequest) {
@@ -92,7 +93,7 @@ export function sponsorTeam(data: SponsorshipRequest) {
   });
 }
 
-// 팀 후원 목록 조회
+// 팀 광고 목록 조회
 export function getTeamSponsorships(teamUid: string) {
   return request({
     url: `/cash/sponsorship/team/${teamUid}`,
@@ -100,7 +101,7 @@ export function getTeamSponsorships(teamUid: string) {
   });
 }
 
-// 내 후원 목록 조회
+// 내 광고 목록 조회
 export function getMySponsorships() {
   return request({
     url: '/cash/sponsorship/my',
@@ -108,7 +109,7 @@ export function getMySponsorships() {
   });
 }
 
-// 팀 후원 요약 조회
+// 팀 광고 요약 조회
 export function getTeamSponsorshipSummary(teamUid: string) {
   return request({
     url: `/cash/sponsorship/team/${teamUid}/summary`,

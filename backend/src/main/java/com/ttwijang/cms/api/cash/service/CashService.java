@@ -17,6 +17,7 @@ import com.ttwijang.cms.api.cash.repository.TeamSponsorshipRepository;
 import com.ttwijang.cms.api.notification.service.NotificationService;
 import com.ttwijang.cms.api.payment.service.PaymentGatewayClient;
 import com.ttwijang.cms.api.sponsor.repository.SponsorSettingRepository;
+import com.ttwijang.cms.api.sponsor.service.SponsorService;
 import com.ttwijang.cms.api.team.repository.TeamMemberRepository;
 import com.ttwijang.cms.api.team.repository.TeamRepository;
 import com.ttwijang.cms.api.user.repository.UserRepository;
@@ -40,6 +41,7 @@ public class CashService {
     private final TeamSponsorshipRepository sponsorshipRepository;
     private final TeamRepository teamRepository;
     private final SponsorSettingRepository sponsorSettingRepository;
+    private final SponsorService sponsorService;
     private final NotificationService notificationService;
     private final UserRepository userRepository;
     private final TeamMemberRepository teamMemberRepository;
@@ -306,7 +308,7 @@ public class CashService {
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
 
         if (request.getAmount() == null || request.getAmount() < 1) {
-            throw new IllegalArgumentException("후원 금액을 입력해주세요.");
+            throw new IllegalArgumentException("광고 금액을 입력해주세요.");
         }
 
         // 구단주 기준 금액 조회
@@ -332,7 +334,7 @@ public class CashService {
         // 캐시 차감 (모든 후원 유형)
         CashDto.UseRequest useRequest = CashDto.UseRequest.builder()
                 .amount(request.getAmount())
-                .description(team.getName() + " 팀 후원")
+                .description(team.getName() + " 팀 광고")
                 .referenceUid(request.getTeamUid())
                 .referenceType("SPONSORSHIP")
                 .build();
@@ -349,6 +351,12 @@ public class CashService {
                 .status(TeamSponsorship.SponsorshipStatus.ACTIVE)
                 .build();
         sponsorship = sponsorshipRepository.save(sponsorship);
+
+        // 광고 배너 이미지가 첨부된 경우 팀 배너에 추가
+        if (request.getBannerImageUrl() != null && !request.getBannerImageUrl().isBlank()) {
+            sponsorService.appendSponsorBannerImage(
+                    team.getUid(), team.getName(), request.getBannerImageUrl(), request.getMessage());
+        }
 
         // 구단주로 등록
         if (becomeOwner) {
