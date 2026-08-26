@@ -92,7 +92,7 @@ border:1px solid #558ab7 !important;
 
 /* html 고정 css */
 html{
-  width:480px;
+  max-width:480px;
   min-height:100vh;
   margin:0 auto;
 }
