@@ -68,6 +68,9 @@ public class PaymentController {
 
         SinghaUser user = (SinghaUser) auth.getPrincipal();
         int amount = (int) body.get("amount");
+        if (amount < 1000 || amount > 50000) {
+            throw new IllegalArgumentException("충전 금액은 1,000원 이상 50,000원 이하만 가능합니다.");
+        }
         String orderName = (String) body.getOrDefault("orderName", "캐시 충전");
 
         String orderId = inicisMid + System.currentTimeMillis();
@@ -130,7 +133,7 @@ public class PaymentController {
     private ResponseEntity<String> closePopupHtml(boolean success, String amount, String message) {
         StringBuilder resultUrl = new StringBuilder(frontendResultUrl)
                 .append("?success=").append(success)
-                .append("&amount=").append(amount == null ? "0" : amount);
+                .append("&amount=").append(URIEncode(amount == null ? "0" : amount));
         if (message != null) {
             resultUrl.append("&message=").append(URIEncode(message));
         }

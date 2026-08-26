@@ -42,6 +42,11 @@ class InicisPaymentServiceImpl implements PaymentGatewayService {
         PaymentRequest paymentRequest = paymentRequestRepository.findByOrderId(oid)
                 .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 주문번호입니다."));
 
+        // 콜백 중복 도착 방어 — 컨트롤러에서도 확인하지만 경쟁 상태 방지를 위해 서비스에서도 재확인
+        if (paymentRequest.getStatus() == 1) {
+            return;
+        }
+
         int amount = Integer.parseInt(callbackParams.get("P_AMT"));
         if (paymentRequest.getAmount() != amount) {
             throw new IllegalArgumentException("결제 금액이 일치하지 않습니다.");

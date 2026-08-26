@@ -63,13 +63,19 @@ public class InicisApiClient implements PaymentGatewayClient {
         params.put("msg", cancelReason);
         params.put("hashData", hashData);
 
-        webClient.post()
+        Map<String, Object> response = webClient.post()
                 .uri(REFUND_URL)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .bodyValue(toFormUrlEncoded(params))
                 .retrieve()
-                .bodyToMono(String.class)
+                .bodyToMono(Map.class)
                 .block();
+
+        String resultCode = response != null ? String.valueOf(response.get("resultCode")) : null;
+        if (!"00".equals(resultCode)) {
+            String resultMsg = response != null ? String.valueOf(response.get("resultMsg")) : "응답 없음";
+            throw new IllegalStateException("이니시스 환불 실패: " + resultMsg);
+        }
     }
 
     private String generateHashData(String... parts) {
