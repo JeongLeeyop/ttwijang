@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+  <style>
+    body {
+      background: white;
+    }
+
+    h3 {
+      font-size: 15px;
+      margin: 0px;
+      margin-left: 10px;
+    }
+
+    table {
+      min-width: 200px;
+      max-width: calc(100% - 25px);
+      width: 100%;
+      margin: 0 auto;
+      text-align: right;
+      border: 1px solid black;
+    }
+
+    td {
+      max-width: 280px;
+      word-break: break-all;
+      border: 1px solid black;
+    }
+
+</style>
+</head>
+<body>
+  <h3>인증 결과</h3>
+  <%-authParamTable%>
+  </br>
+  <% if(!paramMap.get("P_STATUS") === "00") { %>
+      <h4>
+        인증에 실패하였습니다. </br>
+        인증실패 사유 : <%=paramMap.get('P_MESG')%>
+      </h4>
+  <% 
+    } 
+  %>
+
+  <% if(applParamTable != "") { %>
+    </br>
+    <h3>승인 결과</h3></br>
+    <%-applParamTable%>
+  <% 
+    } 
+  %>
+</body>
+</html>

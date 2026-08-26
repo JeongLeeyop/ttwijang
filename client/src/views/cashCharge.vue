@@ -54,6 +54,7 @@
 import { Vue, Component } from 'vue-property-decorator';
 import { getWallet } from '@/api/cash';
 import { preparePayment } from '@/api/payment';
+import { UserModule } from '@/store/modules/user';
 
 @Component({
   name: 'CashCharge',
@@ -96,16 +97,17 @@ export default class CashCharge extends Vue {
     return value.toLocaleString('ko-KR');
   }
 
-  private loadTossScript(): Promise<void> {
+  private loadInicisScript(): Promise<void> {
     return new Promise((resolve, reject) => {
-      if ((window as any).TossPayments) {
+      if ((window as any).INIPayPro) {
         resolve();
         return;
       }
       const script = document.createElement('script');
-      script.src = 'https://js.tosspayments.com/v1/payment';
+      script.src = 'https://paypro.inicis.com/std/payment/js/INIPayPro_v2.js';
+      script.charset = 'UTF-8';
       script.onload = () => resolve();
-      script.onerror = () => reject(new Error('Toss SDK 로드 실패'));
+      script.onerror = () => reject(new Error('이니시스 SDK 로드 실패'));
       document.head.appendChild(script);
     });
   }
@@ -123,40 +125,42 @@ export default class CashCharge extends Vue {
 
     this.isCharging = true;
     try {
-      // 1. 결제 준비 (orderId 발급)
+      // 1. 결제 준비 (P_OID/P_CHKFAKE 등 이니시스 결제창 파라미터 발급)
       const res = await preparePayment({ amount: this.selectedAmount, orderName: '캐쉬 충전' });
-      const { orderId, orderName, amount } = res.data;
+      const {
+        P_MID, P_OID, P_AMT, P_GOODS, P_TIMESTAMP, P_CHKFAKE, P_NEXT_URL, P_NOTI_URL, P_CLOSE_URL,
+      } = res.data;
 
-      // TODO: PG 전환 작업 중 (Toss → KG이니시스). 이니시스 연동 자료(MID/signKey) 확보 후
-      // 이 블록을 이니시스 웹표준결제 SDK 호출로 교체 필요. 그때까지는 결제수단으로
-      // '신용카드'/'카카오페이'를 선택하지만 실제 결제창은 뜨지 않음.
-      // 2. Toss SDK 로드
-      await this.loadTossScript();
+      // 2. 이니시스 SDK 로드
+      await this.loadInicisScript();
 
-      const tossKey = process.env.VUE_APP_TOSS_KEY as string;
-      const successUrl = process.env.VUE_APP_TOSS_SUSSCESS as string;
-      const failUrl = process.env.VUE_APP_TOSS_FAIL as string;
+      const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 
-      const tossPayments = (window as any).TossPayments(tossKey);
+      // 3. 결제창 호출 — 카카오페이는 별도 P_PAY_TYPE 값이 아니라(문서상 CARD/BANK/VBANK만 확인됨)
+      // CARD로 요청 시 결제창 내에서 간편결제 옵션으로 노출되는 방식으로 추정됨 — 실결제 테스트로 확인 필요.
+      const obj = {
+        P_MID,
+        P_OID,
+        P_PAY_TYPE: 'CARD',
+        P_DEVICE_TYPE: isMobile ? 'MOBILE' : 'WEB',
+        P_IDCCODE: 'Y',
+        P_AMT,
+        P_GOODS,
+        P_UNAME: UserModule.infoName || '구매자',
+        P_NEXT_URL,
+        P_NOTI_URL,
+        P_NOTI: '',
+        P_TIMESTAMP,
+        P_CHKFAKE,
+        P_CLOSE_URL,
+        P_CHARSET: 'UTF-8',
+      };
 
-      // 3. 결제 요청 (Toss가 successUrl로 리다이렉트)
-      const tossMethod = this.paymentMethod === 'CARD' ? '카드' : '카카오페이';
-      await tossPayments.requestPayment(tossMethod, {
-        amount,
-        orderId,
-        orderName,
-        successUrl,
-        failUrl,
-      });
+      (window as any).INIPayPro.requestPayment(obj);
     } catch (error: any) {
-      // 사용자가 결제 취소한 경우는 조용히 처리
-      if (error?.code === 'USER_CANCEL') {
-        this.$message.info('결제를 취소하셨습니다.');
-      } else {
-        const errorMsg = error?.response?.data?.message || error?.message || '결제 요청에 실패했습니다.';
-        this.$message.error(errorMsg);
-        console.error('결제 요청 실패:', error);
-      }
+      const errorMsg = error?.response?.data?.message || error?.message || '결제 요청에 실패했습니다.';
+      this.$message.error(errorMsg);
+      console.error('결제 요청 실패:', error);
       this.isCharging = false;
     }
   }

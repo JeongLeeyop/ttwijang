@@ -1,56 +1,78 @@
 # Payment 도메인
 
-## PG 전환 진행 중 (Toss → KG이니시스, 2026-08)
+## KG이니시스 INIpay PRO 연동 (2026-08, Toss에서 전환 완료)
 
-현재 실제 연동은 Toss Payments로 되어 있지만, **계약을 KG이니시스로 전환 중**입니다.
-PG사 이름에 코드가 묶이지 않도록 서비스 레이어를 인터페이스로 분리해뒀습니다 — 이니시스
-연동 자료(MID/signKey/API 문서)를 받으면 새 구현체를 추가하고 Toss 구현체를 제거하면 됨
-(두 PG를 동시에 지원할 필요는 없음 — 항상 하나만 활성).
+`manual.inicis.com/pay/pro.html` 공식 문서 + 공식 JSP 샘플(`demo/JSP/1. 결제인증, 승인`) 기준으로 구현.
+해시 공식은 문서에 실린 예시값으로 직접 재계산해 일치를 확인했음(추측 아님).
 
-| 인터페이스 | 역할 | 현재 구현체 |
+| 인터페이스 | 역할 | 구현체 |
 |-----------|------|-------------|
-| `PaymentGatewayService.confirmPayment()` | 결제 승인 처리 (콜백 → PG 승인 API 호출 → 캐시 충전) | `TossPaymentServiceImpl` |
-| `PaymentGatewayClient.cancelPayment()` | 결제 취소(환불) — `CashService.refundCharge()`가 이 인터페이스로 의존 | `TossApiClient` |
+| `PaymentGatewayService.confirmPayment(Map<String,String> callbackParams)` | 결제 콜백 처리 → 승인 API 호출 → 캐시 충전 | `InicisPaymentServiceImpl` |
+| `PaymentGatewayClient.cancelPayment(tid, reason)` | 결제 취소(환불) — `CashService.refundCharge()`가 이 인터페이스로 의존 | `InicisApiClient` |
 
-**주의**: `PaymentController.success()`(결제 성공 콜백, `GET /api/client/payment/success?paymentKey=&orderId=&amount=`)는
-Toss의 리다이렉트 콜백 형태(쿼리파라미터 3개)에 맞춰져 있음. 이니시스는 보통 POST 콜백 +
-`authToken`/`authUrl`로 2단계 승인하는 구조라 형태가 다름 — 실제 이니시스 자료를 받으면
-이 컨트롤러도 함께 재작업 필요 (지금은 추측으로 미리 만들지 않음).
+PG사에 다시 종속되지 않도록 인터페이스로 분리된 구조는 유지 — 콜백 필드명이 PG마다 완전히 다르므로
+`confirmPayment`는 `Map<String,String>`을 그대로 받아 구현체가 알아서 해석함.
 
-## Toss Payments 연동 구조 (현재)
+## 결제 흐름
 
 ```
-TossPaymentServiceImpl (PaymentGatewayService 구현)
-└── confirmPayment(dto) → Toss 결제 승인 API 호출 성공 시 CashService.charge() 호출
+1. POST /api/client/payment/prepare
+   - P_OID 생성, PaymentRequest 저장
+   - P_CHKFAKE = BASE64(SHA512(P_AMT + P_OID + P_TIMESTAMP + HashKey)) 서버에서 계산해서 내려줌
+     (signKey/HashKey는 절대 클라이언트에 노출하지 않음)
 
-TossApiClient (PaymentGatewayClient 구현)
-└── cancelPayment(paymentKey, reason) → Toss 결제취소 API 호출 (CashService.refundCharge()에서 사용)
+2. 프론트: INIPayPro_v2.js 로드 → INIPayPro.requestPayment(obj) 로 결제창(팝업) 오픈
+
+3. 결제 완료 → 이니시스가 팝업을 통해 P_NEXT_URL(POST /api/client/payment/inicis/callback)로 콜백
+   - InicisPaymentServiceImpl.confirmPayment()
+     → P_STATUS 확인 → PaymentRequest 금액 검증
+     → 승인요청: POST https://{P_IDCNAME}paypro.inicis.com/payment/v1/rest/payAppl.ini
+       (P_MID, P_AUTH_TID, P_AMT, P_CHARSET / 응답은 JSON이 아니라 "key=value&..." NVP 형식)
+     → 승인 성공 시 CashService.charge() 호출, paymentReferenceId = P_APPL_TID(승인거래번호)
+
+4. PaymentController가 팝업을 닫고 opener(원래 탭)를 payment/result로 이동시키는 작은 HTML 응답
+   (INIPayPro 결제창은 팝업 방식이라 Toss처럼 단순 리다이렉트가 안 됨 — window.opener 사용)
 ```
 
-API 엔드포인트:
-- 결제 승인: `POST https://api.tosspayments.com/v1/payments/confirm`
-- 결제 취소: `POST https://api.tosspayments.com/v1/payments/{paymentKey}/cancel`
+## 결제 취소(환불) — `InicisApiClient`
+
+```
+POST https://iniapi.inicis.com/api/v1/refund
+hashData = HEX(SHA512(INIAPIKey + type + paymethod + timestamp + clientIp + mid + tid))
+```
+
+- **INIAPIKey는 signKey(HashKey)와 별도 값** — 가맹점관리자 ▶ 상점정보 ▶ 계약정보 ▶ KEY 정보 화면에서
+  "INIAPI Key"라는 별도 항목으로 확인. `inicis.api-key`가 비어있으면 취소 시도 시 즉시 예외 발생.
+- `paymethod`는 카드 결제만 쓰므로 `"Card"`로 고정.
+- `clientIp`는 현재 `127.0.0.1`로 하드코딩(TODO) — 이니시스 쪽에서 요청 서버 IP 화이트리스트를
+  요구하는지 확인 후 실제 운영 서버 아웃바운드 IP로 교체 필요.
+
+## 확인/미완성 사항
+
+- [ ] **INIAPI Key 미확보** — 취소/환불 기능이 아직 동작하지 않음. 값 받으면 `inicis.api-key`에 반영.
+- [ ] `clientIp` 하드코딩 — 실제 서버 IP로 교체, IP 화이트리스트 등록 필요 여부 확인.
+- [ ] 카카오페이 — INIpay PRO 문서에 `P_PAY_TYPE`으로 `CARD`만 확인됨(BANK/VBANK 외 카카오페이 전용 값은
+  문서상 미확인). 현재는 `P_PAY_TYPE: 'CARD'`로 요청하고 결제창 내부에서 간편결제로 노출되는 것으로
+  추정하고 구현함 — **실결제 테스트로 검증 필요**.
+- [ ] 팀 월회비 정기결제(`TeamFeeBillingService`, 현재 Toss 빌링키 기반)를 이니시스 빌링(`bill.html`,
+  `demo/Nodejs`/`demo/JSP`에 정기과금 샘플 없음 — 별도 다운로드 필요)으로 옮기는 작업은 아직 미착수.
+- [ ] `PointHistoryService` 연계 — 결제 완료 후 포인트 적립 처리 (미착수)
+- [ ] `GuestApplication.paymentCompleted` 플래그 업데이트 (guest 도메인과 연계, 미착수)
 
 ## 관련 엔티티/레포지토리
 
 - `PaymentRequest` — 결제 요청 정보 (orderId, amount, userUid, status)
-- `PaymentResultRepository` — 결제 결과 저장
-- `TossPaymentShopRepository` — 샵별 결제 정보 (미사용 추정, 확인 필요)
+- `PaymentResultRepository` — 결제 결과 저장 (레거시, 미사용 추정)
+- `TossPaymentShopRepository` — 샵별 결제 정보 (레거시, 미사용 추정)
 
-## 이니시스 전환 시 확인/필요 사항
+## 참고 자료
 
-- [ ] MID(상점아이디), signKey/hashKey (테스트키 포함)
-- [ ] 이니시스 연동 매뉴얼/API 문서 (웹표준결제 vs API 2.0 등 모듈 확인)
-- [ ] 콜백 방식이 다르므로 `PaymentController` 재작업
-- [ ] 팀 월회비 정기결제(`TeamFeeBillingService`, 현재 Toss 빌링키 기반)도 같이 이니시스로 옮길지 확인
-- [ ] 카카오페이 간편결제 옵션 추가 (`client/src/views/cashCharge.vue` 결제수단 선택 — PG 조건상 카카오페이만 허용)
-
-## 미완성 기능 (TODO)
-
-- [ ] `PointHistoryService` 연계 — 결제 완료 후 포인트 적립 처리 (미착수)
-- [ ] `GuestApplication.paymentCompleted` 플래그 업데이트 (guest 도메인과 연계, 미착수)
+- 이니시스 공식 매뉴얼: `manual.inicis.com/pay/pro.html`(일반결제), `cancel.html`(취소/환불), `bill.html`(빌링)
+- 공식 샘플 다운로드본이 리포지토리 루트 `demo/`에 있음 (JSP=자바 기준 참고, Node.js는 미사용)
+- 테스트 계정: MID `INIpayTest`, signKey `SU5JTElURV9UUklQTEVERVNfS0VZU1RS`,
+  INIAPI Key `ItEQKi3rY7uvDS8l` — 상세는 `demo/테스트 정보.txt` 참고 (실제 운영 값과는 다름)
 
 ## 주의사항
 
 - `WebClient` 사용 (Spring WebFlux) — blocking `.block()` 호출 중
-- Toss API 인증: `Basic {Base64(secretKey:)}` 헤더
+- 승인 API(`payAppl.ini`) 응답은 JSON이 아니라 NVP(`key=value&key=value`) — `parseNvp()`로 직접 파싱

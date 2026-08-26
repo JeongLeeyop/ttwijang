@@ -11,12 +11,12 @@
 ## 관련 엔티티
 
 - `CashWallet` — 사용자별 지갑 (balance, totalCharged, totalUsed)
-- `CashTransaction` — 거래 내역 (CHARGE/USE/REFUND/EARN/CANCEL). `paymentUid`에 PG 결제키(Toss `paymentKey` 등) 저장 — 환불 시 이 값으로 PG 취소 API 호출.
+- `CashTransaction` — 거래 내역 (CHARGE/USE/REFUND/EARN/CANCEL). `paymentUid`에 PG 결제키(이니시스 `P_APPL_TID` 승인거래번호) 저장 — 환불 시 이 값을 `tid`로 PG 취소 API 호출.
 - `TeamSponsorship` — 팀 후원(광고) 기록. `sponsorshipType`: OWNER/REGULAR/ONE_TIME
 
 ## PG 연동 의존성
 
-`CashService`는 결제 취소(환불)를 위해 `PaymentGatewayClient` 인터페이스(`api.payment.service`)에 의존. 현재 구현체는 Toss(`TossApiClient`) — PG를 이니시스로 전환하면 이 구현체만 교체하면 됨. 자세한 내용은 `api/payment/CLAUDE.md` 참고.
+`CashService`는 결제 취소(환불)를 위해 `PaymentGatewayClient` 인터페이스(`api.payment.service`)에 의존. 현재 구현체는 KG이니시스(`InicisApiClient`). 자세한 내용은 `api/payment/CLAUDE.md` 참고.
 
 ## 주요 서비스 메서드
 

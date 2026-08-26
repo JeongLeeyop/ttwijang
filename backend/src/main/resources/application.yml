@@ -102,11 +102,15 @@ toss:
   success-url: http://localhost:8080/api/client/payment/success
   frontend-result-url: http://localhost:3000/payment/result
 
-# KG이니시스 — MID/signKey는 전달받았으나, 어떤 모듈(웹표준결제 구모듈 vs API 2.0)인지
-# 확인 전까지는 값만 보관. 실제 승인/취소 연동 코드는 아직 작성하지 않음.
+# KG이니시스 (INIpay PRO 모듈, manual.inicis.com/pay/pro.html 기준 연동)
+# api-key(INIAPI Key)는 취소/환불 전용 별도 키 — 가맹점관리자 > 상점정보 > 계약정보 > KEY 정보에서
+# sign-key(HashKey)와는 별도로 확인 필요. 아직 미확보라 취소 기능은 미완성 상태.
 inicis:
   mid: MOI4147317
   sign-key: ZFI5YTNkU1krRGw5TTlvTVlBVGlxQT09
+  api-key: # TODO: INIAPI Key 확보 후 채우기 (취소/환불용)
+  callback-url: http://localhost:8080/api/client/payment/inicis/callback
+  close-url: http://localhost:3000/payment/result
 
 # Firebase (FCM 푸시)
 # Firebase 콘솔 > 프로젝트 설정 > 서비스 계정 > 새 비공개 키 생성 으로 발급받은 JSON 파일 경로.
