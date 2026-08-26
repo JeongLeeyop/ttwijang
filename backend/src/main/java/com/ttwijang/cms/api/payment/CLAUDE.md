@@ -42,14 +42,18 @@ hashData = HEX(SHA512(INIAPIKey + type + paymethod + timestamp + clientIp + mid 
 ```
 
 - **INIAPIKey는 signKey(HashKey)와 별도 값** — 가맹점관리자 ▶ 상점정보 ▶ 계약정보 ▶ KEY 정보 화면에서
-  "INIAPI Key"라는 별도 항목으로 확인. `inicis.api-key`가 비어있으면 취소 시도 시 즉시 예외 발생.
+  "INIAPI Key"라는 별도 항목으로 확인, `inicis.api-key`에 반영 완료(2026-08).
+- `inicis.api-iv`(INIAPI IV)도 같은 화면에 같이 있는 값이지만 카드 환불에는 쓰이지 않음 — AES 암호화가
+  필요한 건 가상계좌 환불의 `refundAcctNum`(환불계좌번호)뿐이고, 카드 환불은 파라미터를 그대로
+  SHA512 해시하면 됨(`InicisApiClient`가 지금 하는 방식). 가상계좌를 취급하게 되면 그때 사용.
 - `paymethod`는 카드 결제만 쓰므로 `"Card"`로 고정.
 - `clientIp`는 현재 `127.0.0.1`로 하드코딩(TODO) — 이니시스 쪽에서 요청 서버 IP 화이트리스트를
   요구하는지 확인 후 실제 운영 서버 아웃바운드 IP로 교체 필요.
 
 ## 확인/미완성 사항
 
-- [ ] **INIAPI Key 미확보** — 취소/환불 기능이 아직 동작하지 않음. 값 받으면 `inicis.api-key`에 반영.
+- [ ] **환불 실거래 테스트 필요** — INIAPI Key는 확보해 반영했으나(2026-08), 실제 승인 TID로 취소
+  API를 호출해본 적은 없음. 테스트 계정(`INIpayTest`)으로 결제 → 환불까지 한 번 실행해서 검증 필요.
 - [ ] `clientIp` 하드코딩 — 실제 서버 IP로 교체, IP 화이트리스트 등록 필요 여부 확인.
 - [ ] 카카오페이 — INIpay PRO 문서에 `P_PAY_TYPE`으로 `CARD`만 확인됨(BANK/VBANK 외 카카오페이 전용 값은
   문서상 미확인). 현재는 `P_PAY_TYPE: 'CARD'`로 요청하고 결제창 내부에서 간편결제로 노출되는 것으로
