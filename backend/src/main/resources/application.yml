@@ -96,11 +96,17 @@ security:
       access-token-validity-seconds: 86400     # 24시간
       refresh-token-validity-seconds: 2592000  # 30일
 
-# Toss Payments
+# Toss Payments (PG 전환 중 — KG이니시스로 교체 예정, api/payment/CLAUDE.md 참고)
 toss:
   secret-key: test_sk_7DLJOpm5Qrlbz0xz9je3PNdxbWnY  # 테스트용 시크릿 키 (실서버 교체 필요)
   success-url: http://localhost:8080/api/client/payment/success
   frontend-result-url: http://localhost:3000/payment/result
+
+# KG이니시스 — MID/signKey는 전달받았으나, 어떤 모듈(웹표준결제 구모듈 vs API 2.0)인지
+# 확인 전까지는 값만 보관. 실제 승인/취소 연동 코드는 아직 작성하지 않음.
+inicis:
+  mid: MOI4147317
+  sign-key: ZFI5YTNkU1krRGw5TTlvTVlBVGlxQT09
 
 # Firebase (FCM 푸시)
 # Firebase 콘솔 > 프로젝트 설정 > 서비스 계정 > 새 비공개 키 생성 으로 발급받은 JSON 파일 경로.
