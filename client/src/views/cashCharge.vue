@@ -20,27 +20,9 @@
         </div>
       </div>
 
-      <div class="payment-section">
-        <label class="section-label">결제 방법</label>
-        <div class="payment-methods">
-          <button
-            :class="['payment-button', { active: paymentMethod === 'CARD' }]"
-            @click="paymentMethod = 'CARD'"
-          >
-            신용카드
-          </button>
-          <button
-            :class="['payment-button', { active: paymentMethod === 'KAKAOPAY' }]"
-            @click="paymentMethod = 'KAKAOPAY'"
-          >
-            카카오페이
-          </button>
-        </div>
-      </div>
-
       <button
         class="submit-button"
-        :disabled="!selectedAmount || !paymentMethod || isCharging"
+        :disabled="!selectedAmount || isCharging"
         @click="handleCharge"
       >
         <i v-if="isCharging" class="el-icon-loading"></i>
@@ -68,8 +50,6 @@ export default class CashCharge extends Vue {
   ];
 
   private selectedAmount: number | null = null;
-
-  private paymentMethod = '';
 
   private currentBalance = 0;
 
@@ -149,11 +129,6 @@ export default class CashCharge extends Vue {
       return;
     }
 
-    if (!this.paymentMethod) {
-      this.$message.warning('결제 방법을 선택해주세요.');
-      return;
-    }
-
     this.isCharging = true;
     try {
       // 1. 결제 준비 (P_OID/P_CHKFAKE 등 이니시스 결제창 파라미터 발급)
@@ -167,11 +142,9 @@ export default class CashCharge extends Vue {
 
       const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 
-      // 3. 결제창 호출 — 카카오페이는 P_PAY_TYPE 값이 아니라 P_RESERVED.d_easypay(간편결제 다이렉트
-      // 호출 코드)로 지정하는 게 맞다고 문서로 확인됨. 다만 실제 코드값 표는 문서 페이지 내
-      // 클릭해야 열리는 팝업(#popup_90)에 있어 아직 확보 못함 — 확보 전까지는 CARD 결제창만 뜸.
-      // TODO: 카카오페이 등 간편결제 코드값 확보되면 paymentMethod==='KAKAOPAY'일 때
-      // P_RESERVED: JSON.stringify({ d_easypay: '<code>' }) 추가 필요.
+      // 3. 결제창 호출 — CARD 결제창 안에 카카오페이 등 간편결제 옵션이 함께 노출되는 것을
+      // 실결제 테스트로 확인함(이니시스 PRO 모듈은 PC/모바일뿐 아니라 카드/간편결제도
+      // 하나의 통합 결제창으로 제공). 그래서 프론트에서 결제수단을 미리 선택받지 않음.
       const obj = {
         P_MID,
         P_OID,
