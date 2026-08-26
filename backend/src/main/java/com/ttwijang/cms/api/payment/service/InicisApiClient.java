@@ -38,6 +38,9 @@ public class InicisApiClient implements PaymentGatewayClient {
     @Value("${inicis.api-key}")
     private String apiKey;
 
+    @Value("${inicis.client-ip}")
+    private String clientIp;
+
     @Override
     public void cancelPayment(String paymentKey, String cancelReason) {
         if (apiKey == null || apiKey.isBlank()) {
@@ -47,8 +50,6 @@ public class InicisApiClient implements PaymentGatewayClient {
         String type = "Refund";
         String paymethod = "Card"; // 카드 결제만 사용하므로 고정
         String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMAT);
-        // TODO: 실제 운영 서버의 아웃바운드 IP로 교체 필요 — 이니시스에 IP 등록이 필요한지 확인 필요
-        String clientIp = "127.0.0.1";
         String tid = paymentKey;
 
         String hashData = generateHashData(apiKey, type, paymethod, timestamp, clientIp, mid, tid);

@@ -114,6 +114,8 @@ inicis:
   api-iv: "pPVhoshvt6dZLw=="
   callback-url: http://localhost:8080/api/client/payment/inicis/callback
   close-url: http://localhost:3000/payment/result
+  # 환불(취소) API hashData 계산에 쓰이는 가맹점 서버 IP. product 프로필에서 실서버 IP로 오버라이드.
+  client-ip: 127.0.0.1
 
 # Firebase (FCM 푸시)
 # Firebase 콘솔 > 프로젝트 설정 > 서비스 계정 > 새 비공개 키 생성 으로 발급받은 JSON 파일 경로.
@@ -189,6 +191,16 @@ attached-file:
 # Firebase 서비스 계정 키 — 서버 파일시스템 절대경로 (배포 시 별도로 업로드 필요, git에는 없음)
 firebase:
   credentials-path: /home/ttwijang/firebase-service-account.json
+
+# KG이니시스 — 실서버(ttwijang.kr) 도메인으로 콜백/결과 URL 오버라이드.
+# callback-url이 localhost로 남아있으면 이니시스가 콜백을 보낼 수 없어 결제가 전부 실패함.
+inicis:
+  callback-url: https://ttwijang.kr/api/client/payment/inicis/callback
+  close-url: https://ttwijang.kr/payment/result
+  client-ip: 1.234.10.116
+
+toss:
+  frontend-result-url: https://ttwijang.kr/payment/result
 
 
 # logging:
