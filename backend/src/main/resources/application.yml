@@ -103,12 +103,13 @@ toss:
   frontend-result-url: http://localhost:3000/payment/result
 
 # KG이니시스 (INIpay PRO 모듈, manual.inicis.com/pay/pro.html 기준 연동)
-# api-key/api-iv(INIAPI Key/IV)는 sign-key(HashKey)와 별도인 취소/환불 전용 키.
-# api-iv는 카드 환불(파라미터 그대로 SHA512)에는 안 쓰이고, 가상계좌 환불의 계좌번호
-# AES 암호화(cancel.html의 refundAcctNum)에만 필요 — 카드 전용 서비스라 지금은 미사용.
+# hash-key = 가맹점관리자 KEY 정보 화면의 "모바일 금액위변조 Hash Key" (P_CHKFAKE 계산용).
+# 처음에 받은 "signKey"라는 이름의 값과는 다른 필드였음 — signKey를 넣었더니 이니시스 결제창에서
+# "해시 키가 설정되어 있지 않습니다" 에러가 나서, 모바일 Hash Key 값으로 교체함(2026-08).
+# api-key/api-iv(INIAPI Key/IV)는 이거와 또 다른, 취소/환불 전용 키.
 inicis:
   mid: MOI4147317
-  sign-key: ZFI5YTNkU1krRGw5TTlvTVlBVGlxQT09
+  hash-key: 59D79CE25BB55D331FFA1E2DB8D0E2F2
   api-key: "7wgl3diAehhHY3y3"
   api-iv: "pPVhoshvt6dZLw=="
   callback-url: http://localhost:8080/api/client/payment/inicis/callback

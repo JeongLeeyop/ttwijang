@@ -45,8 +45,8 @@ public class PaymentController {
     @Value("${inicis.mid}")
     private String inicisMid;
 
-    @Value("${inicis.sign-key}")
-    private String inicisSignKey;
+    @Value("${inicis.hash-key}")
+    private String inicisHashKey;
 
     @Value("${inicis.callback-url}")
     private String inicisCallbackUrl;
@@ -59,7 +59,7 @@ public class PaymentController {
 
     /**
      * 결제 준비 — orderId(P_OID) 생성, PaymentRequest 저장, 결제창 호출에 필요한 파라미터 일체 반환.
-     * P_CHKFAKE(위변조 검증 해시)는 signKey가 노출되면 안 되므로 반드시 서버에서 계산해서 내려줌.
+     * P_CHKFAKE(위변조 검증 해시)는 hashKey가 노출되면 안 되므로 반드시 서버에서 계산해서 내려줌.
      */
     @PostMapping("/prepare")
     public ResponseEntity<Map<String, Object>> prepare(
@@ -96,7 +96,7 @@ public class PaymentController {
 
     /** P_CHKFAKE = BASE64(SHA512(P_AMT + P_OID + P_TIMESTAMP + HashKey)) — 문서 예시값으로 검증됨 */
     private String generateChkfake(String amt, String oid, String timestamp) throws Exception {
-        String input = amt + oid + timestamp + inicisSignKey;
+        String input = amt + oid + timestamp + inicisHashKey;
         MessageDigest md = MessageDigest.getInstance("SHA-512");
         byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
         return Base64.getEncoder().encodeToString(digest);

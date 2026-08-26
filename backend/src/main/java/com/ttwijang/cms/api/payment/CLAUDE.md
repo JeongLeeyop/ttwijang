@@ -13,6 +13,12 @@
 PG사에 다시 종속되지 않도록 인터페이스로 분리된 구조는 유지 — 콜백 필드명이 PG마다 완전히 다르므로
 `confirmPayment`는 `Map<String,String>`을 그대로 받아 구현체가 알아서 해석함.
 
+**주의(2026-08 실제 겪은 문제)**: 가맹점관리자 KEY 정보 화면에는 이름이 비슷한 키가 여러 개 있고
+**서로 값이 다름** — 처음에 "signKey"라는 이름으로 받은 값을 `P_CHKFAKE` 계산에 썼더니 결제창에서
+"해시 키가 설정되어 있지 않습니다" 에러가 남. 실제로 필요한 건 **"모바일 금액위변조 Hash Key"**였음
+(`inicis.hash-key`). `inicis.api-key`/`api-iv`(INIAPI Key/IV, 취소·환불용)와도 다른 키이므로,
+새 키를 받을 때는 반드시 정확한 항목명을 확인할 것.
+
 ## 결제 흐름
 
 ```
@@ -73,8 +79,9 @@ hashData = HEX(SHA512(INIAPIKey + type + paymethod + timestamp + clientIp + mid 
 
 - 이니시스 공식 매뉴얼: `manual.inicis.com/pay/pro.html`(일반결제), `cancel.html`(취소/환불), `bill.html`(빌링)
 - 공식 샘플 다운로드본이 리포지토리 루트 `demo/`에 있음 (JSP=자바 기준 참고, Node.js는 미사용)
-- 테스트 계정: MID `INIpayTest`, signKey `SU5JTElURV9UUklQTEVERVNfS0VZU1RS`,
-  INIAPI Key `ItEQKi3rY7uvDS8l` — 상세는 `demo/테스트 정보.txt` 참고 (실제 운영 값과는 다름)
+- 테스트 계정: MID `INIpayTest`, 모바일 hashkey(`inicis.hash-key`에 해당) `3CB8183A4BE283555ACC8363C0360223`,
+  INIAPI Key `ItEQKi3rY7uvDS8l` — `demo/테스트 정보.txt`에는 이거 말고 "signkey"라는 값도 따로 있는데
+  그건 P_CHKFAKE 계산에 쓰는 값이 아니었음(위 "주의" 참고). 상세는 해당 파일 참고 (실제 운영 값과는 다름)
 
 ## 주의사항
 
