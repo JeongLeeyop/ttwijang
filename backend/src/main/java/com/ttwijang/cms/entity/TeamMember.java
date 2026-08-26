@@ -93,6 +93,7 @@ public class TeamMember implements Serializable {
     }
 
     public enum MemberStatus {
-        PENDING, APPROVED, REJECTED, LEAVE_PENDING
+        // PAYMENT_PENDING: 회비 있는 팀 — 운영자 승인은 됐지만 첫 정기결제 등록 전(마이페이지에서 완료해야 APPROVED로 전환)
+        PENDING, PAYMENT_PENDING, APPROVED, REJECTED, LEAVE_PENDING
     }
 }

@@ -18,6 +18,7 @@ import com.ttwijang.cms.api.team.dto.TeamDto;
 import com.ttwijang.cms.api.team.dto.TeamMemberDto;
 import com.ttwijang.cms.api.team.repository.TeamMemberRepository;
 import com.ttwijang.cms.api.team.repository.TeamRepository;
+import com.ttwijang.cms.api.teamfee.repository.TeamFeeSubscriptionRepository;
 import com.ttwijang.cms.api.user.repository.UserRepository;
 import com.ttwijang.cms.entity.FutsalMatch;
 import com.ttwijang.cms.entity.GuestRecruitment;
@@ -25,6 +26,7 @@ import com.ttwijang.cms.entity.League;
 import com.ttwijang.cms.entity.LeagueTeam;
 import com.ttwijang.cms.entity.Notification;
 import com.ttwijang.cms.entity.Team;
+import com.ttwijang.cms.entity.TeamFeeSubscription;
 import com.ttwijang.cms.entity.TeamMember;
 import com.ttwijang.cms.entity.User;
 
@@ -42,6 +44,7 @@ public class TeamService {
     private final LeagueTeamRepository leagueTeamRepository;
     private final LeagueRepository leagueRepository;
     private final NotificationService notificationService;
+    private final TeamFeeSubscriptionRepository teamFeeSubscriptionRepository;
 
     private static final String TEAM_CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final int TEAM_CODE_LENGTH = 8;
@@ -394,19 +397,36 @@ public class TeamService {
                 throw new IllegalArgumentException("해당 사용자가 이미 다른 팀에 소속되어 있어 승인할 수 없습니다.");
             }
 
-            member.setStatus(TeamMember.MemberStatus.APPROVED);
-            team.setMemberCount(team.getMemberCount() + 1);
-            teamRepository.save(team);
+            boolean hasFee = team.getMonthlyFee() != null && team.getMonthlyFee() > 0;
+            if (hasFee) {
+                // 회비 있는 팀: 운영자 승인만으로는 정식 가입 완료가 아님 — 정기결제 등록까지 마쳐야 APPROVED로 전환됨
+                // (TeamFeeBillingService.handleBillingReturn 참고). memberCount도 그때 증가.
+                member.setStatus(TeamMember.MemberStatus.PAYMENT_PENDING);
 
-            notificationService.createNotification(
-                    member.getUserUid(),
-                    Notification.NotificationType.TEAM,
-                    "팀 가입 승인",
-                    team.getName() + " 팀 운영자가 가입을 승인하였습니다.",
-                    team.getUid(),
-                    "TEAM",
-                    "/team/" + team.getTeamCode()
-            );
+                notificationService.createNotification(
+                        member.getUserUid(),
+                        Notification.NotificationType.TEAM,
+                        "팀 가입 승인 — 정기결제 등록 필요",
+                        team.getName() + " 팀 운영자가 가입을 승인하였습니다. 마이페이지에서 정기결제를 등록해야 가입이 완료됩니다.",
+                        team.getUid(),
+                        "TEAM",
+                        "/team-fee-manage"
+                );
+            } else {
+                member.setStatus(TeamMember.MemberStatus.APPROVED);
+                team.setMemberCount(team.getMemberCount() + 1);
+                teamRepository.save(team);
+
+                notificationService.createNotification(
+                        member.getUserUid(),
+                        Notification.NotificationType.TEAM,
+                        "팀 가입 승인",
+                        team.getName() + " 팀 운영자가 가입을 승인하였습니다.",
+                        team.getUid(),
+                        "TEAM",
+                        "/team/" + team.getTeamCode()
+                );
+            }
         } else {
             member.setStatus(TeamMember.MemberStatus.REJECTED);
 
@@ -553,6 +573,14 @@ public class TeamService {
                 team.setMemberCount(team.getMemberCount() - 1);
             }
             teamRepository.save(team);
+
+            // 탈퇴 후에도 정기결제 구독이 남아있으면 계속 청구되는 버그 방지 — 탈퇴 완료 시 구독도 해지
+            teamFeeSubscriptionRepository.findTopByTeamUidAndUserUidOrderByCreatedDateDesc(team.getUid(), memberUserUid)
+                    .filter(sub -> sub.getStatus() == TeamFeeSubscription.SubscriptionStatus.ACTIVE)
+                    .ifPresent(sub -> {
+                        sub.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
+                        teamFeeSubscriptionRepository.save(sub);
+                    });
 
             notificationService.createNotification(
                     memberUserUid,
@@ -916,11 +944,11 @@ public class TeamService {
     }
 
     /**
-     * 가입 신청 취소
+     * 가입 신청 취소 (PENDING: 운영자 승인 대기 / PAYMENT_PENDING: 정기결제 등록 대기)
      */
     @Transactional
     public void cancelJoinRequest(String userUid) {
-        TeamMember pending = teamMemberRepository.findPendingMembershipByUserUid(userUid)
+        TeamMember pending = teamMemberRepository.findPendingOrPaymentPendingMembershipByUserUid(userUid)
                 .orElseThrow(() -> new IllegalArgumentException("대기 중인 가입 신청이 없습니다."));
 
         teamMemberRepository.delete(pending);
