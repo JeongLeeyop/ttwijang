@@ -208,6 +208,17 @@
     </div>
 
     <!-- Footer -->
+    <div class="home-footer-links">
+      <router-link to="/business-info">사업자정보</router-link>
+      <span class="dot">·</span>
+      <router-link to="/terms">이용약관</router-link>
+      <span class="dot">·</span>
+      <router-link to="/privacy">개인정보처리방침</router-link>
+      <span class="dot">·</span>
+      <router-link to="/refund-policy">환불정책</router-link>
+      <span class="dot">·</span>
+      <router-link to="/service-info">서비스 제공안내</router-link>
+    </div>
   </div>
 </template>
 
@@ -1026,5 +1037,22 @@ export default class extends Vue {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+}
+
+.home-footer-links {
+  text-align: center;
+  font-size: 11px;
+  color: #999;
+  padding: 16px 20px 24px;
+}
+
+.home-footer-links a {
+  color: #666;
+  text-decoration: none;
+}
+
+.home-footer-links .dot {
+  margin: 0 6px;
+  color: #ccc;
 }
 </style>
