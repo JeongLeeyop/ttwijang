@@ -52,6 +52,7 @@
 
 <script lang="ts">
 import { Vue, Component } from 'vue-property-decorator';
+import $ from 'jquery';
 import { getWallet } from '@/api/cash';
 import { preparePayment } from '@/api/payment';
 import { UserModule } from '@/store/modules/user';
@@ -103,6 +104,11 @@ export default class CashCharge extends Vue {
         resolve();
         return;
       }
+      // INIPayPro_v2.js는 결제창 위치 계산 등에 전역 jQuery($)가 있다고 가정하고 동작함.
+      // 이 프로젝트는 jQuery를 모듈로만 쓰고 전역으로 노출하지 않아 "$ is not defined" 오류와
+      // 모바일에서 결제창이 화면 밖으로 벗어나는 문제가 발생했음 — SDK 로드 전에 전역으로 노출해야 함.
+      (window as any).$ = $;
+      (window as any).jQuery = $;
       const script = document.createElement('script');
       script.src = 'https://paypro.inicis.com/std/payment/js/INIPayPro_v2.js';
       script.charset = 'UTF-8';
