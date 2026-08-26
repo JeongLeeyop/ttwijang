@@ -60,10 +60,16 @@ hashData = HEX(SHA512(INIAPIKey + type + paymethod + timestamp + clientIp + mid 
 
 - [ ] **환불 실거래 테스트 필요** — INIAPI Key는 확보해 반영했으나(2026-08), 실제 승인 TID로 취소
   API를 호출해본 적은 없음. 테스트 계정(`INIpayTest`)으로 결제 → 환불까지 한 번 실행해서 검증 필요.
-- [ ] `clientIp` 하드코딩 — 실제 서버 IP로 교체, IP 화이트리스트 등록 필요 여부 확인.
-- [ ] 카카오페이 — INIpay PRO 문서에 `P_PAY_TYPE`으로 `CARD`만 확인됨(BANK/VBANK 외 카카오페이 전용 값은
-  문서상 미확인). 현재는 `P_PAY_TYPE: 'CARD'`로 요청하고 결제창 내부에서 간편결제로 노출되는 것으로
-  추정하고 구현함 — **실결제 테스트로 검증 필요**.
+- [x] `clientIp` 하드코딩 — `inicis.client-ip` 설정값으로 분리, product 프로필에 실서버 IP(2026-08) 반영 완료.
+  IP 화이트리스트 등록이 실제로 필요한지는 여전히 미확인(환불 실거래 테스트 시 같이 확인).
+- [ ] **카카오페이 — 실결제 테스트로 "일반 결제창만 뜨고 카카오페이로 안 감" 확인됨(2026-08).**
+  문서 확인 결과 `P_PAY_TYPE`은 `CARD:BANK:VBANK` 세 값뿐이고, 카카오페이 등 간편결제는
+  `P_RESERVED.d_easypay`(간편결제 다이렉트 호출, 값은 "간편결제 코드")로 지정하는 게 맞음 — 이 부분은
+  문서에 파라미터명까지는 명확히 나와 있어 추측 아님. 다만 실제 코드값 매핑 표는 문서 페이지 안에서
+  클릭해야 열리는 팝업(`pay/pro.html`의 `#popup_90`, 정적 fetch로는 못 가져옴)에 있어서 아직 못 구했음.
+  `manual.inicis.com/pay/pro.html`에서 "간편결제" 링크를 직접 클릭해 코드값을 확보하거나 이니시스에
+  문의 필요. 확보되면 `cashCharge.vue`의 `handleCharge()`에서 `paymentMethod === 'KAKAOPAY'`일 때
+  `P_RESERVED: JSON.stringify({ d_easypay: '<코드>' })`를 obj에 추가.
 - [ ] 팀 월회비 정기결제(`TeamFeeBillingService`, 현재 Toss 빌링키 기반)를 이니시스 빌링(`bill.html`,
   `demo/Nodejs`/`demo/JSP`에 정기과금 샘플 없음 — 별도 다운로드 필요)으로 옮기는 작업은 아직 미착수.
 - [ ] `PointHistoryService` 연계 — 결제 완료 후 포인트 적립 처리 (미착수)

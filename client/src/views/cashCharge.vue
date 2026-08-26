@@ -118,6 +118,31 @@ export default class CashCharge extends Vue {
     });
   }
 
+  /**
+   * INIPayPro.requestPayment()가 내부적으로 여는 결제 팝업 위치를 이니시스 문서로는
+   * 제어할 방법이 없어(공식 문서에 팝업 좌표 관련 파라미터가 없음), window.open을
+   * 한 번만 가로채 화면 정중앙으로 옮기고 즉시 원상복구하는 방식으로 처리함.
+   */
+  private openCenteredPopup(): void {
+    const originalOpen = window.open;
+    window.open = (...args: Parameters<typeof window.open>): Window | null => {
+      window.open = originalOpen;
+      const popup = originalOpen.apply(window, args);
+      if (popup) {
+        try {
+          const width = popup.outerWidth || 500;
+          const height = popup.outerHeight || 700;
+          const left = window.screenX + (window.outerWidth - width) / 2;
+          const top = window.screenY + (window.outerHeight - height) / 2;
+          popup.moveTo(Math.max(left, 0), Math.max(top, 0));
+        } catch (e) {
+          // 팝업 위치 조정 실패해도 결제 자체는 정상 진행되어야 하므로 무시
+        }
+      }
+      return popup;
+    };
+  }
+
   private async handleCharge(): Promise<void> {
     if (!this.selectedAmount) {
       this.$message.warning('충전할 금액을 선택해주세요.');
@@ -142,8 +167,11 @@ export default class CashCharge extends Vue {
 
       const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 
-      // 3. 결제창 호출 — 카카오페이는 별도 P_PAY_TYPE 값이 아니라(문서상 CARD/BANK/VBANK만 확인됨)
-      // CARD로 요청 시 결제창 내에서 간편결제 옵션으로 노출되는 방식으로 추정됨 — 실결제 테스트로 확인 필요.
+      // 3. 결제창 호출 — 카카오페이는 P_PAY_TYPE 값이 아니라 P_RESERVED.d_easypay(간편결제 다이렉트
+      // 호출 코드)로 지정하는 게 맞다고 문서로 확인됨. 다만 실제 코드값 표는 문서 페이지 내
+      // 클릭해야 열리는 팝업(#popup_90)에 있어 아직 확보 못함 — 확보 전까지는 CARD 결제창만 뜸.
+      // TODO: 카카오페이 등 간편결제 코드값 확보되면 paymentMethod==='KAKAOPAY'일 때
+      // P_RESERVED: JSON.stringify({ d_easypay: '<code>' }) 추가 필요.
       const obj = {
         P_MID,
         P_OID,
@@ -162,6 +190,7 @@ export default class CashCharge extends Vue {
         P_CHARSET: 'UTF-8',
       };
 
+      this.openCenteredPopup();
       (window as any).INIPayPro.requestPayment(obj);
     } catch (error: any) {
       const errorMsg = error?.response?.data?.message || error?.message || '결제 요청에 실패했습니다.';
