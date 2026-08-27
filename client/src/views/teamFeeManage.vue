@@ -108,6 +108,7 @@
 import { Vue, Component } from 'vue-property-decorator';
 import $ from 'jquery';
 import { UserModule } from '@/store/modules/user';
+import { isNativeApp, isIOS, APP_SCHEME } from '@/utils/nativeApp';
 import {
   getMyFeeStatus,
   cancelSubscription,
@@ -232,6 +233,12 @@ export default class TeamFeeManage extends Vue {
         P_NOTI: '',
         P_CHARSET: 'UTF-8',
       };
+
+      // iOS 앱카드 결제 후 우리 앱으로 복귀시키기 위한 콜백 스킴 — 네이티브 앱(웹뷰) 안에서 iOS로
+      // 결제할 때만 필요(manual.inicis.com/pay/pro.html 웹뷰 연동 참고사항, iOS 전용 요구사항).
+      if (isIOS() && isNativeApp()) {
+        (obj as any).P_RESERVED = `app_scheme=${APP_SCHEME}://`;
+      }
 
       this.openCenteredPopup();
       (window as any).INIPayPro.requestPayment(obj);

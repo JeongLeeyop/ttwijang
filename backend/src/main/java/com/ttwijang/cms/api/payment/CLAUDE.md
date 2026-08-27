@@ -23,6 +23,35 @@ api-key 중 어느 것도 아닌 "INILite Key"라는 4번째 값을 씀. 자세�
 (`inicis.hash-key`). `inicis.api-key`/`api-iv`(INIAPI Key/IV, 취소·환불용)와도 다른 키이므로,
 새 키를 받을 때는 반드시 정확한 항목명을 확인할 것.
 
+## 앱(웹뷰) 환경 대응 (2026-08, manual.inicis.com/pay/pro.html "(WebView) 앱 연동 참고사항" 기준)
+
+`app/`(Flutter `flutter_inappwebview` 셸) 안에서 결제할 때는 일반 모바일 브라우저와 다르게
+추가로 처리해야 하는 게 있음 — 문서에서 확인한 내용을 아래처럼 반영함:
+
+- **팝업(window.open) 지원**: `INIPayPro.requestPayment()`가 결제창을 팝업으로 여는데, 웹뷰
+  기본 설정으로는 이 호출이 무시됨. `app/lib/screens/webview_screen.dart`에
+  `javaScriptCanOpenWindowsAutomatically`/`supportMultipleWindows` 켜고 `onCreateWindow`에서
+  `app/lib/screens/payment_popup_screen.dart`(신규, windowId 바인딩)를 새 라우트로 띄우도록 구현함.
+- **카드/은행/간편결제 앱 전환**: `shouldOverrideUrlLoading`으로 비-http(s) 스킴을 OS에 넘기는
+  로직을 `app/lib/utils/webview_url_scheme_handler.dart`로 공용화해서 메인/팝업 웹뷰 둘 다 사용.
+  Android 11(API 30)+ 패키지 가시성 제한 때문에 `AndroidManifest.xml`의 `<queries>`에 카드/은행/
+  간편결제 앱 패키지명을 전부 등록해야 함(안 하면 설치돼 있어도 마켓으로 이동해버림) — 문서에 실린
+  전체 목록 반영 완료.
+- **iOS 앱 전환/복귀**: `Info.plist`에 `LSApplicationQueriesSchemes`(카드/은행/간편결제 앱 스킴
+  전체)와 자체 스킴(`ttwijang`, `CFBundleURLTypes`) 등록. 신용카드 결제 시
+  `P_RESERVED = app_scheme=ttwijang://`를 실어 보내야 앱카드/계좌이체 앱이 결제 후 우리 앱으로
+  돌아옴(iOS 전용 요구사항, Android는 해당 없음) — `client/src/utils/nativeApp.ts`의
+  `isNativeApp()+isIOS()`가 참일 때만 `cashCharge.vue`/`teamFeeManage.vue`에서 붙임(일반 모바일
+  브라우저 사용자에게 실재하지 않는 스킴을 보내면 오히려 복귀가 깨질 수 있어서 조건부로만 전송).
+- **User-Agent는 절대 변경 안 함** — 카드사 ACS 페이지가 UA를 검증해서 임의로 바꾸면 인증 실패
+  발생. 네이티브 앱 감지는 UA 대신 `initialUserScripts`로 문서 시작 시점에
+  `window.__TTWIJANG_APP__ = true`를 주입하는 방식을 씀.
+
+⚠️ **미검증**: `P_RESERVED`가 다른 곳에선 JSON(`'{"email":"...","phonenum":"..."}'`)으로 문서화돼
+있는데 `app_scheme` 예시만 raw key=value(`app_scheme=가맹점스키마명://`)로 나와 있어서 형식이
+문서상 일관되지 않음 — 문서에 나온 그대로(raw) 구현했지만, 실제 iOS 실기기로 카드/앱카드 결제
+테스트해서 결제 후 앱 복귀가 정상 동작하는지 확인 필요.
+
 ## 결제 용도(PaymentRequest.purpose) — 결제창/콜백 공용
 
 이 PRO 결제창은 **캐시 충전**과 **팀 가입비** 두 용도가 공유함. `PaymentRequest.purpose`로 구분되며
