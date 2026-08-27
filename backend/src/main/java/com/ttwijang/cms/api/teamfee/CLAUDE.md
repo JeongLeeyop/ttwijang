@@ -1,13 +1,29 @@
-# TeamFee 도메인 (팀 월 회비 정기결제)
+# TeamFee 도메인 (팀 가입비 + 월 회비)
+
+## 회비 두 종류 — 결제 모듈이 다름 (2026-08)
+
+| 구분 | 필드 | 성격 | 결제 수단 | 담당 서비스 |
+|------|------|------|-----------|-------------|
+| 가입비 | `Team.joinFee` | 1회성 | 이니시스 **INIpay PRO 일반결제창**(카드+간편결제 통합, 팝업) — 캐시충전과 동일 모듈 | `TeamJoinFeeService` |
+| 월 회비 | `Team.monthlyFee` | 매월 자동 | 이니시스 **이니라이트페이 빌링**(정기결제) | `TeamFeeBillingService` |
+
+둘 다 **선택사항** — 가입비만, 월회비만, 둘 다, 둘 다 없음(무료) 네 조합 모두 가능. 필요한 결제 단계만 거침.
 
 ## 비즈니스 규칙
 
-- BR-01: 회비 있는 팀(`Team.monthlyFee > 0`)도 가입 신청 시점에는 결제하지 않음(2026-08 개편).
+- BR-01: 회비 있는 팀도 가입 신청 시점에는 결제하지 않음(2026-08 개편).
   일반 가입 신청(PENDING) → 운영자 승인 시 `PAYMENT_PENDING`으로 전환 + 알림 발송 →
-  신청자가 마이페이지 "정기결제 관리"에서 정기결제 등록을 완료해야 비로소 `APPROVED`(가입 완료).
+  신청자가 마이페이지 "정기결제 관리"에서 **필요한 결제를 모두** 완료해야 비로소 `APPROVED`(가입 완료).
   운영자가 거절하면 결제 자체가 없었으므로 환불 이슈가 발생하지 않음(개편 전엔 결제 먼저 하고 거절당하는
   문제가 있었음).
-- BR-02: 정기결제 등록(`prepareBillingAuth`)은 `PAYMENT_PENDING`(최초 가입 완료) 또는 이미 `APPROVED`인데
+- BR-01-1: 가입비와 월회비가 둘 다 있으면 **둘 다 끝나야** APPROVED로 전환됨. 어느 쪽이 먼저 끝날지
+  알 수 없으므로 양쪽 완료 시점에서 공통으로 `TeamMembershipCompletionService.completeIfAllFeesSettled()`를
+  호출해 판정함(한쪽만 끝난 상태면 아무 일도 일어나지 않고 PAYMENT_PENDING 유지).
+- BR-01-2: 가입비 금액은 반드시 서버가 `Team.joinFee`에서 조회해 확정함 — 클라이언트가 보낸 금액을
+  쓰면 위변조 가능(P_CHKFAKE도 이 금액 기준이고 승인 시 재검증됨).
+- BR-01-3: 가입비 납부 여부는 별도 테이블 없이 `PaymentRequest`(purpose=`TEAM_JOIN_FEE`, status=1)를
+  단일 원천으로 판단.
+- BR-02: 정기결제 등록(`prepareBillingAuth`)은 `PAYMENT_PENDING`(최초 가입) 또는 이미 `APPROVED`인데
   구독이 없거나 취소된 상태(재구독)에서만 가능. 이미 `ACTIVE` 구독이 있으면 재등록 불가.
 - BR-03: 정기결제 해지(`cancelSubscription`)는 접근 제한(팀 이용 차단)을 걸지 않음 — 2026-08 기준
   범위 제외로 확정됨(사용자 요청). 해지해도 팀에서 제외되지 않고, 다음 청구부터 자동결제만 중단됨.
@@ -30,12 +46,14 @@
 ```
 가입 신청 → PENDING
 운영자 승인 → PAYMENT_PENDING (memberCount 아직 증가 안 함)
-정기결제 등록 완료(handleBillingReturn 성공) → APPROVED (memberCount +1)
+  ├─ 가입비 결제(있는 경우) — 이니시스 일반결제 팝업
+  └─ 정기결제 등록(있는 경우) — 이니라이트페이 빌링
+  두 단계 중 필요한 것이 모두 끝난 순간 → APPROVED (memberCount +1)
 정기결제 첫 결제 실패 → PAYMENT_PENDING 유지(구독은 CANCELLED로 롤백, 재시도 가능)
 탈퇴 승인 → TeamMember 삭제 + 구독 CANCELLED
 ```
 
-무료 팀(`monthlyFee` 없음/0)은 기존과 동일하게 승인 즉시 `APPROVED`.
+무료 팀(`joinFee`/`monthlyFee` 둘 다 없음/0)은 기존과 동일하게 승인 즉시 `APPROVED`.
 
 ## KG이니시스 이니라이트페이(빌링) 연동 스펙
 
@@ -78,12 +96,28 @@
   테스트 MID(`INIBillTst`)로 실거래 테스트해서 확인 필요 — 틀렸으면 "위변조" 류 에러로 바로 드러남.
 - [ ] 빌키 취소/삭제 API는 문서에 없음 — 해지 시 로컬 DB만 `CANCELLED` 처리, 이니시스 측 별도 해지 요청 없음.
 
-## 주요 서비스 메서드 (`TeamFeeBillingService`)
+## 주요 서비스 메서드
+
+### `TeamFeeBillingService` (월 회비, 정기결제)
 
 | 메서드 | 설명 |
 |--------|------|
 | `prepareBillingAuth` | 빌키 발급 요청 폼 필드 생성. PAYMENT_PENDING(최초) 또는 APPROVED+구독없음(재구독)만 허용 |
-| `handleBillingReturn` | returnUrl 처리 — 구독 저장, 첫 달 청구, 가입 완료/재구독 처리 |
-| `getMyStatus` | 마이페이지 정기결제 관리 화면용 — PAYMENT_PENDING 여부 + 구독 상태 + 최근 결제내역 |
+| `handleBillingReturn` | returnUrl 처리 — 구독 저장, 첫 달 청구, 가입 완료 판정/재구독 처리 |
+| `getMyStatus` | 마이페이지 화면용 — 남은 결제 단계(가입비/월회비) + 구독 상태 + 최근 결제내역 |
 | `cancelSubscription` | 본인 ACTIVE 구독 해지 (접근 제한 없음) |
 | `runDailyBilling` | 매일 03:00 배치 — billingDay 도래한 ACTIVE 구독 전부 청구 |
+
+### `TeamJoinFeeService` (가입비, 1회성 일반결제)
+
+| 메서드 | 설명 |
+|--------|------|
+| `prepareJoinFeePayment` | 이니시스 일반결제창(PRO) 파라미터 생성. 금액은 서버가 `Team.joinFee`로 확정 |
+| `isJoinFeePaid` | PaymentRequest 기준 납부 여부 확인 |
+| `completeJoinFeePayment` | 승인 완료 후처리 — 캐시 사용내역 기록 + 가입 완료 판정 (`InicisPaymentServiceImpl`이 호출) |
+
+### `TeamMembershipCompletionService` (공통 가입 확정 판정)
+
+가입비/월회비 완료 시점이 서로 달라서, 양쪽이 공통으로 호출하는 판정 로직을 분리해 둠.
+가입비 납부 확인을 `TeamJoinFeeService`가 아니라 `PaymentRequestRepository`로 직접 하는 이유는
+`TeamJoinFeeService`가 이 서비스를 주입받기 때문(순환 참조 방지).

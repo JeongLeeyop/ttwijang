@@ -52,13 +52,18 @@ public class TeamFeeDto {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    @Schema(description = "나의 팀 정기결제 상태 (마이페이지 정기결제 관리 화면용)")
+    @Schema(description = "나의 팀 회비 결제 상태 (마이페이지 정기결제 관리 화면용)")
     public static class StatusResponse {
-        // 회비팀 가입 승인은 됐지만 정기결제 등록 전(PAYMENT_PENDING)인 경우
+        // 회비팀 가입 승인은 됐지만 결제가 남아있는(PAYMENT_PENDING) 경우
         private boolean paymentPending;
         private String pendingTeamUid;
         private String pendingTeamName;
+        private Integer pendingJoinFee;
         private Integer pendingMonthlyFee;
+
+        // PAYMENT_PENDING 상태에서 아직 남아있는 결제 단계
+        private boolean joinFeeRequired;
+        private boolean monthlyFeeRequired;
 
         // 구독 정보 (있는 경우)
         private String teamUid;

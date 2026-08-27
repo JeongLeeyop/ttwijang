@@ -54,6 +54,7 @@ public class TeamFeeBillingService {
     private final UserRepository userRepository;
     private final CashService cashService;
     private final NotificationService notificationService;
+    private final TeamMembershipCompletionService membershipCompletionService;
 
     @Value("${inicis.billing-return-url}")
     private String billingReturnUrl;
@@ -189,20 +190,19 @@ public class TeamFeeBillingService {
 
         boolean firstJoin = member.getStatus() == TeamMember.MemberStatus.PAYMENT_PENDING;
         if (firstJoin) {
-            member.setStatus(TeamMember.MemberStatus.APPROVED);
-            teamMemberRepository.save(member);
-            team.setMemberCount(team.getMemberCount() + 1);
-            teamRepository.save(team);
-
-            notificationService.createNotification(
-                    userUid,
-                    Notification.NotificationType.TEAM,
-                    "팀 가입 완료",
-                    team.getName() + " 팀 정기결제 등록이 완료되어 가입이 확정되었습니다!",
-                    team.getUid(),
-                    "TEAM",
-                    "/team/" + team.getTeamCode()
-            );
+            // 가입비도 있는 팀이면 가입비까지 결제돼야 APPROVED로 전환됨(둘 중 나중에 끝나는 쪽이 확정)
+            boolean joined = membershipCompletionService.completeIfAllFeesSettled(teamUid, userUid);
+            if (!joined) {
+                notificationService.createNotification(
+                        userUid,
+                        Notification.NotificationType.SYSTEM,
+                        "정기결제 등록 완료 — 가입비 결제가 남았습니다",
+                        team.getName() + " 팀 정기결제가 등록되었습니다. 가입비까지 결제하면 가입이 완료됩니다.",
+                        subscription.getUid(),
+                        "TEAM_FEE",
+                        "/team-fee-manage"
+                );
+            }
         } else {
             notificationService.createNotification(
                     userUid,
@@ -244,7 +244,10 @@ public class TeamFeeBillingService {
             builder.paymentPending(true)
                     .pendingTeamUid(team.getUid())
                     .pendingTeamName(team.getName())
-                    .pendingMonthlyFee(team.getMonthlyFee());
+                    .pendingJoinFee(team.getJoinFee())
+                    .pendingMonthlyFee(team.getMonthlyFee())
+                    .joinFeeRequired(membershipCompletionService.isJoinFeeRequired(team, userUid))
+                    .monthlyFeeRequired(membershipCompletionService.isMonthlyFeeRequired(team, userUid));
         }
 
         TeamFeeSubscription subscription = subscriptionRepository
@@ -385,6 +388,7 @@ public class TeamFeeBillingService {
                     .build());
 
             cashService.recordTeamFeePayment(subscription.getUserUid(), team.getMonthlyFee(),
+                    CashTransaction.TransactionType.TEAM_FEE,
                     team.getName() + " 월 회비", subscription.getUid(), tid,
                     CashTransaction.TransactionStatus.COMPLETED);
 
@@ -403,6 +407,7 @@ public class TeamFeeBillingService {
                     .build());
 
             cashService.recordTeamFeePayment(subscription.getUserUid(), team.getMonthlyFee(),
+                    CashTransaction.TransactionType.TEAM_FEE,
                     team.getName() + " 월 회비 (실패)", subscription.getUid(), null,
                     CashTransaction.TransactionStatus.FAILED);
 

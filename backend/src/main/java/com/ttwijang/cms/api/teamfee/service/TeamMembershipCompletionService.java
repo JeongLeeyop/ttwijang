@@ -1,0 +1,97 @@
+package com.ttwijang.cms.api.teamfee.service;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ttwijang.cms.api.notification.service.NotificationService;
+import com.ttwijang.cms.api.payment.repository.PaymentRequestRepository;
+import com.ttwijang.cms.api.team.repository.TeamMemberRepository;
+import com.ttwijang.cms.api.team.repository.TeamRepository;
+import com.ttwijang.cms.api.teamfee.repository.TeamFeeSubscriptionRepository;
+import com.ttwijang.cms.entity.Notification;
+import com.ttwijang.cms.entity.PaymentRequest;
+import com.ttwijang.cms.entity.Team;
+import com.ttwijang.cms.entity.TeamFeeSubscription;
+import com.ttwijang.cms.entity.TeamMember;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * 가입비(1회성)와 월 회비(정기결제)가 각각 별도 결제 단계라서, 두 단계가 모두 끝났을 때만
+ * PAYMENT_PENDING → APPROVED로 전환해야 함. 가입비 결제 완료 시점과 정기결제 등록 완료 시점
+ * 어느 쪽이 먼저 끝날지 알 수 없으므로, 양쪽이 공통으로 호출하는 판정 로직을 여기에 둠.
+ *
+ * 가입비 납부 여부를 TeamJoinFeeService가 아니라 PaymentRequestRepository로 직접 확인하는 이유는
+ * TeamJoinFeeService가 이 서비스를 주입받기 때문(순환 참조 방지).
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class TeamMembershipCompletionService {
+
+    private final TeamRepository teamRepository;
+    private final TeamMemberRepository teamMemberRepository;
+    private final TeamFeeSubscriptionRepository subscriptionRepository;
+    private final PaymentRequestRepository paymentRequestRepository;
+    private final NotificationService notificationService;
+
+    /**
+     * 필요한 결제가 모두 끝났으면 가입을 확정(APPROVED + memberCount 증가 + 알림).
+     * 아직 남은 단계가 있으면 아무것도 하지 않음.
+     *
+     * @return 이번 호출로 가입이 확정되었으면 true
+     */
+    @Transactional
+    public boolean completeIfAllFeesSettled(String teamUid, String userUid) {
+        TeamMember member = teamMemberRepository.findByTeamUidAndUserUid(teamUid, userUid).orElse(null);
+        if (member == null || member.getStatus() != TeamMember.MemberStatus.PAYMENT_PENDING) {
+            return false;
+        }
+
+        Team team = teamRepository.findByUid(teamUid).orElse(null);
+        if (team == null) {
+            return false;
+        }
+
+        if (isJoinFeeRequired(team, userUid) || isMonthlyFeeRequired(team, userUid)) {
+            return false;
+        }
+
+        member.setStatus(TeamMember.MemberStatus.APPROVED);
+        teamMemberRepository.save(member);
+        team.setMemberCount(team.getMemberCount() + 1);
+        teamRepository.save(team);
+
+        notificationService.createNotification(
+                userUid,
+                Notification.NotificationType.TEAM,
+                "팀 가입 완료",
+                team.getName() + " 팀 가입이 완료되었습니다!",
+                team.getUid(),
+                "TEAM",
+                "/team/" + team.getTeamCode()
+        );
+        return true;
+    }
+
+    /** 가입비가 설정된 팀인데 아직 납부 전이면 true */
+    public boolean isJoinFeeRequired(Team team, String userUid) {
+        if (team.getJoinFee() == null || team.getJoinFee() <= 0) {
+            return false;
+        }
+        return !paymentRequestRepository.existsByUserUidAndPurposeAndReferenceUidAndStatus(
+                userUid, PaymentRequest.PaymentPurpose.TEAM_JOIN_FEE, team.getUid(), 1);
+    }
+
+    /** 월 회비가 설정된 팀인데 아직 정기결제 등록 전이면 true */
+    public boolean isMonthlyFeeRequired(Team team, String userUid) {
+        if (team.getMonthlyFee() == null || team.getMonthlyFee() <= 0) {
+            return false;
+        }
+        return !subscriptionRepository
+                .findTopByTeamUidAndUserUidOrderByCreatedDateDesc(team.getUid(), userUid)
+                .map(sub -> sub.getStatus() == TeamFeeSubscription.SubscriptionStatus.ACTIVE)
+                .orElse(false);
+    }
+}

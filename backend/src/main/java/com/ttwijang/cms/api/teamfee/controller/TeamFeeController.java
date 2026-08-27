@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.ttwijang.cms.api.teamfee.dto.TeamFeeDto;
 import com.ttwijang.cms.api.teamfee.service.TeamFeeBillingService;
+import com.ttwijang.cms.api.teamfee.service.TeamJoinFeeService;
 import com.ttwijang.cms.oauth.SinghaUser;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 public class TeamFeeController {
 
     private final TeamFeeBillingService teamFeeBillingService;
+    private final TeamJoinFeeService teamJoinFeeService;
 
     @Value("${inicis.billing-result-url}")
     private String billingResultUrl;
@@ -66,6 +68,16 @@ public class TeamFeeController {
         return ResponseEntity.status(HttpStatus.FOUND)
                 .header(HttpHeaders.LOCATION, location.toString())
                 .build();
+    }
+
+    @Operation(summary = "팀 가입비 결제 준비 — 이니시스 일반결제창(PRO) 호출 파라미터 반환. 금액은 서버가 팀 설정값으로 확정",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @PostMapping("/join-fee/prepare")
+    public ResponseEntity<Map<String, Object>> prepareJoinFee(
+            @Valid @RequestBody TeamFeeDto.PrepareRequest request,
+            @AuthenticationPrincipal SinghaUser userDetails) throws Exception {
+        return ResponseEntity.ok(
+                teamJoinFeeService.prepareJoinFeePayment(request.getTeamUid(), userDetails.getUser().getUid()));
     }
 
     @Operation(summary = "내 정기결제 상태 조회 (마이페이지 정기결제 관리)", security = @SecurityRequirement(name = "bearerAuth"))
