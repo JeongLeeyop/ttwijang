@@ -83,5 +83,88 @@
 				</dict>
 			</dict>
 		</dict>
+		<!-- KG이니시스 결제(카드/간편결제/계좌이체) 앱 전환용 — manual.inicis.com/pay/pro.html
+		     "(WebView) 앱 연동 참고사항" 기준. canOpenURL로 설치 여부를 확인하려면 iOS 9+에서는
+		     여기 등록된 스킴만 조회 가능함. -->
+		<key>LSApplicationQueriesSchemes</key>
+		<array>
+			<string>shinhan-sr-ansimclick</string>
+			<string>shc-ansimclick</string>
+			<string>smshinhanansimclick</string>
+			<string>hdcardappcardansimclick</string>
+			<string>smhyundaiansimclick</string>
+			<string>mpocket.online.ansimclick</string>
+			<string>monimopay</string>
+			<string>monimopayauth</string>
+			<string>scardcertiapp</string>
+			<string>cloudpay</string>
+			<string>hanawalletmembers</string>
+			<string>hanaskcardmobileportal</string>
+			<string>nhallonepayansimclick</string>
+			<string>nonghyupcardansimclick</string>
+			<string>kb-acp</string>
+			<string>Liivbank</string>
+			<string>newliiv</string>
+			<string>kbbank</string>
+			<string>newsmartpib</string>
+			<string>com.wooricard.wcard</string>
+			<string>wooripay</string>
+			<string>citimobileapp</string>
+			<string>lotteappcard</string>
+			<string>lottesmartpay</string>
+			<string>ispmobile</string>
+			<string>payco</string>
+			<string>kakaotalk</string>
+			<string>lpayapp</string>
+			<string>lmslpay</string>
+			<string>shinsegaeeasypayment</string>
+			<string>supertoss</string>
+			<string>tmoneypay</string>
+			<string>chai</string>
+			<string>tswansimclick</string>
+			<string>uppay</string>
+			<string>kakaobank</string>
+			<string>naversearchapp</string>
+			<string>kftc-bankpay</string>
+			<string>bankwallet</string>
+			<string>ukbanksmartbanknonloginpay</string>
+			<string>kdb-bankpay</string>
+			<string>ibk-bankpay</string>
+			<string>kb-bankpay</string>
+			<string>keb-bankpay</string>
+			<string>sh-bankpay</string>
+			<string>nhb-bankpay</string>
+			<string>nh-bankpay</string>
+			<string>wr-bankpay</string>
+			<string>sc-bankpay</string>
+			<string>s-bankpay</string>
+			<string>ct-bankpay</string>
+			<string>dg-bankpay</string>
+			<string>bnk-bankpay</string>
+			<string>kj-bankpay</string>
+			<string>jj-bankpay</string>
+			<string>jb-bankpay</string>
+			<string>kn-bankpay</string>
+			<string>kp-bankpay</string>
+			<string>cu-bankpay</string>
+			<string>mg-bankpay</string>
+			<string>kbn-bankpay</string>
+			<string>kkb-bankpay</string>
+		</array>
+		<!-- 우리 앱 자체 커스텀 스킴 — 카드/은행 앱에서 결제 완료 후 우리 앱으로 돌아오기 위해
+		     P_RESERVED=app_scheme=ttwijang:// 로 이니시스에 전달함(client/src/utils/nativeApp.ts,
+		     cashCharge.vue, teamFeeManage.vue 참고). 이 스킴 자체를 등록해야 iOS가 되돌아올 대상
+		     앱을 찾을 수 있음. -->
+		<key>CFBundleURLTypes</key>
+		<array>
+			<dict>
+				<key>CFBundleURLName</key>
+				<string>kr.ttwijang.app</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>ttwijang</string>
+				</array>
+			</dict>
+		</array>
 	</dict>
 </plist>

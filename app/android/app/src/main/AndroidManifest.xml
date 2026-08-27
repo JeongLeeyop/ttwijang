@@ -43,5 +43,45 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+
+        <!-- KG이니시스 결제(카드/간편결제/계좌이체) 앱 전환용 — manual.inicis.com/pay/pro.html
+             "(WebView) 앱 연동 참고사항" 기준. Android 11(API 30)+ 패키지 가시성 제한 때문에
+             여기 등록 안 하면 앱이 설치돼 있어도 마켓으로 이동하는 문제가 생김. -->
+        <package android:name="kvp.jjy.MispAndroid320"/>
+        <package android:name="com.kbcard.cxh.appcard"/>
+        <package android:name="com.kbstar.liivbank"/>
+        <package android:name="com.kbstar.reboo"/>
+        <package android:name="com.kbstar.kbbank"/>
+        <package android:name="com.samsung.android.spay"/>
+        <package android:name="com.samsung.android.spaylite"/>
+        <package android:name="com.nhnent.payapp"/>
+        <package android:name="com.lge.lgpay"/>
+        <package android:name="com.hanaskcard.paycla"/>
+        <package android:name="com.hanaskcard.rocomo.potal"/>
+        <package android:name="com.lcacApp"/>
+        <package android:name="kr.co.samsungcard.mpocket"/>
+        <package android:name="net.ib.android.smcard"/>
+        <package android:name="com.shcard.smartpay"/>
+        <package android:name="com.shinhan.smartcaremgr"/>
+        <package android:name="com.shinhan.sbanking"/>
+        <package android:name="com.shinhancard.smartshinhan"/>
+        <package android:name="com.hyundaicard.appcard"/>
+        <package android:name="com.lumensoft.touchenappfree"/>
+        <package android:name="nh.smart.nhallonepay"/>
+        <package android:name="kr.co.citibank.citimobile"/>
+        <package android:name="com.wooricard.smartapp"/>
+        <package android:name="com.wooribank.smart.npib"/>
+        <package android:name="com.kakaobank.channel"/>
+        <package android:name="com.lottemembers.android"/>
+        <package android:name="com.ssg.serviceapp.android.egiftcertificate"/>
+        <package android:name="com.tmoney.tmpay"/>
+        <package android:name="viva.republica.toss"/>
+        <package android:name="com.kakao.talk"/>
+        <package android:name="com.nhn.android.search"/>
+        <package android:name="finance.chai.app"/>
+        <package android:name="com.eg.android.AlipayGphone"/>
+        <package android:name="com.tencent.mm"/>
+        <package android:name="com.kftc.bankpay.android"/>
+        <package android:name="com.kbankwith.smartbank"/>
     </queries>
 </manifest>
