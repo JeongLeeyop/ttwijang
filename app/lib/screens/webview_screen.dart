@@ -1,13 +1,15 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_config.dart';
 import '../services/push_notification_service.dart';
+import '../utils/webview_url_scheme_handler.dart';
+import 'payment_popup_screen.dart';
 
 const _jwtStorageKey = 'jwttoken';
 const _refreshTokenStorageKey = 'refreshToken';
@@ -52,7 +54,21 @@ class _WebViewScreenState extends State<WebViewScreen> {
     transparentBackground: false,
     mixedContentMode: MixedContentMode.MIXED_CONTENT_COMPATIBILITY_MODE,
     preferredContentMode: UserPreferredContentMode.MOBILE,
+    // 이니시스 INIPayPro.requestPayment()가 window.open()으로 결제 팝업을 여는데, 이 두 설정이
+    // 없으면 웹뷰 안에서 그 호출이 무시됨(manual.inicis.com/pay/pro.html 웹뷰 연동 참고사항 대응).
+    javaScriptCanOpenWindowsAutomatically: true,
+    supportMultipleWindows: true,
   );
+
+  // 카드사 ACS 페이지가 User-Agent를 검증하므로 UA는 절대 건드리지 않고(문서 경고 사항), 대신
+  // 이 스크립트로 "네이티브 앱 웹뷰 안에서 실행 중"임을 웹(client/src/utils/nativeApp.ts)에 알림 —
+  // iOS 결제 시 P_RESERVED에 app_scheme을 실어 보낼지 판단하는 데 사용됨.
+  static final List<UserScript> _initialUserScripts = [
+    UserScript(
+      source: "window.__TTWIJANG_APP__ = true;",
+      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+    ),
+  ];
 
   @override
   void initState() {
@@ -151,6 +167,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
                 child: InAppWebView(
                   initialUrlRequest: URLRequest(url: WebUri(AppConfig.baseUrl)),
                   initialSettings: _settings,
+                  initialUserScripts: UnmodifiableListView(_initialUserScripts),
                   pullToRefreshController: _pullToRefreshController,
                   onWebViewCreated: (controller) => _controller = controller,
                   onLoadStart: (controller, uri) {
@@ -179,25 +196,20 @@ class _WebViewScreenState extends State<WebViewScreen> {
                     setState(() => _hasError = true);
                     _pullToRefreshController?.endRefreshing();
                   },
-                  shouldOverrideUrlLoading: (controller, action) async {
-                    final uri = action.request.url;
-                    if (uri == null) return NavigationActionPolicy.CANCEL;
-
-                    if (uri.scheme == 'http' || uri.scheme == 'https') {
-                      return NavigationActionPolicy.ALLOW;
-                    }
-
-                    // Non-http(s) schemes: bank/card apps, KakaoTalk, tel:,
-                    // and any future PG (e.g. KG이니시스) intent/app-scheme
-                    // URLs. Hand these off to the OS instead of letting the
-                    // WebView fail to load them.
-                    if (await canLaunchUrl(uri)) {
-                      await launchUrl(
-                        uri,
-                        mode: LaunchMode.externalApplication,
-                      );
-                    }
-                    return NavigationActionPolicy.CANCEL;
+                  shouldOverrideUrlLoading: (controller, action) =>
+                      handleNonHttpUrlScheme(action.request.url),
+                  onCreateWindow: (controller, createWindowAction) async {
+                    // 이니시스 결제 팝업(window.open) — 새 라우트에 별도 웹뷰로 띄우고, 그 웹뷰가
+                    // windowId로 이 팝업과 바인딩됨(window.opener가 이 메인 웹뷰를 가리키게 됨).
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PaymentPopupScreen(
+                          windowId: createWindowAction.windowId,
+                        ),
+                        fullscreenDialog: true,
+                      ),
+                    );
+                    return true;
                   },
                 ),
               ),
