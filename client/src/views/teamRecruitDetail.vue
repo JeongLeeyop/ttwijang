@@ -72,6 +72,10 @@
             <span class="info-key">활동 지역</span>
             <span class="info-value">{{ team.region }}</span>
           </div>
+          <div v-if="team.joinFee != null" class="info-item">
+            <span class="info-key">가입비</span>
+            <span class="info-value">{{ team.joinFee === 0 ? '없음' : formatNumber(team.joinFee) + '원' }}</span>
+          </div>
           <div v-if="team.monthlyFee != null" class="info-item">
             <span class="info-key">월 회비</span>
             <span class="info-value">{{ team.monthlyFee === 0 ? '무료' : formatNumber(team.monthlyFee) + '원' }}</span>
@@ -256,10 +260,14 @@ export default class TeamRecruitDetail extends Vue {
   }
 
   private async applyToTeam(): Promise<void> {
-    const hasFee = !this.isInvitedJoin && this.team.monthlyFee > 0;
+    const hasJoinFee = !this.isInvitedJoin && this.team.joinFee > 0;
+    const hasMonthlyFee = !this.isInvitedJoin && this.team.monthlyFee > 0;
     let confirmMsg = this.isInvitedJoin ? '이 팀에 바로 가입하시겠습니까?' : '이 팀에 가입 신청을 하시겠습니까?';
-    if (hasFee) {
-      confirmMsg += ' 월 회비가 있는 팀입니다. 운영자 승인 후 마이페이지에서 정기결제를 등록해야 가입이 완료됩니다.';
+    if (hasJoinFee || hasMonthlyFee) {
+      const parts = [];
+      if (hasJoinFee) parts.push(`가입비 ${this.formatNumber(this.team.joinFee)}원`);
+      if (hasMonthlyFee) parts.push(`월 회비 ${this.formatNumber(this.team.monthlyFee)}원`);
+      confirmMsg += ` ${parts.join(', ')}가 있는 팀입니다. 운영자 승인 후 마이페이지에서 결제를 완료해야 가입이 확정됩니다.`;
     }
     const confirmTitle = this.isInvitedJoin ? '가입하기' : '가입 신청';
     const confirmBtnText = this.isInvitedJoin ? '가입하기' : '신청하기';

@@ -97,7 +97,30 @@
       </div>
 
       <div class="form-section">
-        <label class="form-label">월 회비</label>
+        <label class="form-label">가입비 <span class="form-label-hint">(가입 시 1회 결제)</span></label>
+        <div class="fee-input-row">
+          <el-input
+            v-model="joinFeeInput"
+            placeholder="금액 입력"
+            size="small"
+            class="fee-input"
+          ></el-input>
+        </div>
+        <div class="tag-group">
+          <button
+            v-for="fee in feeOptions"
+            :key="fee.value"
+            class="tag-button"
+            :class="{ selected: joinFee === fee.value }"
+            @click="selectJoinFee(fee.value)"
+          >
+            {{ fee.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <label class="form-label">월 회비 <span class="form-label-hint">(매월 자동결제)</span></label>
         <div class="fee-input-row">
           <el-input
             v-model="monthlyFeeInput"
@@ -284,6 +307,10 @@ export default class RecruitmentCreate extends Vue {
 
   private sigunguList: { code: string, name: string }[] = []
 
+  private joinFee: number | null = null
+
+  private joinFeeInput = ''
+
   private monthlyFee: number | null = null
 
   private monthlyFeeInput = ''
@@ -391,6 +418,10 @@ export default class RecruitmentCreate extends Vue {
     if (detail.activeTimeSlots) this.activeTimeSlots = detail.activeTimeSlots;
     if (detail.regionSido) this.regionSido = detail.regionSido;
     if (detail.regionSigungu) this.regionSigungu = detail.regionSigungu;
+    if (detail.joinFee != null) {
+      this.joinFee = detail.joinFee;
+      this.joinFeeInput = String(detail.joinFee);
+    }
     if (detail.monthlyFee != null) {
       this.monthlyFee = detail.monthlyFee;
       this.monthlyFeeInput = String(detail.monthlyFee);
@@ -485,19 +516,39 @@ export default class RecruitmentCreate extends Vue {
     this.monthlyFeeInput = String(value);
   }
 
+  private selectJoinFee(value: number): void {
+    if (value === -1) {
+      this.joinFee = null;
+      this.joinFeeInput = '';
+      return;
+    }
+    this.joinFee = value;
+    this.joinFeeInput = String(value);
+  }
+
+  /** 직접입력 칸에 친 값을 숫자로 확정 (선택 버튼을 안 누른 경우) */
+  private resolveTypedFees(): void {
+    if (this.monthlyFee === null && this.monthlyFeeInput) {
+      const parsed = parseInt(this.monthlyFeeInput.replace(/,/g, ''), 10);
+      if (!Number.isNaN(parsed)) {
+        this.monthlyFee = parsed;
+      }
+    }
+    if (this.joinFee === null && this.joinFeeInput) {
+      const parsed = parseInt(this.joinFeeInput.replace(/,/g, ''), 10);
+      if (!Number.isNaN(parsed)) {
+        this.joinFee = parsed;
+      }
+    }
+  }
+
   private goToStep(target: number): void {
     if (target === 2 && this.step === 1) {
       if (this.selectedFeatureTags.length === 0) {
         Message.warning('팀 특징을 하나 이상 선택해주세요.');
         return;
       }
-      // 직접입력인 경우 입력값 반영
-      if (this.monthlyFee === null && this.monthlyFeeInput) {
-        const parsed = parseInt(this.monthlyFeeInput.replace(/,/g, ''), 10);
-        if (!Number.isNaN(parsed)) {
-          this.monthlyFee = parsed;
-        }
-      }
+      this.resolveTypedFees();
     }
     this.step = target;
     window.scrollTo(0, 0);
@@ -535,13 +586,7 @@ export default class RecruitmentCreate extends Vue {
     this.isSubmitting = true;
 
     try {
-      // 직접입력 반영
-      if (this.monthlyFee === null && this.monthlyFeeInput) {
-        const parsed = parseInt(this.monthlyFeeInput.replace(/,/g, ''), 10);
-        if (!Number.isNaN(parsed)) {
-          this.monthlyFee = parsed;
-        }
-      }
+      this.resolveTypedFees();
 
       await saveRecruitment(this.teamUid, {
         featureTags: JSON.stringify(this.selectedFeatureTags),
@@ -549,6 +594,7 @@ export default class RecruitmentCreate extends Vue {
         activeTimeSlots: this.activeTimeSlots,
         regionSido: this.regionSido,
         regionSigungu: this.regionSigungu,
+        joinFee: this.joinFee ?? 0,
         monthlyFee: this.monthlyFee ?? 0,
         genderType: this.genderType ?? 2,
         ageGroups: this.ageGroups,
@@ -626,6 +672,12 @@ export default class RecruitmentCreate extends Vue {
   font-weight: 600;
   color: #333;
   margin-bottom: 10px;
+}
+
+.form-label-hint {
+  font-size: 12px;
+  font-weight: 400;
+  color: #999;
 }
 
 .tag-group {

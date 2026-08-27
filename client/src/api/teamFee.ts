@@ -32,6 +32,27 @@ export function prepareBillingAuth(data: PrepareBillingAuthRequest) {
   });
 }
 
+// 가입비는 정기결제(빌링)가 아니라 이니시스 일반결제창(PRO)으로 결제 — 응답은 P_ 접두사 파라미터
+export interface PrepareJoinFeeResponse {
+  P_MID: string
+  P_OID: string
+  P_AMT: string
+  P_GOODS: string
+  P_TIMESTAMP: string
+  P_CHKFAKE: string
+  P_NEXT_URL: string
+  P_NOTI_URL: string
+  P_CLOSE_URL: string
+}
+
+export function prepareJoinFeePayment(data: PrepareBillingAuthRequest) {
+  return request({
+    url: '/team-fee/join-fee/prepare',
+    method: 'post',
+    data,
+  });
+}
+
 export interface PaymentHistoryItem {
   period: string
   amount: number
@@ -44,7 +65,11 @@ export interface TeamFeeStatusResponse {
   paymentPending: boolean
   pendingTeamUid: string | null
   pendingTeamName: string | null
+  pendingJoinFee: number | null
   pendingMonthlyFee: number | null
+
+  joinFeeRequired: boolean
+  monthlyFeeRequired: boolean
 
   teamUid: string | null
   subscriptionStatus: string | null

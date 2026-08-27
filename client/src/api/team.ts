@@ -62,6 +62,7 @@ export interface CreateTeamRequest {
   bankAccount?: string
   refundBankName?: string
   refundBankAccount?: string
+  joinFee?: number
   monthlyFee?: number
   featureTags?: string
   recruitingMembers?: boolean
@@ -223,6 +224,7 @@ export interface RecruitmentRequest {
   activeTimeSlots?: number
   regionSido?: string
   regionSigungu?: string
+  joinFee?: number
   monthlyFee?: number
   genderType?: number
   ageGroups?: number

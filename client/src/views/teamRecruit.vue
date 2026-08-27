@@ -156,6 +156,9 @@
           <span v-if="formatDays(team.activeDays)" class="info-chip">
             {{ formatDays(team.activeDays) }}
           </span>
+          <span v-if="team.joinFee" class="info-chip">
+            가입비 {{ formatNumber(team.joinFee) }}원
+          </span>
           <span v-if="team.monthlyFee != null" class="info-chip">
             월 {{ team.monthlyFee === 0 ? '무료' : formatNumber(team.monthlyFee) + '원' }}
           </span>

@@ -12,17 +12,46 @@
     </div>
 
     <div v-else class="form-container">
-      <!-- 정기결제 등록 대기(운영자 승인은 됐지만 결제 전) -->
+      <!-- 결제 대기(운영자 승인은 됐지만 가입비/정기결제가 남은 상태) -->
       <template v-if="status.paymentPending">
         <div class="status-card pending">
           <div class="status-title">{{ status.pendingTeamName }} 팀 가입 승인 완료!</div>
           <p class="status-desc">
-            정기결제 등록을 완료해야 가입이 최종 확정됩니다.
+            아래 결제를 완료해야 가입이 최종 확정됩니다.
           </p>
-          <div class="fee-amount">월 {{ formatCurrency(status.pendingMonthlyFee) }}원</div>
-          <button class="primary-button" @click="goRegister(status.pendingTeamUid)">
-            정기결제 등록하고 가입 완료하기
-          </button>
+
+          <div class="fee-steps">
+            <div v-if="status.pendingJoinFee" class="fee-step">
+              <div class="fee-step-info">
+                <span class="fee-step-label">가입비 (1회)</span>
+                <span class="fee-step-amount">{{ formatCurrency(status.pendingJoinFee) }}원</span>
+              </div>
+              <span v-if="!status.joinFeeRequired" class="fee-step-done">결제완료</span>
+              <button
+                v-else
+                class="fee-step-button"
+                :disabled="isPayingJoinFee"
+                @click="payJoinFee"
+              >
+                {{ isPayingJoinFee ? '처리 중...' : '결제하기' }}
+              </button>
+            </div>
+
+            <div v-if="status.pendingMonthlyFee" class="fee-step">
+              <div class="fee-step-info">
+                <span class="fee-step-label">월 회비 (정기결제)</span>
+                <span class="fee-step-amount">월 {{ formatCurrency(status.pendingMonthlyFee) }}원</span>
+              </div>
+              <span v-if="!status.monthlyFeeRequired" class="fee-step-done">등록완료</span>
+              <button
+                v-else
+                class="fee-step-button"
+                @click="goRegister(status.pendingTeamUid)"
+              >
+                카드 등록
+              </button>
+            </div>
+          </div>
         </div>
       </template>
 
@@ -77,7 +106,14 @@
 
 <script lang="ts">
 import { Vue, Component } from 'vue-property-decorator';
-import { getMyFeeStatus, cancelSubscription, TeamFeeStatusResponse } from '@/api/teamFee';
+import $ from 'jquery';
+import { UserModule } from '@/store/modules/user';
+import {
+  getMyFeeStatus,
+  cancelSubscription,
+  prepareJoinFeePayment,
+  TeamFeeStatusResponse,
+} from '@/api/teamFee';
 
 @Component({
   name: 'TeamFeeManage',
@@ -87,11 +123,16 @@ export default class TeamFeeManage extends Vue {
 
   private isCancelling = false;
 
+  private isPayingJoinFee = false;
+
   private status: TeamFeeStatusResponse = {
     paymentPending: false,
     pendingTeamUid: null,
     pendingTeamName: null,
+    pendingJoinFee: null,
     pendingMonthlyFee: null,
+    joinFeeRequired: false,
+    monthlyFeeRequired: false,
     teamUid: null,
     subscriptionStatus: null,
     teamName: null,
@@ -104,6 +145,13 @@ export default class TeamFeeManage extends Vue {
   };
 
   async created(): Promise<void> {
+    // 가입비 결제 팝업이 닫히면서 이 페이지로 결과를 쿼리로 붙여 돌려보냄
+    const { success, message } = this.$route.query;
+    if (success === 'true') {
+      this.$message.success('가입비 결제가 완료되었습니다.');
+    } else if (success === 'false') {
+      this.$message.error(decodeURIComponent(String(message || '')) || '가입비 결제에 실패했습니다.');
+    }
     await this.loadStatus();
   }
 
@@ -126,6 +174,72 @@ export default class TeamFeeManage extends Vue {
   private goRegister(teamUid: string | null): void {
     if (!teamUid) return;
     this.$router.push({ name: 'CardRegister', query: { teamUid } });
+  }
+
+  // 가입비는 정기결제가 아니라 캐시 충전과 동일한 이니시스 일반결제창(PRO, 팝업)으로 결제함.
+  // INIPayPro_v2.js가 전역 jQuery를 요구하므로 SDK 로드 전에 노출 (cashCharge.vue와 동일한 이유).
+  private loadInicisScript(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if ((window as any).INIPayPro) {
+        resolve();
+        return;
+      }
+      (window as any).$ = $;
+      (window as any).jQuery = $;
+      const script = document.createElement('script');
+      script.src = 'https://paypro.inicis.com/std/payment/js/INIPayPro_v2.js';
+      script.charset = 'UTF-8';
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('이니시스 SDK 로드 실패'));
+      document.head.appendChild(script);
+    });
+  }
+
+  private openCenteredPopup(): void {
+    const originalOpen = window.open;
+    window.open = (...args: Parameters<typeof window.open>): Window | null => {
+      window.open = originalOpen;
+      const popup = originalOpen.apply(window, args);
+      if (popup) {
+        try {
+          const width = popup.outerWidth || 500;
+          const height = popup.outerHeight || 700;
+          const left = window.screenX + (window.outerWidth - width) / 2;
+          const top = window.screenY + (window.outerHeight - height) / 2;
+          popup.moveTo(Math.max(left, 0), Math.max(top, 0));
+        } catch (e) {
+          // 위치 조정 실패해도 결제 자체는 진행되어야 하므로 무시
+        }
+      }
+      return popup;
+    };
+  }
+
+  private async payJoinFee(): Promise<void> {
+    if (!this.status.pendingTeamUid) return;
+    this.isPayingJoinFee = true;
+    try {
+      const res = await prepareJoinFeePayment({ teamUid: this.status.pendingTeamUid });
+      await this.loadInicisScript();
+
+      const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+      const obj = {
+        ...res.data,
+        P_PAY_TYPE: 'CARD',
+        P_DEVICE_TYPE: isMobile ? 'MOBILE' : 'WEB',
+        P_IDCCODE: 'Y',
+        P_UNAME: UserModule.infoName || '구매자',
+        P_NOTI: '',
+        P_CHARSET: 'UTF-8',
+      };
+
+      this.openCenteredPopup();
+      (window as any).INIPayPro.requestPayment(obj);
+    } catch (error: any) {
+      const msg = error?.response?.data?.message || error?.message || '가입비 결제 요청에 실패했습니다.';
+      this.$message.error(msg);
+      this.isPayingJoinFee = false;
+    }
   }
 
   private handleCancel(): void {
@@ -244,6 +358,66 @@ export default class TeamFeeManage extends Vue {
   font-size: 12px;
   color: #999;
   margin-bottom: 16px;
+}
+
+.fee-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.fee-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #eee;
+  border-radius: 10px;
+  background: #fafbfc;
+}
+
+.fee-step-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.fee-step-label {
+  font-size: 12px;
+  color: #888;
+}
+
+.fee-step-amount {
+  font-size: 16px;
+  font-weight: 700;
+  color: #222;
+}
+
+.fee-step-button {
+  padding: 9px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #061da1;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fee-step-button:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+
+.fee-step-done {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2e7d32;
+  white-space: nowrap;
 }
 
 .primary-button, .secondary-button {
