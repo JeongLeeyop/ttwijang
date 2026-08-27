@@ -3,10 +3,13 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../utils/webview_url_scheme_handler.dart';
 
-/// 이니시스 INIPayPro.requestPayment()가 window.open()으로 여는 결제 팝업을 호스팅하는 화면.
+/// 결제 과정에서 window.open()으로 열리는 창(카드사 인증 페이지 등)을 호스팅하는 화면.
+///
+/// 이니시스 결제창 본체는 P_DEVICE_TYPE=MOBILE이라 전체 페이지 이동으로 떠서 이 화면을 안 거치지만,
+/// 카드사 ACS 페이지 등이 별도 창을 여는 경우가 있어 안전장치로 둠.
 ///
 /// flutter_inappwebview는 windowId로 자식 웹뷰를 부모(window.opener)와 연결해줌 —
-/// 서버(PaymentController.closePopupHtml)가 내려주는 콜백 HTML의
+/// 서버(PaymentController.paymentResultHtml)가 내려주는 콜백 HTML의
 /// `window.opener.location.href = url; window.close();`가 그대로 동작해서, 메인 화면을
 /// 결제 결과 페이지로 이동시키고 이 화면은 window.close() 호출 시 onCloseWindow로 자동 닫힘.
 ///

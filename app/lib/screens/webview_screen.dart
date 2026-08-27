@@ -199,8 +199,12 @@ class _WebViewScreenState extends State<WebViewScreen> {
                   shouldOverrideUrlLoading: (controller, action) =>
                       handleNonHttpUrlScheme(action.request.url),
                   onCreateWindow: (controller, createWindowAction) async {
-                    // 이니시스 결제 팝업(window.open) — 새 라우트에 별도 웹뷰로 띄우고, 그 웹뷰가
-                    // windowId로 이 팝업과 바인딩됨(window.opener가 이 메인 웹뷰를 가리키게 됨).
+                    // window.open으로 뜨는 창을 새 라우트의 웹뷰로 띄움(windowId로 바인딩되어
+                    // window.opener가 이 메인 웹뷰를 가리키게 됨).
+                    //
+                    // 이니시스 결제창 자체는 P_DEVICE_TYPE=MOBILE이라 전체 페이지 이동으로 떠서
+                    // 이 경로를 안 타지만, 카드사 인증(ACS) 페이지 등이 별도 창을 여는 경우가
+                    // 있어 안전장치로 유지함. 이게 없으면 그런 창이 그냥 안 뜸.
                     Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => PaymentPopupScreen(

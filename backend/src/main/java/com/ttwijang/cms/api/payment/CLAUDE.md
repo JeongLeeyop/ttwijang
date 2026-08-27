@@ -23,6 +23,32 @@ api-key 중 어느 것도 아닌 "INILite Key"라는 4번째 값을 씀. 자세�
 (`inicis.hash-key`). `inicis.api-key`/`api-iv`(INIAPI Key/IV, 취소·환불용)와도 다른 키이므로,
 새 키를 받을 때는 반드시 정확한 항목명을 확인할 것.
 
+## 결제창 표시 방식 — P_DEVICE_TYPE은 'MOBILE' 고정 (2026-08)
+
+`INIPayPro_v2.js`의 `submit()` 분기를 실제로 뜯어보고 확인한 내용:
+
+| boolMobile(SDK 자체 UA 판별) | P_DEVICE_TYPE | 결제창 표시 방식 |
+|---|---|---|
+| true | MOBILE | `target="_self"` **전체 페이지 이동** |
+| * | WEB | 화면 위에 **iframe 모달**(`.inipaypro_modal`, `position:fixed; width:100%; height:100%`) |
+| false | MOBILE | `target="_self"` 전체 페이지 이동 |
+
+뛰장은 `default.css`에 `html { width: 480px }` **고정폭** 모바일 레이아웃이라 iframe 모달이 화면에
+제대로 안 맞는 문제가 있었음. 그래서 **`P_DEVICE_TYPE`을 항상 `'MOBILE'`로 보내서 전체 페이지
+이동 방식으로 통일**함 — 어떤 화면 크기에서도 딱 맞고 플러터 웹뷰에서도 동일하게 동작.
+공식 데모(`manual.inicis.com/pay/demo/proDemo.php`)도 모바일에서 이 경로를 탐(데모는
+`P_DEVICE_TYPE`을 빈 값으로 보내 SDK가 자동 판별하게 함).
+
+주의할 점:
+- 전체 페이지 이동이라 결제창을 띄우면 SPA가 이니시스 도메인으로 **완전히 벗어남**. 결제 후에는
+  콜백 HTML(`PaymentController.paymentResultHtml`)의 `location.href`로 결과 페이지에 돌아옴 —
+  화면 state는 초기화되므로 결과 페이지가 필요한 데이터를 다시 조회해야 함.
+- `window.open`을 가로채 팝업 위치를 잡던 예전 코드(`openCenteredPopup`)는 제거함. SDK에서
+  `window.open`은 `directPay`(간편결제 다이렉트 호출) 경로에서만 쓰는데 우리는 안 씀.
+- SDK는 `P_DEVICE_TYPE === 'WEB'`이고 `P_RESERVED`가 비어있지 않으면 `JSON.parse(P_RESERVED)`를
+  함. 우리 `P_RESERVED`(iOS `app_scheme=...`)는 JSON이 아니라서 WEB으로 보내면 여기서 터짐 —
+  MOBILE 고정이라 이 경로를 안 타지만, 나중에 WEB으로 바꿀 일이 생기면 반드시 같이 확인할 것.
+
 ## 앱(웹뷰) 환경 대응 (2026-08, manual.inicis.com/pay/pro.html "(WebView) 앱 연동 참고사항" 기준)
 
 `app/`(Flutter `flutter_inappwebview` 셸) 안에서 결제할 때는 일반 모바일 브라우저와 다르게

@@ -26,8 +26,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * KG이니시스 INIpay PRO 결제 요청/콜백 처리.
- * manual.inicis.com/pay/pro.html 기준 — 결제창은 팝업으로 뜨므로, 콜백 응답은 리다이렉트가 아니라
- * 팝업을 닫고 opener(원래 탭)를 결과 페이지로 보내는 작은 HTML을 반환함.
+ * manual.inicis.com/pay/pro.html 기준 — 결제창은 P_DEVICE_TYPE=MOBILE로 요청해 전체 페이지 이동
+ * 방식으로 띄우고, 콜백 응답으로 사용자를 결과 페이지로 되돌려보내는 작은 HTML을 반환함.
  *
  * 캐시 충전과 팀 가입비가 같은 결제창/콜백을 공유하며, PaymentRequest.purpose로 분기됨.
  */
@@ -68,7 +68,7 @@ public class PaymentController {
     }
 
     /**
-     * 이니시스 결제 인증 콜백 (P_NEXT_URL / P_NOTI_URL) — 결제 팝업이 이 URL로 POST함.
+     * 이니시스 결제 인증 콜백 (P_NEXT_URL / P_NOTI_URL) — 결제창이 이 URL로 POST함.
      */
     @PostMapping(value = "/inicis/callback", produces = MediaType.TEXT_HTML_VALUE)
     @Transactional
@@ -80,20 +80,20 @@ public class PaymentController {
         String resultUrl = resultUrlFor(existing);
 
         if (existing != null && existing.getStatus() == 1) {
-            return closePopupHtml(resultUrl, true, amount, null);
+            return paymentResultHtml(resultUrl, true, amount, null);
         }
 
         try {
             paymentGatewayService.confirmPayment(params);
-            return closePopupHtml(resultUrl, true, amount, null);
+            return paymentResultHtml(resultUrl, true, amount, null);
         } catch (Exception e) {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             String message = e.getMessage() != null ? e.getMessage() : "결제 처리 중 오류가 발생했습니다.";
-            return closePopupHtml(resultUrl, false, amount, message);
+            return paymentResultHtml(resultUrl, false, amount, message);
         }
     }
 
-    /** 결제 용도에 따라 팝업이 opener를 보낼 결과 페이지가 다름 */
+    /** 결제 용도에 따라 돌아갈 결과 페이지가 다름 */
     private String resultUrlFor(PaymentRequest request) {
         if (request != null && request.getPurpose() == PaymentRequest.PaymentPurpose.TEAM_JOIN_FEE) {
             return joinFeeResultUrl;
@@ -102,10 +102,14 @@ public class PaymentController {
     }
 
     /**
-     * 결제 팝업을 닫고, 원래 탭(opener)을 결과 페이지로 이동시키는 HTML.
-     * opener가 없으면(팝업이 아니라 직접 접근한 경우) 이 창 자체를 이동시킴.
+     * 결제 후 사용자를 결과 페이지로 돌려보내는 HTML.
+     *
+     * 결제창은 P_DEVICE_TYPE=MOBILE로 요청해서 전체 페이지 이동(target=_self)으로 뜨므로 —
+     * 480px 고정폭 레이아웃에서 SDK의 iframe 모달이 화면에 안 맞았던 문제 때문(cashCharge.vue 주석
+     * 참고) — 보통은 opener가 없어서 `location.href` 분기를 탐. opener 분기는 이니시스나 카드사
+     * 쪽에서 별도 창을 띄운 예외적인 경우를 위한 안전장치로 남겨둠.
      */
-    private ResponseEntity<String> closePopupHtml(String baseUrl, boolean success, String amount, String message) {
+    private ResponseEntity<String> paymentResultHtml(String baseUrl, boolean success, String amount, String message) {
         StringBuilder resultUrl = new StringBuilder(baseUrl)
                 .append("?success=").append(success)
                 .append("&amount=").append(URIEncode(amount == null ? "0" : amount));

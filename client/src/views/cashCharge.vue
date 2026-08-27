@@ -99,31 +99,6 @@ export default class CashCharge extends Vue {
     });
   }
 
-  /**
-   * INIPayPro.requestPayment()가 내부적으로 여는 결제 팝업 위치를 이니시스 문서로는
-   * 제어할 방법이 없어(공식 문서에 팝업 좌표 관련 파라미터가 없음), window.open을
-   * 한 번만 가로채 화면 정중앙으로 옮기고 즉시 원상복구하는 방식으로 처리함.
-   */
-  private openCenteredPopup(): void {
-    const originalOpen = window.open;
-    window.open = (...args: Parameters<typeof window.open>): Window | null => {
-      window.open = originalOpen;
-      const popup = originalOpen.apply(window, args);
-      if (popup) {
-        try {
-          const width = popup.outerWidth || 500;
-          const height = popup.outerHeight || 700;
-          const left = window.screenX + (window.outerWidth - width) / 2;
-          const top = window.screenY + (window.outerHeight - height) / 2;
-          popup.moveTo(Math.max(left, 0), Math.max(top, 0));
-        } catch (e) {
-          // 팝업 위치 조정 실패해도 결제 자체는 정상 진행되어야 하므로 무시
-        }
-      }
-      return popup;
-    };
-  }
-
   private async handleCharge(): Promise<void> {
     if (!this.selectedAmount) {
       this.$message.warning('충전할 금액을 선택해주세요.');
@@ -141,16 +116,21 @@ export default class CashCharge extends Vue {
       // 2. 이니시스 SDK 로드
       await this.loadInicisScript();
 
-      const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-
       // 3. 결제창 호출 — CARD 결제창 안에 카카오페이 등 간편결제 옵션이 함께 노출되는 것을
       // 실결제 테스트로 확인함(이니시스 PRO 모듈은 PC/모바일뿐 아니라 카드/간편결제도
       // 하나의 통합 결제창으로 제공). 그래서 프론트에서 결제수단을 미리 선택받지 않음.
+      //
+      // P_DEVICE_TYPE은 'MOBILE' 고정 — SDK(INIPayPro_v2.js)의 submit() 분기를 확인해보면
+      // MOBILE일 때만 target="_self" 전체 페이지 이동으로 결제창을 띄우고, WEB이면 화면 위에
+      // iframe 모달(.inipaypro_modal, position:fixed 100%x100%)을 얹음. 뛰장은 480px 고정폭
+      // 모바일 레이아웃이라 이 모달이 화면에 제대로 안 맞아서, 공식 데모(proDemo.php)가 모바일에서
+      // 쓰는 것과 같은 전체 페이지 방식으로 통일함(어떤 화면 크기에서도 딱 맞고 플러터 웹뷰에서도
+      // 동일하게 동작). 결제 후에는 콜백 HTML이 location.href로 결과 페이지로 되돌려보냄.
       const obj = {
         P_MID,
         P_OID,
         P_PAY_TYPE: 'CARD',
-        P_DEVICE_TYPE: isMobile ? 'MOBILE' : 'WEB',
+        P_DEVICE_TYPE: 'MOBILE',
         P_IDCCODE: 'Y',
         P_AMT,
         P_GOODS,
@@ -170,7 +150,6 @@ export default class CashCharge extends Vue {
         (obj as any).P_RESERVED = `app_scheme=${APP_SCHEME}://`;
       }
 
-      this.openCenteredPopup();
       (window as any).INIPayPro.requestPayment(obj);
     } catch (error: any) {
       const errorMsg = error?.response?.data?.message || error?.message || '결제 요청에 실패했습니다.';

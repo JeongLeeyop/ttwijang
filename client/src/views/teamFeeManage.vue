@@ -177,7 +177,7 @@ export default class TeamFeeManage extends Vue {
     this.$router.push({ name: 'CardRegister', query: { teamUid } });
   }
 
-  // 가입비는 정기결제가 아니라 캐시 충전과 동일한 이니시스 일반결제창(PRO, 팝업)으로 결제함.
+  // 가입비는 정기결제가 아니라 캐시 충전과 동일한 이니시스 일반결제창(PRO)으로 결제함.
   // INIPayPro_v2.js가 전역 jQuery를 요구하므로 SDK 로드 전에 노출 (cashCharge.vue와 동일한 이유).
   private loadInicisScript(): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -196,26 +196,6 @@ export default class TeamFeeManage extends Vue {
     });
   }
 
-  private openCenteredPopup(): void {
-    const originalOpen = window.open;
-    window.open = (...args: Parameters<typeof window.open>): Window | null => {
-      window.open = originalOpen;
-      const popup = originalOpen.apply(window, args);
-      if (popup) {
-        try {
-          const width = popup.outerWidth || 500;
-          const height = popup.outerHeight || 700;
-          const left = window.screenX + (window.outerWidth - width) / 2;
-          const top = window.screenY + (window.outerHeight - height) / 2;
-          popup.moveTo(Math.max(left, 0), Math.max(top, 0));
-        } catch (e) {
-          // 위치 조정 실패해도 결제 자체는 진행되어야 하므로 무시
-        }
-      }
-      return popup;
-    };
-  }
-
   private async payJoinFee(): Promise<void> {
     if (!this.status.pendingTeamUid) return;
     this.isPayingJoinFee = true;
@@ -223,11 +203,12 @@ export default class TeamFeeManage extends Vue {
       const res = await prepareJoinFeePayment({ teamUid: this.status.pendingTeamUid });
       await this.loadInicisScript();
 
-      const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+      // P_DEVICE_TYPE 'MOBILE' 고정 이유는 cashCharge.vue 주석 참고 — WEB이면 SDK가 화면 위에
+      // iframe 모달을 얹는데 480px 고정폭 레이아웃에서 화면에 안 맞음. 전체 페이지 방식으로 통일.
       const obj = {
         ...res.data,
         P_PAY_TYPE: 'CARD',
-        P_DEVICE_TYPE: isMobile ? 'MOBILE' : 'WEB',
+        P_DEVICE_TYPE: 'MOBILE',
         P_IDCCODE: 'Y',
         P_UNAME: UserModule.infoName || '구매자',
         P_NOTI: '',
@@ -240,7 +221,6 @@ export default class TeamFeeManage extends Vue {
         (obj as any).P_RESERVED = `app_scheme=${APP_SCHEME}://`;
       }
 
-      this.openCenteredPopup();
       (window as any).INIPayPro.requestPayment(obj);
     } catch (error: any) {
       const msg = error?.response?.data?.message || error?.message || '가입비 결제 요청에 실패했습니다.';
