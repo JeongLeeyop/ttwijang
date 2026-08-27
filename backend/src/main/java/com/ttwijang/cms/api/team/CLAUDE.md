@@ -21,10 +21,15 @@ BR-01은 **신청 시, 승인 시** 두 번 모두 검증해야 합니다 (`proc
 
 ```
 가입 신청 → PENDING
-운영자 승인 → APPROVED
+운영자 승인 → APPROVED (무료 팀) / PAYMENT_PENDING (회비 있는 팀, 2026-08)
 운영자 거절 → REJECTED
-초대 코드로 가입 → 즉시 APPROVED (joinTeamByCode)
+초대 코드로 가입 → 즉시 APPROVED (joinTeamByCode, 회비 여부 무관)
+PAYMENT_PENDING → APPROVED (정기결제 등록 완료 시 — TeamFeeBillingService.handleBillingReturn)
 ```
+
+**PAYMENT_PENDING**(회비 있는 팀 전용): 운영자 승인은 됐지만 정기결제 등록 전이라 아직 정식 멤버가
+아님(`memberCount` 미반영, `getTeamMembers()` 목록에도 안 나옴). 본인이 `cancelJoinRequest()`로
+취소 가능(PENDING과 동일하게 취급). 자세한 내용은 `api/teamfee/CLAUDE.md` 참고.
 
 ## 팀 상태 (TeamStatus)
 
@@ -79,3 +84,4 @@ if (!team.getOwnerUid().equals(userUid)) {
 | `delegateOwner` | 운영자 위임 — 기존 OWNER → MEMBER, 새 MEMBER → OWNER |
 | `deleteTeam` | 소프트 삭제 (status = DELETED) |
 | `checkMembershipStatus` | 가입 가능 여부 종합 체크 (BR-01, BR-02) |
+| `processLeaveRequest` | 탈퇴 승인 시 `TeamMember` 삭제 + `TeamFeeSubscription`(ACTIVE)도 함께 해지(2026-08, 탈퇴 후 계속 청구되던 버그 수정) |

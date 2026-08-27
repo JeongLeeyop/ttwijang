@@ -13,6 +13,10 @@
 PG사에 다시 종속되지 않도록 인터페이스로 분리된 구조는 유지 — 콜백 필드명이 PG마다 완전히 다르므로
 `confirmPayment`는 `Map<String,String>`을 그대로 받아 구현체가 알아서 해석함.
 
+**참고**: 팀 월회비 정기결제(빌링)는 이 PRO 모듈과 **완전히 다른 별개 모듈**("이니라이트페이")을 씀 —
+JS SDK도 없고 팝업도 아닌 풀페이지 form 리다이렉트 방식이며, 해시 키도 이 문서의 signKey/hash-key/
+api-key 중 어느 것도 아닌 "INILite Key"라는 4번째 값을 씀. 자세한 내용은 `api/teamfee/CLAUDE.md` 참고.
+
 **주의(2026-08 실제 겪은 문제)**: 가맹점관리자 KEY 정보 화면에는 이름이 비슷한 키가 여러 개 있고
 **서로 값이 다름** — 처음에 "signKey"라는 이름으로 받은 값을 `P_CHKFAKE` 계산에 썼더니 결제창에서
 "해시 키가 설정되어 있지 않습니다" 에러가 남. 실제로 필요한 건 **"모바일 금액위변조 Hash Key"**였음
@@ -53,8 +57,7 @@ hashData = HEX(SHA512(INIAPIKey + type + paymethod + timestamp + clientIp + mid 
   필요한 건 가상계좌 환불의 `refundAcctNum`(환불계좌번호)뿐이고, 카드 환불은 파라미터를 그대로
   SHA512 해시하면 됨(`InicisApiClient`가 지금 하는 방식). 가상계좌를 취급하게 되면 그때 사용.
 - `paymethod`는 카드 결제만 쓰므로 `"Card"`로 고정.
-- `clientIp`는 현재 `127.0.0.1`로 하드코딩(TODO) — 이니시스 쪽에서 요청 서버 IP 화이트리스트를
-  요구하는지 확인 후 실제 운영 서버 아웃바운드 IP로 교체 필요.
+- `clientIp`는 `inicis.client-ip` 설정값 사용(product 프로필엔 실서버 IP 반영 완료, 2026-08).
 
 ## 확인/미완성 사항
 
@@ -68,8 +71,9 @@ hashData = HEX(SHA512(INIAPIKey + type + paymethod + timestamp + clientIp + mid 
   선택 UI(신용카드/카카오페이 버튼)를 제거하고 금액만 선택해 바로 결제창을 띄우도록 단순화함.
   (참고: `P_RESERVED.d_easypay`로 특정 간편결제사를 다이렉트 호출하는 옵션도 문서상 존재하긴 하나,
   통합 결제창이 이미 잘 동작하므로 현재는 불필요 — 코드값도 미확보 상태.)
-- [ ] 팀 월회비 정기결제(`TeamFeeBillingService`, 현재 Toss 빌링키 기반)를 이니시스 빌링(`bill.html`,
-  `demo/Nodejs`/`demo/JSP`에 정기과금 샘플 없음 — 별도 다운로드 필요)으로 옮기는 작업은 아직 미착수.
+- [x] 팀 월회비 정기결제(`TeamFeeBillingService`)를 Toss 빌링키에서 이니시스 이니라이트페이 빌링으로
+  이관 완료(2026-08, `demo/정기결제/` 공식 샘플로 검증). 빌키 복호화 등 남은 블로커는
+  `api/teamfee/CLAUDE.md` 참고.
 - [ ] `PointHistoryService` 연계 — 결제 완료 후 포인트 적립 처리 (미착수)
 - [ ] `GuestApplication.paymentCompleted` 플래그 업데이트 (guest 도메인과 연계, 미착수)
 

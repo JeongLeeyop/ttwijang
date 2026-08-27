@@ -1,0 +1,89 @@
+# TeamFee 도메인 (팀 월 회비 정기결제)
+
+## 비즈니스 규칙
+
+- BR-01: 회비 있는 팀(`Team.monthlyFee > 0`)도 가입 신청 시점에는 결제하지 않음(2026-08 개편).
+  일반 가입 신청(PENDING) → 운영자 승인 시 `PAYMENT_PENDING`으로 전환 + 알림 발송 →
+  신청자가 마이페이지 "정기결제 관리"에서 정기결제 등록을 완료해야 비로소 `APPROVED`(가입 완료).
+  운영자가 거절하면 결제 자체가 없었으므로 환불 이슈가 발생하지 않음(개편 전엔 결제 먼저 하고 거절당하는
+  문제가 있었음).
+- BR-02: 정기결제 등록(`prepareBillingAuth`)은 `PAYMENT_PENDING`(최초 가입 완료) 또는 이미 `APPROVED`인데
+  구독이 없거나 취소된 상태(재구독)에서만 가능. 이미 `ACTIVE` 구독이 있으면 재등록 불가.
+- BR-03: 정기결제 해지(`cancelSubscription`)는 접근 제한(팀 이용 차단)을 걸지 않음 — 2026-08 기준
+  범위 제외로 확정됨(사용자 요청). 해지해도 팀에서 제외되지 않고, 다음 청구부터 자동결제만 중단됨.
+- BR-04: 팀 탈퇴 승인(`TeamService.processLeaveRequest` approved=true) 시 해당 사용자의 `ACTIVE` 구독을
+  자동으로 `CANCELLED` 처리함 — 탈퇴 후에도 매일 배치가 계속 청구하던 버그 수정(2026-08).
+- BR-05: 정기결제(첫 달/매월)는 `CashService.recordTeamFeePayment()`로 `CashTransaction`(`TEAM_FEE` 타입)에도
+  기록됨 — 단, 지갑 잔액과는 무관한 **기록성 엔트리**(카드로 직접 청구되는 결제라 잔액 변동 없음).
+
+## 관련 엔티티
+
+- `TeamMember.status` — `PAYMENT_PENDING`(정기결제 등록 대기), `APPROVED`(가입 완료) 등. `team/CLAUDE.md` 참고.
+- `TeamFeeSubscription` — 구독 단위(`ACTIVE`/`CANCELLED`). **teamUid+userUid당 여러 건 존재 가능**(해지 후
+  재구독 시 새 row 생성) — 조회는 반드시 `findTopByTeamUidAndUserUidOrderByCreatedDateDesc`로 가장 최근 것만.
+- `TeamFeePayment` — 매월 청구 내역 1건씩(`PAID`/`FAILED`). `tossPaymentKey` 컬럼명은 레거시지만 실제로는
+  이니시스 `tid`(거래번호)를 저장함(컬럼 리네임 마이그레이션 도구가 없어 이름은 유지, `payment/CLAUDE.md`의
+  `paymentUid`/`P_APPL_TID` 관행과 동일).
+
+## 상태 흐름 (TeamMember, 회비 있는 팀 기준)
+
+```
+가입 신청 → PENDING
+운영자 승인 → PAYMENT_PENDING (memberCount 아직 증가 안 함)
+정기결제 등록 완료(handleBillingReturn 성공) → APPROVED (memberCount +1)
+정기결제 첫 결제 실패 → PAYMENT_PENDING 유지(구독은 CANCELLED로 롤백, 재시도 가능)
+탈퇴 승인 → TeamMember 삭제 + 구독 CANCELLED
+```
+
+무료 팀(`monthlyFee` 없음/0)은 기존과 동일하게 승인 즉시 `APPROVED`.
+
+## KG이니시스 이니라이트페이(빌링) 연동 스펙
+
+`manual.inicis.com/pay/bill.html` + 공식 데모(`demo/정기결제/INIbill_mo_req_new.jsp`,
+`INIbill_mo_return_new.jsp`)로 검증. **PRO 모듈(캐시충전, `payment/CLAUDE.md` 참고)과 완전히 다른 별개
+모듈** — 팝업이 아니라 풀페이지 form POST 리다이렉트 방식이고 JS SDK도 필요 없음.
+
+```
+1. POST /api/team-fee/billing/prepare
+   - hidden form에 채울 필드 전체(mid, orderId, price, goodName, buyerName/Email/Tel,
+     timestamp, hashData, returnUrl, clientIp, url, merchantRedirectData) 반환
+   - hashData = SHA512(price+mid+orderId+timestamp+INILitekey) — INILite key는 signKey/
+     모바일 hashkey/INIAPI key와 다른 4번째 키(가맹점관리자 KEY 정보 화면 "INILite/Express Key")
+   - merchantRedirectData에 teamUid|userUid를 실어보냄 — returnUrl에서 이 값으로 어떤 신청 건인지
+     복원함(이니시스는 이 필드를 그대로 echo해줌, 공식 문서에 명시된 용도)
+
+2. 프론트: hidden <form target="_self">를 https://inilitepay.inicis.com/pay/card/billing 으로 submit
+   (풀페이지 이동, 팝업 아님 — INIPayPro와 다름)
+
+3. 이니시스 카드 인증 완료 → returnUrl(POST /api/team-fee/billing/return)로 결과 전달
+   - resultCode(SUCCESS/실패), billkey(AES256 암호화+URL인코딩, 복호화 필요), tid, cardNumber, cardCompanyName 등
+   - handleBillingReturn(): billkey 복호화 → TeamFeeSubscription 저장(ACTIVE) → 첫 달 즉시 청구 →
+     성공 시 PAYMENT_PENDING→APPROVED 전환(or 재구독이면 상태 유지) → 프론트 결과 페이지로 302 리다이렉트
+
+4. 정기 청구(매일 배치, chargeSubscription 공용 private 메서드) — 발급과 별개 API
+   POST https://iniapi.inicis.com/v2/pg/billing (JSON)
+   hashData = SHA512(INIAPIKey+mid+type+timestamp+data), INIAPIKey는 inicis.api-key 재사용(환불과 공유)
+```
+
+## ⚠️ 미검증/블로커 (실거래 테스트 전 반드시 확인)
+
+- [ ] **빌키(billkey) AES 복호화 미구현** — `InicisBillingClient.decryptBillKey()`가 지금은 무조건
+  예외를 던짐. `manual.inicis.com/pay/bill.html`의 "복호화샘플" 다운로드 파일(키/IV/모드 확인용)을
+  받아서 구현해야 정기결제 등록이 실제로 동작함. 이거 없인 `handleBillingReturn`이 항상 실패 응답을 반환.
+- [ ] **`inicis.inilite-key` 실제 값 미확보** — `application.yml`에 빈 문자열로만 있음. 가맹점관리자
+  ▶ 상점정보 ▶ 계약정보 ▶ KEY 정보 화면에서 "INILite Key" 확인 필요.
+- [ ] **hashData 인코딩(hex/base64) 미검증** — 빌키발급 요청(`inilitepay.inicis.com`)의 hashData는 문서/
+  데모 어디에도 인코딩 표기가 없어서 INIAPI 계열 관행(hex)을 그대로 적용해 구현함. 정기청구 API의
+  `data` JSON 직렬화 방식(필드 순서/공백)도 문서에 예시가 없어 파라미터 표 순서대로 구현함. 둘 다
+  테스트 MID(`INIBillTst`)로 실거래 테스트해서 확인 필요 — 틀렸으면 "위변조" 류 에러로 바로 드러남.
+- [ ] 빌키 취소/삭제 API는 문서에 없음 — 해지 시 로컬 DB만 `CANCELLED` 처리, 이니시스 측 별도 해지 요청 없음.
+
+## 주요 서비스 메서드 (`TeamFeeBillingService`)
+
+| 메서드 | 설명 |
+|--------|------|
+| `prepareBillingAuth` | 빌키 발급 요청 폼 필드 생성. PAYMENT_PENDING(최초) 또는 APPROVED+구독없음(재구독)만 허용 |
+| `handleBillingReturn` | returnUrl 처리 — 구독 저장, 첫 달 청구, 가입 완료/재구독 처리 |
+| `getMyStatus` | 마이페이지 정기결제 관리 화면용 — PAYMENT_PENDING 여부 + 구독 상태 + 최근 결제내역 |
+| `cancelSubscription` | 본인 ACTIVE 구독 해지 (접근 제한 없음) |
+| `runDailyBilling` | 매일 03:00 배치 — billingDay 도래한 ACTIVE 구독 전부 청구 |
