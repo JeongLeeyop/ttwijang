@@ -116,6 +116,12 @@ inicis:
   close-url: http://localhost:3000/payment/result
   # 환불(취소) API hashData 계산에 쓰이는 가맹점 서버 IP. product 프로필에서 실서버 IP로 오버라이드.
   client-ip: 127.0.0.1
+  # 팀 월회비 정기결제(이니라이트페이 빌링, manual.inicis.com/pay/bill.html) — PRO 모듈과 별개 모듈/키 체계.
+  # inilite-key = 가맹점관리자 KEY 정보 화면의 "INILite/Express Key" (signKey/hash-key/api-key 어느 것도 아님).
+  # TODO: 실제 값 미확보 — 확보 전까지 빈 값이면 빌키발급 요청 시 예외 발생(InicisBillingClient 참고).
+  inilite-key: ""
+  billing-return-url: http://localhost:8080/api/team-fee/billing/return
+  billing-result-url: http://localhost:3000/billing-result
 
 # Firebase (FCM 푸시)
 # Firebase 콘솔 > 프로젝트 설정 > 서비스 계정 > 새 비공개 키 생성 으로 발급받은 JSON 파일 경로.
@@ -198,6 +204,8 @@ inicis:
   callback-url: https://ttwijang.kr/api/client/payment/inicis/callback
   close-url: https://ttwijang.kr/payment/result
   client-ip: 1.234.10.116
+  billing-return-url: https://ttwijang.kr/api/team-fee/billing/return
+  billing-result-url: https://ttwijang.kr/billing-result
 
 toss:
   frontend-result-url: https://ttwijang.kr/payment/result

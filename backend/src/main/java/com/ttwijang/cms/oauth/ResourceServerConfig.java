@@ -41,6 +41,7 @@ public class ResourceServerConfig extends ResourceServerConfigurerAdapter {
 			.antMatchers("/api/post/upload").permitAll()
 			.antMatchers("/api/team/upload").permitAll()
 			.antMatchers("/api/client/**").permitAll()
+			.antMatchers("/api/team-fee/billing/return").permitAll()  // 이니시스 이니라이트페이 returnUrl(비로그인 콜백)
 			.antMatchers("/api/guest/calendar").permitAll()
 			.antMatchers("/api/guest", "/api/guest/").permitAll()
 			.antMatchers("/api/bank/info").permitAll()
