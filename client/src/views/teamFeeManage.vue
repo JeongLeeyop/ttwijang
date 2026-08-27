@@ -256,8 +256,12 @@ export default class TeamFeeManage extends Vue {
 </script>
 
 <style scoped>
+/* authLayout이 height:100vh + overflow:hidden 이라 페이지가 직접 스크롤 컨테이너가 돼야 함 */
 .team-fee-manage-page {
-  min-height: 100vh;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #f5f6fa;
 }
 

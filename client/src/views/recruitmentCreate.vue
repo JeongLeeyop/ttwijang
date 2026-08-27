@@ -614,12 +614,18 @@ export default class RecruitmentCreate extends Vue {
 </script>
 
 <style scoped>
+/* authLayout이 height:100vh + overflow:hidden 이라 자식 페이지가 직접 스크롤 컨테이너가 돼야 함
+   (teamRecruitDetail.vue, .auth-layout .content.register-page와 같은 패턴).
+   여기에 min-height:100vh를 주면 잘린 영역이 스크롤도 안 돼서 아래쪽에 접근할 수 없음. */
 .recruitment-create {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 20px;
+  padding-bottom: 40px;
   max-width: 480px;
-  margin: 0 auto;
-  margin-top: 20px;
-  min-height: 100vh;
+  margin: 20px auto 0;
   background: #fff;
 }
 
