@@ -256,7 +256,11 @@ export default class TeamRecruitDetail extends Vue {
   }
 
   private async applyToTeam(): Promise<void> {
-    const confirmMsg = this.isInvitedJoin ? '이 팀에 바로 가입하시겠습니까?' : '이 팀에 가입 신청을 하시겠습니까?';
+    const hasFee = !this.isInvitedJoin && this.team.monthlyFee > 0;
+    let confirmMsg = this.isInvitedJoin ? '이 팀에 바로 가입하시겠습니까?' : '이 팀에 가입 신청을 하시겠습니까?';
+    if (hasFee) {
+      confirmMsg += ' 월 회비가 있는 팀입니다. 운영자 승인 후 마이페이지에서 정기결제를 등록해야 가입이 완료됩니다.';
+    }
     const confirmTitle = this.isInvitedJoin ? '가입하기' : '가입 신청';
     const confirmBtnText = this.isInvitedJoin ? '가입하기' : '신청하기';
 
@@ -276,8 +280,6 @@ export default class TeamRecruitDetail extends Vue {
         await joinTeamByInviteCode(this.invitationCode);
         Message.success('팀에 가입되었습니다!');
         this.$router.push('/team-dashboard');
-      } else if (this.team.monthlyFee > 0) {
-        this.$router.push({ name: 'CardRegister', query: { teamUid: this.team.uid } });
       } else {
         await joinTeam({
           teamUid: this.team.uid,

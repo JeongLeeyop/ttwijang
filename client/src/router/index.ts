@@ -264,6 +264,15 @@ export const constantRoutes: Array<RouteConfig> = [
 				component: () => import('@/views/billingResult.vue'),
 			},
 			{
+				path: '/team-fee-manage',
+				name: 'TeamFeeManage',
+				meta: {
+					title: '정기결제 관리',
+					requiresAuth: true,
+				},
+				component: () => import('@/views/teamFeeManage.vue'),
+			},
+			{
 				path: '/payment/result',
 				name: 'PaymentResult',
 				meta: {

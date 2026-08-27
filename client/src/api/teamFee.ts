@@ -5,10 +5,23 @@ export interface PrepareBillingAuthRequest {
 }
 
 export interface PrepareBillingAuthResponse {
-  customerKey: string
   teamUid: string
   teamName: string
   monthlyFee: number
+
+  mid: string
+  orderId: string
+  price: string
+  goodName: string
+  buyerName: string
+  buyerEmail: string
+  buyerTel: string
+  timestamp: string
+  hashData: string
+  returnUrl: string
+  clientIp: string
+  url: string
+  merchantRedirectData: string
 }
 
 export function prepareBillingAuth(data: PrepareBillingAuthRequest) {
@@ -19,22 +32,42 @@ export function prepareBillingAuth(data: PrepareBillingAuthRequest) {
   });
 }
 
-export interface ConfirmBillingAuthRequest {
-  authKey: string
-  customerKey: string
-  teamUid: string
-}
-
-export interface ConfirmBillingAuthResponse {
-  subscriptionUid: string
-  teamMemberUid: string
+export interface PaymentHistoryItem {
+  period: string
   amount: number
+  status: string
+  paidDate: string | null
+  failReason: string | null
 }
 
-export function confirmBillingAuth(data: ConfirmBillingAuthRequest) {
+export interface TeamFeeStatusResponse {
+  paymentPending: boolean
+  pendingTeamUid: string | null
+  pendingTeamName: string | null
+  pendingMonthlyFee: number | null
+
+  teamUid: string | null
+  subscriptionStatus: string | null
+  teamName: string | null
+  monthlyFee: number | null
+  cardCompany: string | null
+  cardNumberMasked: string | null
+  billingDay: number | null
+  subscribedDate: string | null
+
+  recentPayments: PaymentHistoryItem[] | null
+}
+
+export function getMyFeeStatus() {
   return request({
-    url: '/team-fee/billing/confirm',
+    url: '/team-fee/status',
+    method: 'get',
+  });
+}
+
+export function cancelSubscription() {
+  return request({
+    url: '/team-fee/billing/cancel',
     method: 'post',
-    data,
   });
 }

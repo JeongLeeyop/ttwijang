@@ -10,7 +10,7 @@
 
       <p class="notice-text">
         카드 등록 시 오늘 날짜로 첫 회비가 즉시 결제되며, 이후 매월 같은 날짜에 등록하신 카드로
-        자동 청구됩니다. 회비 결제에 실패하면 리그 경기 신청 등 팀 이용이 제한될 수 있습니다.
+        자동 청구됩니다.
       </p>
 
       <button
@@ -29,6 +29,8 @@
 import { Vue, Component } from 'vue-property-decorator';
 import { prepareBillingAuth } from '@/api/teamFee';
 
+const BILLKEY_ISSUE_URL = 'https://inilitepay.inicis.com/pay/card/billing';
+
 @Component({
   name: 'CardRegister',
 })
@@ -38,8 +40,6 @@ export default class CardRegister extends Vue {
   private teamName = '';
 
   private monthlyFee = 0;
-
-  private customerKey = '';
 
   private isLoading = true;
 
@@ -55,13 +55,15 @@ export default class CardRegister extends Vue {
     await this.loadPrepare();
   }
 
+  private prepared: any = null;
+
   private async loadPrepare(): Promise<void> {
     this.isLoading = true;
     try {
       const res = await prepareBillingAuth({ teamUid: this.teamUid });
+      this.prepared = res.data;
       this.teamName = res.data.teamName;
       this.monthlyFee = res.data.monthlyFee;
-      this.customerKey = res.data.customerKey;
     } catch (error: any) {
       const msg = error?.response?.data?.message || '팀 정보를 불러오지 못했습니다.';
       this.$message.error(msg);
@@ -75,46 +77,43 @@ export default class CardRegister extends Vue {
     return value.toLocaleString('ko-KR');
   }
 
-  private loadTossScript(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      if ((window as any).TossPayments) {
-        resolve();
-        return;
-      }
-      const script = document.createElement('script');
-      script.src = 'https://js.tosspayments.com/v1/payment';
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('Toss SDK 로드 실패'));
-      document.head.appendChild(script);
-    });
-  }
-
-  private async handleRegisterCard(): Promise<void> {
+  // 이니시스 이니라이트페이 빌링은 JS SDK/팝업이 아니라 hidden form을 풀페이지로 submit하는 방식
+  // (공식 데모 demo/정기결제/INIbill_mo_req_new.jsp의 on_pay() 패턴과 동일)
+  private handleRegisterCard(): void {
+    if (!this.prepared) return;
     this.isRegistering = true;
-    try {
-      await this.loadTossScript();
 
-      const tossKey = process.env.VUE_APP_TOSS_KEY as string;
-      const tossPayments = (window as any).TossPayments(tossKey);
+    const fields: Record<string, string> = {
+      mid: this.prepared.mid,
+      orderId: this.prepared.orderId,
+      price: this.prepared.price,
+      goodName: this.prepared.goodName,
+      buyerName: this.prepared.buyerName,
+      buyerEmail: this.prepared.buyerEmail,
+      buyerTel: this.prepared.buyerTel,
+      merchantRedirectData: this.prepared.merchantRedirectData,
+      returnUrl: this.prepared.returnUrl,
+      timestamp: this.prepared.timestamp,
+      clientIp: this.prepared.clientIp,
+      url: this.prepared.url,
+      hashData: this.prepared.hashData,
+    };
 
-      const origin = window.location.origin;
-      const successUrl = `${origin}/billing-result?teamUid=${this.teamUid}`;
-      const failUrl = `${origin}/billing-result?teamUid=${this.teamUid}&fail=true`;
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = BILLKEY_ISSUE_URL;
+    form.acceptCharset = 'utf-8';
 
-      await tossPayments.requestBillingAuth('카드', {
-        customerKey: this.customerKey,
-        successUrl,
-        failUrl,
-      });
-    } catch (error: any) {
-      if (error?.code === 'USER_CANCEL') {
-        this.$message.info('카드 등록을 취소하셨습니다.');
-      } else {
-        const errorMsg = error?.response?.data?.message || error?.message || '카드 등록 요청에 실패했습니다.';
-        this.$message.error(errorMsg);
-      }
-      this.isRegistering = false;
-    }
+    Object.keys(fields).forEach((key) => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = key;
+      input.value = fields[key] || '';
+      form.appendChild(input);
+    });
+
+    document.body.appendChild(form);
+    form.submit();
   }
 }
 </script>

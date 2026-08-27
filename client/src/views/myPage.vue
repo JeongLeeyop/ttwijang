@@ -187,6 +187,13 @@
             <i class="el-icon-arrow-right"></i>
           </div>
           -->
+          <div v-if="showFeeMenuItem" class="menu-item" @click="navigateTo('team-fee-manage')">
+            <div class="menu-icon">
+              <i class="el-icon-bank-card"></i>
+            </div>
+            <span class="menu-text">정기결제 관리</span>
+            <i class="el-icon-arrow-right"></i>
+          </div>
           <div v-if="myTeamUid && !isTeamOwner && !isLeavePending" class="menu-item leave-team-item" @click="handleLeaveTeam">
             <div class="menu-icon">
               <i class="el-icon-remove-outline"></i>
@@ -221,6 +228,7 @@ import { Vue, Component } from 'vue-property-decorator';
 import { UserModule } from '@/store/modules/user';
 import { getWallet } from '@/api/cash';
 import { getMyTeams, checkMembershipStatus, requestLeaveTeam } from '@/api/team';
+import { getMyFeeStatus, TeamFeeStatusResponse } from '@/api/teamFee';
 import { getTeamMannerScore } from '@/api/mannerRating';
 import { getUserInfo } from '@/api/user';
 import { getMyMatchApplications } from '@/api/match';
@@ -261,6 +269,12 @@ export default class MyPage extends Vue {
   private isTeamOwner = false
 
   private isLeavePending = false;
+
+  private feeStatus: TeamFeeStatusResponse | null = null;
+
+  get showFeeMenuItem(): boolean {
+    return !!(this.feeStatus && (this.feeStatus.paymentPending || this.feeStatus.subscriptionStatus));
+  }
 
   async mounted() {
     // 마이페이지 헤더 배경색 설정을 위한 클래스 추가
@@ -403,6 +417,14 @@ export default class MyPage extends Vue {
         this.isLoadingStats = false;
       }
 
+      // 정기결제 상태 로드 — PAYMENT_PENDING(정기결제 등록 대기)은 getMyTeams()에 안 잡히므로 별도 조회
+      try {
+        const feeRes = await getMyFeeStatus();
+        this.feeStatus = feeRes.data;
+      } catch (feeError) {
+        console.warn('정기결제 상태 로드 실패:', feeError);
+      }
+
       // 참여 경기수 로드 — 소속 팀이 없으면 0 (팀 삭제 후 초기화)
       try {
         if (!this.myTeamCode) {
@@ -454,6 +476,7 @@ export default class MyPage extends Vue {
       privacy: 'Privacy',
       'refund-policy': 'RefundPolicy',
       'service-info': 'ServiceInfo',
+      'team-fee-manage': 'TeamFeeManage',
     };
     const routeName = routeMap[name];
     if (routeName) {
