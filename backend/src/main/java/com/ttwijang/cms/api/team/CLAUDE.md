@@ -27,9 +27,13 @@ BR-01은 **신청 시, 승인 시** 두 번 모두 검증해야 합니다 (`proc
 PAYMENT_PENDING → APPROVED (정기결제 등록 완료 시 — TeamFeeBillingService.handleBillingReturn)
 ```
 
-**PAYMENT_PENDING**(회비 있는 팀 전용): 운영자 승인은 됐지만 정기결제 등록 전이라 아직 정식 멤버가
+**PAYMENT_PENDING**(회비 있는 팀 전용): 운영자 승인은 됐지만 결제가 남아 아직 정식 멤버가
 아님(`memberCount` 미반영, `getTeamMembers()` 목록에도 안 나옴). 본인이 `cancelJoinRequest()`로
-취소 가능(PENDING과 동일하게 취급). 자세한 내용은 `api/teamfee/CLAUDE.md` 참고.
+취소 가능(PENDING과 동일하게 취급).
+
+회비는 **가입비(`Team.joinFee`, 1회성 일반결제)**와 **월 회비(`Team.monthlyFee`, 정기결제)** 두 종류가
+있고 각각 선택사항임. 둘 중 설정된 것이 하나라도 있으면 승인 시 PAYMENT_PENDING이 되고, 설정된 결제가
+**모두** 완료돼야 APPROVED로 전환됨. 자세한 내용은 `api/teamfee/CLAUDE.md` 참고.
 
 ## 팀 상태 (TeamStatus)
 

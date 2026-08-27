@@ -12,10 +12,10 @@
 
 - `CashWallet` — 사용자별 지갑 (balance, totalCharged, totalUsed)
 - `CashTransaction` — 거래 내역 (CHARGE/USE/REFUND/EARN/CANCEL/TEAM_FEE). `paymentUid`에 PG 결제키(이니시스 `P_APPL_TID` 승인거래번호) 저장 — 환불 시 이 값을 `tid`로 PG 취소 API 호출.
-  - **`TEAM_FEE`는 예외적으로 지갑 잔액과 무관한 기록성 엔트리** — 팀 월회비 정기결제는 카드로 직접
-    청구되고 캐시 지갑을 거치지 않음. `amount`는 청구 금액(항상 양수) 표시용이고 `balanceAfter`는
-    변동 없이 현재 잔액 그대로 기록됨(`CashService.recordTeamFeePayment()`). 이 타입만 다른 타입과
-    달리 실제 잔액 증감을 나타내지 않으므로, 잔액 계산 로직에서 `TEAM_FEE`를 합산하면 안 됨.
+  - **`TEAM_FEE`(월회비)/`TEAM_JOIN_FEE`(가입비)는 예외적으로 지갑 잔액과 무관한 기록성 엔트리** —
+    팀 회비는 카드로 직접 청구되고 캐시 지갑을 거치지 않음. `amount`는 청구 금액(항상 양수) 표시용이고
+    `balanceAfter`는 변동 없이 현재 잔액 그대로 기록됨(`CashService.recordTeamFeePayment()`).
+    이 두 타입만 실제 잔액 증감을 나타내지 않으므로, 잔액 계산 로직에서 합산하면 안 됨.
 - `TeamSponsorship` — 팀 후원(광고) 기록. `sponsorshipType`: OWNER/REGULAR/ONE_TIME
 
 ## PG 연동 의존성

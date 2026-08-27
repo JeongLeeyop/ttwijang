@@ -23,11 +23,21 @@ api-key 중 어느 것도 아닌 "INILite Key"라는 4번째 값을 씀. 자세�
 (`inicis.hash-key`). `inicis.api-key`/`api-iv`(INIAPI Key/IV, 취소·환불용)와도 다른 키이므로,
 새 키를 받을 때는 반드시 정확한 항목명을 확인할 것.
 
+## 결제 용도(PaymentRequest.purpose) — 결제창/콜백 공용
+
+이 PRO 결제창은 **캐시 충전**과 **팀 가입비** 두 용도가 공유함. `PaymentRequest.purpose`로 구분되며
+승인 완료 후 `InicisPaymentServiceImpl`이 여기서 분기함(`CASH_CHARGE`→`CashService.charge()`,
+`TEAM_JOIN_FEE`→`TeamJoinFeeService.completeJoinFeePayment()`). 콜백이 팝업을 닫고 opener를 보낼
+결과 페이지도 purpose에 따라 다름.
+
+결제창 파라미터 생성은 `InicisCheckoutService.prepare()`로 공용화되어 있음 — **금액은 반드시 호출하는
+서비스가 서버에서 확정한 값을 넘겨야 함**(가입비는 `Team.joinFee` 조회값 사용, 클라이언트 값 신뢰 금지).
+
 ## 결제 흐름
 
 ```
-1. POST /api/client/payment/prepare
-   - P_OID 생성, PaymentRequest 저장
+1. POST /api/client/payment/prepare (캐시충전) 또는 /api/team-fee/join-fee/prepare (가입비)
+   - P_OID 생성, PaymentRequest 저장(purpose 포함)
    - P_CHKFAKE = BASE64(SHA512(P_AMT + P_OID + P_TIMESTAMP + HashKey)) 서버에서 계산해서 내려줌
      (signKey/HashKey는 절대 클라이언트에 노출하지 않음)
 
