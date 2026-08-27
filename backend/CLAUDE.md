@@ -68,3 +68,16 @@ throw new NotFoundException(NotFound.USER.message());
 - JWT 토큰으로 사용자 식별, `userUid`를 서비스 메서드에 전달
 - 권한 확인은 Service 레이어에서 수행 (`ownerUid.equals(userUid)` 패턴)
 - OAuth2 소셜 로그인: kakao, naver, apple, nice
+
+## DB 스키마 변경 기록 (Claude 필독)
+
+`spring.jpa.hibernate.ddl-auto`를 안 씀(수동 반영) — 엔티티에 필드를 추가/삭제하거나 새 엔티티를
+만들어 테이블이 새로 생기는 등, **실제 DB 스키마 변경이 필요한 작업을 하면 반드시**
+`backend/DB_MIGRATIONS.md`에 실행한(할) 쿼리를 기록한다.
+
+- 파일 맨 아래에 `## YYYY-MM-DD — 한 줄 요약` 섹션을 새로 추가하고, 그 아래 변경 이유 한두 줄 +
+  `sql` 코드블록으로 실제 ALTER/CREATE 문을 적는다 (파일 안의 템플릿 참고).
+- 기존 항목은 수정/삭제하지 않고 계속 아래로 쌓는다 — 이 파일이 실서버 DB에 뭐가 반영됐고 뭐가 아직
+  안 됐는지 확인하는 유일한 기록임.
+- 로컬 개발 DB에서만 확인하고 끝내지 말 것 — 실서버는 별도로 이 쿼리를 실행해줘야 반영된다는 걸
+  사용자에게 알려줄 것.
