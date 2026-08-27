@@ -24,6 +24,13 @@
       >
         리그
       </button>
+      <button
+        class="tab-btn"
+        :class="{ active: activeTab === 'team' }"
+        @click="activeTab = 'team'"
+      >
+        팀
+      </button>
       <div class="tab-indicator" :class="activeTab"></div>
     </div>
 
@@ -80,7 +87,7 @@
     </div>
 
     <!-- 리그 탭 (리그 경기 참가 내역) -->
-    <div v-else class="list-wrap">
+    <div v-else-if="activeTab === 'league'" class="list-wrap">
       <div v-if="leagueApplications.length === 0" class="state-center">
         <div class="empty-icon"><i class="el-icon-s-flag"></i></div>
         <p class="empty-text">신청한 리그 경기가 없습니다</p>
@@ -125,6 +132,97 @@
         </div>
       </div>
     </div>
+
+    <!-- 팀 탭 (가입 신청/소속 현황) -->
+    <div v-else class="list-wrap">
+      <div v-if="isTeamStatusLoading" class="state-center">
+        <div class="spinner"></div>
+      </div>
+
+      <div v-else-if="!teamStatus || teamStatus.status === 'NONE'" class="state-center">
+        <div class="empty-icon"><i class="el-icon-user"></i></div>
+        <p class="empty-text">가입한 팀이 없습니다</p>
+        <button class="btn-find-team" @click="goToTeamRecruit">팀 찾아보기</button>
+      </div>
+
+      <div v-else class="team-status-card">
+        <div class="team-status-badge" :class="teamStatusBadgeClass">
+          <i :class="teamStatusIcon"></i>
+          <span>{{ teamStatusLabel }}</span>
+        </div>
+
+        <div class="team-card-header">
+          <div class="team-logo-wrap">
+            <img
+              :src="teamStatus.teamLogoUrl || defaultTeamLogo"
+              :alt="teamStatus.teamName || ''"
+              class="team-logo-img"
+            >
+          </div>
+          <div class="team-info">
+            <h3 class="team-name">{{ teamStatus.teamName }}</h3>
+            <div class="team-meta">
+              <span v-if="teamStatus.region" class="meta-item">
+                <i class="el-icon-location-outline"></i>
+                {{ teamStatus.region }}
+              </span>
+              <span v-if="teamStatus.memberCount != null" class="meta-item">
+                <i class="el-icon-user"></i>
+                {{ teamStatus.memberCount }}명
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 결제 대기(가입비/월회비) -->
+        <div v-if="teamStatus.status === 'PAYMENT_PENDING'" class="fee-steps">
+          <p class="team-status-desc">아래 결제를 완료해야 가입이 확정됩니다.</p>
+          <div v-if="teamStatus.joinFee" class="fee-step">
+            <div class="fee-step-info">
+              <span class="fee-step-label">가입비 (1회)</span>
+              <span class="fee-step-amount">{{ formatNumber(teamStatus.joinFee) }}원</span>
+            </div>
+            <span v-if="!teamStatus.joinFeeRequired" class="fee-step-done">결제완료</span>
+          </div>
+          <div v-if="teamStatus.monthlyFee" class="fee-step">
+            <div class="fee-step-info">
+              <span class="fee-step-label">월 회비 (정기결제)</span>
+              <span class="fee-step-amount">월 {{ formatNumber(teamStatus.monthlyFee) }}원</span>
+            </div>
+            <span v-if="!teamStatus.monthlyFeeRequired" class="fee-step-done">등록완료</span>
+          </div>
+          <button class="btn-complete-join" @click="goToTeamFeeManage">
+            가입 신청 완료하기
+          </button>
+          <button class="btn-cancel-app-wide" @click="handleCancelTeamApplication">
+            가입 신청 취소
+          </button>
+        </div>
+
+        <!-- 운영자 승인 대기 -->
+        <div v-else-if="teamStatus.status === 'PENDING'" class="team-status-body">
+          <p class="team-status-desc">팀 운영자가 가입 신청을 확인하고 있습니다.</p>
+          <div class="info-row">
+            <span class="info-label">신청일</span>
+            <span class="info-value">{{ formatDateTime(teamStatus.appliedDate) }}</span>
+          </div>
+          <button class="btn-cancel-app-wide" @click="handleCancelTeamApplication">
+            가입 신청 취소
+          </button>
+        </div>
+
+        <!-- 탈퇴 신청 중 -->
+        <div v-else-if="teamStatus.status === 'LEAVE_PENDING'" class="team-status-body">
+          <p class="team-status-desc">팀 탈퇴 신청을 운영자가 확인하고 있습니다.</p>
+        </div>
+
+        <!-- 정상 소속 -->
+        <div v-else class="team-status-body">
+          <p class="team-status-desc">이미 소속된 팀이 있습니다.</p>
+          <button class="btn-complete-join" @click="goToTeamPage">팀 페이지로 이동</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -132,6 +230,7 @@
 import { Vue, Component, Watch } from 'vue-property-decorator';
 import { getMyMatchApplications, cancelMyMatchApplication, getMatchConfig } from '@/api/match';
 import { getMyLeagueMatchApplications, cancelLeagueMatchApplication } from '@/api/league';
+import { getMyApplicationStatus, cancelJoinRequest, MyApplicationStatus } from '@/api/team';
 
 interface LeagueMatchApplicationItem {
   applicationUid: string
@@ -163,7 +262,7 @@ interface MatchApplication {
 
 @Component
 export default class MyApplicationsPage extends Vue {
-  private activeTab: 'match' | 'league' = 'match';
+  private activeTab: 'match' | 'league' | 'team' = 'match';
 
   private isLoading = false;
 
@@ -173,6 +272,46 @@ export default class MyApplicationsPage extends Vue {
 
   private cancelDaysBeforeMatch = 1;
 
+  private isTeamStatusLoading = false;
+
+  private teamStatus: MyApplicationStatus | null = null;
+
+  private teamStatusLoaded = false;
+
+  get defaultTeamLogo(): string {
+    return 'https://ui-avatars.com/api/?name=T&background=061da1&color=fff&size=60';
+  }
+
+  get teamStatusLabel(): string {
+    const map: Record<string, string> = {
+      PENDING: '승인 대기중',
+      PAYMENT_PENDING: '결제 필요',
+      APPROVED: '가입 완료',
+      LEAVE_PENDING: '탈퇴 신청 중',
+    };
+    return this.teamStatus ? (map[this.teamStatus.status] || '') : '';
+  }
+
+  get teamStatusBadgeClass(): string {
+    const map: Record<string, string> = {
+      PENDING: 'badge-pending',
+      PAYMENT_PENDING: 'badge-payment',
+      APPROVED: 'badge-approved',
+      LEAVE_PENDING: 'badge-leave',
+    };
+    return this.teamStatus ? (map[this.teamStatus.status] || '') : '';
+  }
+
+  get teamStatusIcon(): string {
+    const map: Record<string, string> = {
+      PENDING: 'el-icon-time',
+      PAYMENT_PENDING: 'el-icon-bank-card',
+      APPROVED: 'el-icon-circle-check',
+      LEAVE_PENDING: 'el-icon-time',
+    };
+    return this.teamStatus ? (map[this.teamStatus.status] || 'el-icon-info') : 'el-icon-info';
+  }
+
   created(): void {
     this.loadData();
   }
@@ -181,6 +320,9 @@ export default class MyApplicationsPage extends Vue {
   onTabChange(): void {
     if (this.activeTab === 'league' && this.leagueApplications.length === 0) {
       this.loadLeagues();
+    }
+    if (this.activeTab === 'team' && !this.teamStatusLoaded) {
+      this.loadTeamStatus();
     }
   }
 
@@ -352,6 +494,67 @@ export default class MyApplicationsPage extends Vue {
     }
   }
 
+  private async loadTeamStatus(): Promise<void> {
+    this.isTeamStatusLoading = true;
+    try {
+      const res = await getMyApplicationStatus();
+      this.teamStatus = res.data;
+      this.teamStatusLoaded = true;
+    } catch (e) {
+      // ignore
+    } finally {
+      this.isTeamStatusLoading = false;
+    }
+  }
+
+  private async handleCancelTeamApplication(): Promise<void> {
+    try {
+      await this.$confirm(
+        '가입 신청을 정말 취소하시겠습니까?',
+        '신청 취소',
+        { confirmButtonText: '취소하기', cancelButtonText: '돌아가기', type: 'warning' },
+      );
+    } catch {
+      return;
+    }
+    try {
+      await cancelJoinRequest();
+      this.$message.success('가입 신청이 취소되었습니다.');
+      await this.loadTeamStatus();
+    } catch (e: any) {
+      this.$message.error(e?.response?.data?.message || '가입 신청 취소에 실패했습니다.');
+    }
+  }
+
+  private goToTeamFeeManage(): void {
+    this.$router.push({ name: 'TeamFeeManage' });
+  }
+
+  private goToTeamRecruit(): void {
+    this.$router.push({ name: 'TeamRecruit' });
+  }
+
+  private goToTeamPage(): void {
+    if (this.teamStatus?.teamCode) {
+      this.$router.push({ name: 'TeamPage', params: { teamCode: this.teamStatus.teamCode } });
+    }
+  }
+
+  private formatNumber(n: number): string {
+    return n.toLocaleString();
+  }
+
+  private formatDateTime(dateStr: string | null): string {
+    if (!dateStr) return '-';
+    const date = new Date(dateStr);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const hour = String(date.getHours()).padStart(2, '0');
+    const minute = String(date.getMinutes()).padStart(2, '0');
+    return `${year}.${month}.${day} ${hour}:${minute}`;
+  }
+
   private goToLeagueMatch(leagueMatchUid: string): void {
     this.$router.push({
       path: `/match-detail/${leagueMatchUid}`,
@@ -459,7 +662,7 @@ export default class MyApplicationsPage extends Vue {
   position: absolute;
   bottom: 0;
   height: 2px;
-  width: 50%;
+  width: 33.333%;
   background: #3949ab;
   border-radius: 2px 2px 0 0;
   transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -470,7 +673,11 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .tab-indicator.league {
-  left: 50%;
+  left: 33.333%;
+}
+
+.tab-indicator.team {
+  left: 66.666%;
 }
 
 /* 공통 상태 */
@@ -664,5 +871,195 @@ export default class MyApplicationsPage extends Vue {
 
 .btn-cancel-app:active {
   background: #f8bbd0;
+}
+
+/* 팀 탭 */
+.btn-find-team {
+  padding: 12px 32px;
+  background: #061da1;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.team-status-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(57, 73, 171, 0.04);
+  animation: fadeUp 0.35s ease both;
+}
+
+.team-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.badge-pending {
+  background: #FFF3E0;
+  color: #E65100;
+}
+
+.badge-payment {
+  background: #e8eaf6;
+  color: #3949ab;
+}
+
+.badge-approved {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.badge-leave {
+  background: #fce4ec;
+  color: #c62828;
+}
+
+.team-card-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f0f2fa;
+  margin-bottom: 16px;
+}
+
+.team-logo-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2px solid #edf0f7;
+}
+
+.team-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.team-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.team-info .team-name {
+  font-size: 16px;
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+
+.team-meta {
+  display: flex;
+  gap: 12px;
+}
+
+.meta-item {
+  font-size: 12px;
+  color: #888;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.team-status-desc {
+  font-size: 13px;
+  color: #888;
+  line-height: 1.6;
+  margin: 0 0 14px;
+}
+
+.team-status-body .info-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid #f8f8f8;
+  font-size: 13px;
+}
+
+.info-label {
+  color: #888;
+}
+
+.info-value {
+  color: #333;
+  font-weight: 600;
+}
+
+.fee-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fee-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #edf0f7;
+  border-radius: 10px;
+  background: #fafbfc;
+}
+
+.fee-step-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fee-step-label {
+  font-size: 12px;
+  color: #888;
+}
+
+.fee-step-amount {
+  font-size: 15px;
+  font-weight: 700;
+  color: #222;
+}
+
+.fee-step-done {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2e7d32;
+  white-space: nowrap;
+}
+
+.btn-complete-join {
+  width: 100%;
+  padding: 14px;
+  background: #061da1;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+.btn-cancel-app-wide {
+  width: 100%;
+  padding: 12px;
+  background: #fff;
+  color: #c62828;
+  border: 1px solid #fce4ec;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 8px;
 }
 </style>

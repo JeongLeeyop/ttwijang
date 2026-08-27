@@ -494,6 +494,32 @@ public class TeamDto {
         private LocalDateTime appliedDate;
     }
 
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "내 팀 신청/소속 현황 (신청내역 '팀' 탭용) — NONE/PENDING/PAYMENT_PENDING/APPROVED/LEAVE_PENDING")
+    public static class MyApplicationStatusResponse {
+        private String status;
+
+        private String memberUid;
+        private String teamUid;
+        private String teamName;
+        private String teamCode;
+        private String teamLogoUrl;
+        private String ownerName;
+        private Integer memberCount;
+        private String region;
+        private String position;
+        private LocalDateTime appliedDate;
+
+        // PAYMENT_PENDING 전용 — 남은 결제 안내
+        private Integer joinFee;
+        private Integer monthlyFee;
+        private Boolean joinFeeRequired;
+        private Boolean monthlyFeeRequired;
+    }
+
     /**
      * 팀 대시보드 응답
      */

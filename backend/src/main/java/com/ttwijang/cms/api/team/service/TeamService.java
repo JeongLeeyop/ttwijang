@@ -19,6 +19,7 @@ import com.ttwijang.cms.api.team.dto.TeamMemberDto;
 import com.ttwijang.cms.api.team.repository.TeamMemberRepository;
 import com.ttwijang.cms.api.team.repository.TeamRepository;
 import com.ttwijang.cms.api.teamfee.repository.TeamFeeSubscriptionRepository;
+import com.ttwijang.cms.api.teamfee.service.TeamMembershipCompletionService;
 import com.ttwijang.cms.api.user.repository.UserRepository;
 import com.ttwijang.cms.entity.FutsalMatch;
 import com.ttwijang.cms.entity.GuestRecruitment;
@@ -45,6 +46,7 @@ public class TeamService {
     private final LeagueRepository leagueRepository;
     private final NotificationService notificationService;
     private final TeamFeeSubscriptionRepository teamFeeSubscriptionRepository;
+    private final TeamMembershipCompletionService membershipCompletionService;
 
     private static final String TEAM_CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final int TEAM_CODE_LENGTH = 8;
@@ -954,6 +956,56 @@ public class TeamService {
                 .position(pending.getPosition())
                 .appliedDate(pending.getCreatedDate())
                 .build();
+    }
+
+    /**
+     * 내 팀 신청/소속 현황 조회 — 신청내역 '팀' 탭용. 팀이 없거나(REJECTED만 있거나) 신청 이력이 없으면
+     * status=NONE. PAYMENT_PENDING이면 남은 결제(가입비/월회비) 정보도 같이 내려줌.
+     */
+    @Transactional(readOnly = true)
+    public TeamDto.MyApplicationStatusResponse getMyApplicationStatus(String userUid) {
+        TeamMember member = teamMemberRepository.findAnyActiveMembershipByUserUid(userUid).orElse(null);
+        if (member == null) {
+            return TeamDto.MyApplicationStatusResponse.builder().status("NONE").build();
+        }
+
+        Team team = member.getTeam();
+        String logoUrl = (team.getLogoFileUid() != null && !team.getLogoFileUid().isEmpty())
+                ? "/api/attached-file/" + team.getLogoFileUid()
+                : null;
+        String ownerName = userRepository.findByUid(team.getOwnerUid())
+                .map(u -> u.getActualName())
+                .orElse(null);
+        String region = "";
+        if (team.getRegionSido() != null) {
+            region = team.getRegionSido();
+            if (team.getRegionSigungu() != null) {
+                region += " " + team.getRegionSigungu();
+            }
+        }
+
+        TeamDto.MyApplicationStatusResponse.MyApplicationStatusResponseBuilder builder =
+                TeamDto.MyApplicationStatusResponse.builder()
+                        .status(member.getStatus().name())
+                        .memberUid(member.getUid())
+                        .teamUid(team.getUid())
+                        .teamName(team.getName())
+                        .teamCode(team.getTeamCode())
+                        .teamLogoUrl(logoUrl)
+                        .ownerName(ownerName)
+                        .memberCount(team.getMemberCount())
+                        .region(region)
+                        .position(member.getPosition())
+                        .appliedDate(member.getCreatedDate());
+
+        if (member.getStatus() == TeamMember.MemberStatus.PAYMENT_PENDING) {
+            builder.joinFee(team.getJoinFee())
+                    .monthlyFee(team.getMonthlyFee())
+                    .joinFeeRequired(membershipCompletionService.isJoinFeeRequired(team, userUid))
+                    .monthlyFeeRequired(membershipCompletionService.isMonthlyFeeRequired(team, userUid));
+        }
+
+        return builder.build();
     }
 
     /**

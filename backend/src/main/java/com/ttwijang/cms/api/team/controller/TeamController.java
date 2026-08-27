@@ -177,6 +177,13 @@ public class TeamController {
         return ResponseEntity.ok(myTeam);
     }
 
+    @Operation(summary = "내 팀 신청/소속 현황 조회 (신청내역 '팀' 탭)", security = @SecurityRequirement(name = "bearerAuth"))
+    @GetMapping("/my/application-status")
+    public ResponseEntity<TeamDto.MyApplicationStatusResponse> getMyApplicationStatus(
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(teamService.getMyApplicationStatus(userDetails.getUser().getUid()));
+    }
+
     @Operation(summary = "내 가입 대기 정보 조회", security = @SecurityRequirement(name = "bearerAuth"))
     @GetMapping("/my/pending")
     public ResponseEntity<TeamDto.PendingInfoResponse> getMyPendingInfo(

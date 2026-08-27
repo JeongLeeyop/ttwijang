@@ -88,6 +88,13 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, String>,
     Optional<TeamMember> findPendingOrPaymentPendingMembershipByUserUid(@Param("userUid") String userUid);
 
     /**
+     * 사용자의 현재 유효한 팀 관계(REJECTED 제외 전부) 조회 — 신청내역 '팀' 탭 현황 표시용
+     */
+    @Query("SELECT tm FROM TeamMember tm JOIN FETCH tm.team WHERE tm.userUid = :userUid " +
+           "AND tm.status IN ('PENDING', 'PAYMENT_PENDING', 'APPROVED', 'LEAVE_PENDING')")
+    Optional<TeamMember> findAnyActiveMembershipByUserUid(@Param("userUid") String userUid);
+
+    /**
      * 팀의 특정 역할(OWNER/MANAGER) + 상태 멤버 조회 (스코어 알림 발송용)
      */
     List<TeamMember> findByTeamUidAndStatusAndRoleIn(String teamUid, TeamMember.MemberStatus status,

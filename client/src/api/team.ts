@@ -301,6 +301,32 @@ export function getMyPendingInfo() {
   });
 }
 
+// 내 팀 신청/소속 현황 (신청내역 '팀' 탭)
+export interface MyApplicationStatus {
+  status: 'NONE' | 'PENDING' | 'PAYMENT_PENDING' | 'APPROVED' | 'LEAVE_PENDING'
+  memberUid: string | null
+  teamUid: string | null
+  teamName: string | null
+  teamCode: string | null
+  teamLogoUrl: string | null
+  ownerName: string | null
+  memberCount: number | null
+  region: string | null
+  position: string | null
+  appliedDate: string | null
+  joinFee: number | null
+  monthlyFee: number | null
+  joinFeeRequired: boolean | null
+  monthlyFeeRequired: boolean | null
+}
+
+export function getMyApplicationStatus() {
+  return request({
+    url: '/team/my/application-status',
+    method: 'get',
+  });
+}
+
 // 팀 삭제 요청
 export function checkTeamDeleteEligibility(teamUid: string) {
   return request({
