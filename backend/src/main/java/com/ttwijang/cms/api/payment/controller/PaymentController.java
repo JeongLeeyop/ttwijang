@@ -1,17 +1,11 @@
 package com.ttwijang.cms.api.payment.controller;
 
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.Base64;
-import java.util.HashMap;
 import java.util.Map;
 
 import javax.transaction.Transactional;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.provider.OAuth2Authentication;
@@ -23,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ttwijang.cms.api.payment.repository.PaymentRequestRepository;
+import com.ttwijang.cms.api.payment.service.InicisCheckoutService;
 import com.ttwijang.cms.api.payment.service.PaymentGatewayService;
 import com.ttwijang.cms.entity.PaymentRequest;
 import com.ttwijang.cms.oauth.SinghaUser;
@@ -33,6 +28,8 @@ import lombok.RequiredArgsConstructor;
  * KG이니시스 INIpay PRO 결제 요청/콜백 처리.
  * manual.inicis.com/pay/pro.html 기준 — 결제창은 팝업으로 뜨므로, 콜백 응답은 리다이렉트가 아니라
  * 팝업을 닫고 opener(원래 탭)를 결과 페이지로 보내는 작은 HTML을 반환함.
+ *
+ * 캐시 충전과 팀 가입비가 같은 결제창/콜백을 공유하며, PaymentRequest.purpose로 분기됨.
  */
 @RestController
 @RequestMapping("/api/client/payment")
@@ -41,25 +38,17 @@ public class PaymentController {
 
     private final PaymentGatewayService paymentGatewayService;
     private final PaymentRequestRepository paymentRequestRepository;
-
-    @Value("${inicis.mid}")
-    private String inicisMid;
-
-    @Value("${inicis.hash-key}")
-    private String inicisHashKey;
-
-    @Value("${inicis.callback-url}")
-    private String inicisCallbackUrl;
-
-    @Value("${inicis.close-url}")
-    private String inicisCloseUrl;
+    private final InicisCheckoutService inicisCheckoutService;
 
     @Value("${toss.frontend-result-url}")
     private String frontendResultUrl;
 
+    @Value("${inicis.join-fee-result-url}")
+    private String joinFeeResultUrl;
+
     /**
-     * 결제 준비 — orderId(P_OID) 생성, PaymentRequest 저장, 결제창 호출에 필요한 파라미터 일체 반환.
-     * P_CHKFAKE(위변조 검증 해시)는 hashKey가 노출되면 안 되므로 반드시 서버에서 계산해서 내려줌.
+     * 캐시 충전 결제 준비 — orderId(P_OID) 생성, PaymentRequest 저장, 결제창 호출 파라미터 일체 반환.
+     * 팀 가입비 결제는 /api/team-fee/join-fee/prepare 를 사용(금액을 서버에서 확정해야 하므로 별도).
      */
     @PostMapping("/prepare")
     public ResponseEntity<Map<String, Object>> prepare(
@@ -73,33 +62,9 @@ public class PaymentController {
         }
         String orderName = (String) body.getOrDefault("orderName", "캐시 충전");
 
-        String orderId = inicisMid + System.currentTimeMillis();
-        String timestamp = String.valueOf(System.currentTimeMillis());
-
-        PaymentRequest req = new PaymentRequest(orderId, orderName, user.getUser().getUid(), amount);
-        paymentRequestRepository.save(req);
-
-        String chkfake = generateChkfake(String.valueOf(amount), orderId, timestamp);
-
-        Map<String, Object> result = new HashMap<>();
-        result.put("P_MID", inicisMid);
-        result.put("P_OID", orderId);
-        result.put("P_AMT", String.valueOf(amount));
-        result.put("P_GOODS", orderName);
-        result.put("P_TIMESTAMP", timestamp);
-        result.put("P_CHKFAKE", chkfake);
-        result.put("P_NEXT_URL", inicisCallbackUrl);
-        result.put("P_NOTI_URL", inicisCallbackUrl);
-        result.put("P_CLOSE_URL", inicisCloseUrl);
-        return ResponseEntity.ok(result);
-    }
-
-    /** P_CHKFAKE = BASE64(SHA512(P_AMT + P_OID + P_TIMESTAMP + HashKey)) — 문서 예시값으로 검증됨 */
-    private String generateChkfake(String amt, String oid, String timestamp) throws Exception {
-        String input = amt + oid + timestamp + inicisHashKey;
-        MessageDigest md = MessageDigest.getInstance("SHA-512");
-        byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
-        return Base64.getEncoder().encodeToString(digest);
+        return ResponseEntity.ok(inicisCheckoutService.prepare(
+                orderName, amount, user.getUser().getUid(),
+                PaymentRequest.PaymentPurpose.CASH_CHARGE, null));
     }
 
     /**
@@ -112,26 +77,36 @@ public class PaymentController {
         String amount = params.get("P_AMT");
 
         PaymentRequest existing = paymentRequestRepository.findByOrderId(orderId).orElse(null);
+        String resultUrl = resultUrlFor(existing);
+
         if (existing != null && existing.getStatus() == 1) {
-            return closePopupHtml(true, amount, null);
+            return closePopupHtml(resultUrl, true, amount, null);
         }
 
         try {
             paymentGatewayService.confirmPayment(params);
-            return closePopupHtml(true, amount, null);
+            return closePopupHtml(resultUrl, true, amount, null);
         } catch (Exception e) {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             String message = e.getMessage() != null ? e.getMessage() : "결제 처리 중 오류가 발생했습니다.";
-            return closePopupHtml(false, amount, message);
+            return closePopupHtml(resultUrl, false, amount, message);
         }
+    }
+
+    /** 결제 용도에 따라 팝업이 opener를 보낼 결과 페이지가 다름 */
+    private String resultUrlFor(PaymentRequest request) {
+        if (request != null && request.getPurpose() == PaymentRequest.PaymentPurpose.TEAM_JOIN_FEE) {
+            return joinFeeResultUrl;
+        }
+        return frontendResultUrl;
     }
 
     /**
      * 결제 팝업을 닫고, 원래 탭(opener)을 결과 페이지로 이동시키는 HTML.
      * opener가 없으면(팝업이 아니라 직접 접근한 경우) 이 창 자체를 이동시킴.
      */
-    private ResponseEntity<String> closePopupHtml(boolean success, String amount, String message) {
-        StringBuilder resultUrl = new StringBuilder(frontendResultUrl)
+    private ResponseEntity<String> closePopupHtml(String baseUrl, boolean success, String amount, String message) {
+        StringBuilder resultUrl = new StringBuilder(baseUrl)
                 .append("?success=").append(success)
                 .append("&amount=").append(URIEncode(amount == null ? "0" : amount));
         if (message != null) {

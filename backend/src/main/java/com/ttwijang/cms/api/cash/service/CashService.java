@@ -105,12 +105,12 @@ public class CashService {
     }
 
     /**
-     * 팀 월회비 정기결제 기록 (캐시 사용내역용) — 카드로 직접 청구되는 결제라 지갑 잔액과는 무관함.
+     * 팀 회비(가입비/월회비) 결제 기록 (캐시 사용내역용) — 카드로 직접 청구되는 결제라 지갑 잔액과는 무관함.
      * amount는 청구 금액(항상 양수) 표시용이고 balanceAfter는 현재 잔액 그대로 기록(변동 없음).
      */
     @Transactional
-    public void recordTeamFeePayment(String userUid, int amount, String description, String referenceUid,
-            String paymentUid, CashTransaction.TransactionStatus status) {
+    public void recordTeamFeePayment(String userUid, int amount, CashTransaction.TransactionType type,
+            String description, String referenceUid, String paymentUid, CashTransaction.TransactionStatus status) {
         CashWallet wallet = walletRepository.findByUserUid(userUid)
                 .orElseGet(() -> {
                     CashWallet newWallet = CashWallet.builder()
@@ -125,13 +125,13 @@ public class CashService {
         CashTransaction transaction = CashTransaction.builder()
                 .walletUid(wallet.getUid())
                 .userUid(userUid)
-                .type(CashTransaction.TransactionType.TEAM_FEE)
+                .type(type)
                 .amount(amount)
                 .balanceAfter(wallet.getBalance())
                 .description(description)
                 .paymentUid(paymentUid)
                 .referenceUid(referenceUid)
-                .referenceType("TEAM_FEE")
+                .referenceType(type.name())
                 .status(status)
                 .build();
         transactionRepository.save(transaction);
