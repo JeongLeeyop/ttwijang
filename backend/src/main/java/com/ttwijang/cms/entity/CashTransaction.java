@@ -40,12 +40,13 @@ public class CashTransaction implements Serializable {
     @Column(nullable = false)
     private String userUid;
 
-    // 거래 유형 (CHARGE: 충전, USE: 사용, REFUND: 환불, EARN: 적립, CANCEL: 취소)
+    // 거래 유형 (CHARGE: 충전, USE: 사용, REFUND: 환불, EARN: 적립, CANCEL: 취소, TEAM_FEE: 팀 월회비 정기결제)
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false, length = 20)
     private TransactionType type;
 
     // 거래 금액 (양수: 입금, 음수: 출금)
+    // TEAM_FEE는 카드로 직접 청구되는 결제라 지갑 잔액과 무관 — amount는 청구액(항상 양수) 표시용, balanceAfter는 변동 없음
     @Column(nullable = false)
     private Integer amount;
 
@@ -78,7 +79,7 @@ public class CashTransaction implements Serializable {
     private User user;
 
     public enum TransactionType {
-        CHARGE, USE, REFUND, EARN, CANCEL
+        CHARGE, USE, REFUND, EARN, CANCEL, TEAM_FEE
     }
 
     public enum TransactionStatus {

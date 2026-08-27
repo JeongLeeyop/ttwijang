@@ -105,6 +105,39 @@ public class CashService {
     }
 
     /**
+     * 팀 월회비 정기결제 기록 (캐시 사용내역용) — 카드로 직접 청구되는 결제라 지갑 잔액과는 무관함.
+     * amount는 청구 금액(항상 양수) 표시용이고 balanceAfter는 현재 잔액 그대로 기록(변동 없음).
+     */
+    @Transactional
+    public void recordTeamFeePayment(String userUid, int amount, String description, String referenceUid,
+            String paymentUid, CashTransaction.TransactionStatus status) {
+        CashWallet wallet = walletRepository.findByUserUid(userUid)
+                .orElseGet(() -> {
+                    CashWallet newWallet = CashWallet.builder()
+                            .userUid(userUid)
+                            .balance(0)
+                            .totalCharged(0)
+                            .totalUsed(0)
+                            .build();
+                    return walletRepository.save(newWallet);
+                });
+
+        CashTransaction transaction = CashTransaction.builder()
+                .walletUid(wallet.getUid())
+                .userUid(userUid)
+                .type(CashTransaction.TransactionType.TEAM_FEE)
+                .amount(amount)
+                .balanceAfter(wallet.getBalance())
+                .description(description)
+                .paymentUid(paymentUid)
+                .referenceUid(referenceUid)
+                .referenceType("TEAM_FEE")
+                .status(status)
+                .build();
+        transactionRepository.save(transaction);
+    }
+
+    /**
      * 캐시 충전 환불 — 충전일로부터 7일 이내, 미사용(잔액 범위 내) 건만
      * 원 결제수단(Toss)으로 환불 처리
      */
