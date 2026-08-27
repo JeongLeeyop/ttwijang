@@ -97,7 +97,10 @@ public class Team implements Serializable {
     @Column(columnDefinition = "DECIMAL(3,2) DEFAULT 0.0")
     private Double mannerScore;
 
-    // 월 회비
+    // 가입비 (1회성, 이니시스 일반결제로 수납)
+    private Integer joinFee;
+
+    // 월 회비 (정기결제로 수납)
     private Integer monthlyFee;
 
     // 팀 운영자 UID

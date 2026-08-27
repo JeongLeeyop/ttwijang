@@ -89,6 +89,7 @@ public class TeamService {
                 .regionSigungu(request.getRegionSigungu())
                 .homeStadium(request.getHomeStadium())
                 .homeStadiumAddress(request.getHomeStadiumAddress())
+                .joinFee(request.getJoinFee())
                 .monthlyFee(request.getMonthlyFee())
                 .ownerUid(ownerUid)
                 .mannerScore(0.0)
@@ -261,6 +262,7 @@ public class TeamService {
         if (request.getRegionSigungu() != null) team.setRegionSigungu(request.getRegionSigungu());
         if (request.getHomeStadium() != null) team.setHomeStadium(request.getHomeStadium());
         if (request.getHomeStadiumAddress() != null) team.setHomeStadiumAddress(request.getHomeStadiumAddress());
+        if (request.getJoinFee() != null) team.setJoinFee(request.getJoinFee());
         if (request.getMonthlyFee() != null) team.setMonthlyFee(request.getMonthlyFee());
         if (request.getFeatureTags() != null) team.setFeatureTags(request.getFeatureTags());
         if (request.getRecruitingMembers() != null) team.setRecruitingMembers(request.getRecruitingMembers());
@@ -397,17 +399,27 @@ public class TeamService {
                 throw new IllegalArgumentException("해당 사용자가 이미 다른 팀에 소속되어 있어 승인할 수 없습니다.");
             }
 
-            boolean hasFee = team.getMonthlyFee() != null && team.getMonthlyFee() > 0;
-            if (hasFee) {
-                // 회비 있는 팀: 운영자 승인만으로는 정식 가입 완료가 아님 — 정기결제 등록까지 마쳐야 APPROVED로 전환됨
-                // (TeamFeeBillingService.handleBillingReturn 참고). memberCount도 그때 증가.
+            boolean hasJoinFee = team.getJoinFee() != null && team.getJoinFee() > 0;
+            boolean hasMonthlyFee = team.getMonthlyFee() != null && team.getMonthlyFee() > 0;
+            if (hasJoinFee || hasMonthlyFee) {
+                // 회비 있는 팀: 운영자 승인만으로는 정식 가입 완료가 아님 — 가입비 결제 및 정기결제 등록을
+                // 모두 마쳐야 APPROVED로 전환됨(TeamMembershipCompletionService 참고). memberCount도 그때 증가.
                 member.setStatus(TeamMember.MemberStatus.PAYMENT_PENDING);
+
+                String feeGuide;
+                if (hasJoinFee && hasMonthlyFee) {
+                    feeGuide = "가입비 결제와 정기결제 등록을 마쳐야";
+                } else if (hasJoinFee) {
+                    feeGuide = "가입비를 결제해야";
+                } else {
+                    feeGuide = "정기결제를 등록해야";
+                }
 
                 notificationService.createNotification(
                         member.getUserUid(),
                         Notification.NotificationType.TEAM,
-                        "팀 가입 승인 — 정기결제 등록 필요",
-                        team.getName() + " 팀 운영자가 가입을 승인하였습니다. 마이페이지에서 정기결제를 등록해야 가입이 완료됩니다.",
+                        "팀 가입 승인 — 결제 필요",
+                        team.getName() + " 팀 운영자가 가입을 승인하였습니다. 마이페이지에서 " + feeGuide + " 가입이 완료됩니다.",
                         team.getUid(),
                         "TEAM",
                         "/team-fee-manage"
@@ -852,6 +864,7 @@ public class TeamService {
         if (request.getActiveTimeSlots() != null) team.setActiveTimeSlots(request.getActiveTimeSlots());
         if (request.getRegionSido() != null) team.setRegionSido(request.getRegionSido());
         if (request.getRegionSigungu() != null) team.setRegionSigungu(request.getRegionSigungu());
+        if (request.getJoinFee() != null) team.setJoinFee(request.getJoinFee());
         if (request.getMonthlyFee() != null) team.setMonthlyFee(request.getMonthlyFee());
         if (request.getGenderType() != null) team.setGenderType(request.getGenderType());
         if (request.getAgeGroups() != null) team.setAgeGroups(request.getAgeGroups());
@@ -982,6 +995,7 @@ public class TeamService {
                 .activeTimeSlots(team.getActiveTimeSlots())
                 .genderType(team.getGenderType())
                 .ageGroups(team.getAgeGroups())
+                .joinFee(team.getJoinFee())
                 .monthlyFee(team.getMonthlyFee())
                 .ownerUid(team.getOwnerUid())
                 .ownerName(ownerName)
@@ -1037,6 +1051,7 @@ public class TeamService {
                 .ageGroups(team.getAgeGroups())
                 .activeDays(team.getActiveDays())
                 .activeTimeSlots(team.getActiveTimeSlots())
+                .joinFee(team.getJoinFee())
                 .monthlyFee(team.getMonthlyFee())
                 .featureTags(team.getFeatureTags())
                 .applicationCount(applicationCount)

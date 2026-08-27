@@ -80,7 +80,10 @@ public class TeamDto {
         @Schema(description = "홈 구장 주소")
         private String homeStadiumAddress;
 
-        @Schema(description = "월 회비")
+        @Schema(description = "가입비 (1회성, 일반결제)")
+        private Integer joinFee;
+
+        @Schema(description = "월 회비 (정기결제)")
         private Integer monthlyFee;
     }
 
@@ -141,7 +144,10 @@ public class TeamDto {
         @Schema(description = "홈 구장 주소")
         private String homeStadiumAddress;
 
-        @Schema(description = "월 회비")
+        @Schema(description = "가입비 (1회성, 일반결제)")
+        private Integer joinFee;
+
+        @Schema(description = "월 회비 (정기결제)")
         private Integer monthlyFee;
 
         @Schema(description = "팀 특징 태그 (JSON)")
@@ -242,7 +248,10 @@ public class TeamDto {
         @Schema(description = "연령대")
         private Integer ageGroups;
 
-        @Schema(description = "월 회비")
+        @Schema(description = "가입비 (1회성, 일반결제)")
+        private Integer joinFee;
+
+        @Schema(description = "월 회비 (정기결제)")
         private Integer monthlyFee;
 
         @Schema(description = "후원 계좌 은행명")
@@ -371,7 +380,10 @@ public class TeamDto {
         @Schema(description = "활동 지역 - 시/군/구")
         private String regionSigungu;
 
-        @Schema(description = "월 회비")
+        @Schema(description = "가입비 (1회성, 일반결제)")
+        private Integer joinFee;
+
+        @Schema(description = "월 회비 (정기결제)")
         private Integer monthlyFee;
 
         @Schema(description = "성별 타입 (0: 남자, 1: 여자, 2: 혼성)")
@@ -426,7 +438,10 @@ public class TeamDto {
         @Schema(description = "활동 시간대")
         private Integer activeTimeSlots;
 
-        @Schema(description = "월 회비")
+        @Schema(description = "가입비 (1회성, 일반결제)")
+        private Integer joinFee;
+
+        @Schema(description = "월 회비 (정기결제)")
         private Integer monthlyFee;
 
         @Schema(description = "팀 특징 태그")

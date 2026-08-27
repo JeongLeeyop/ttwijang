@@ -62,7 +62,10 @@ public class MemberRecruitment implements Serializable {
     // 활동 지역 - 시/군/구
     private String regionSigungu;
 
-    // 월 회비
+    // 가입비 (1회성)
+    private Integer joinFee;
+
+    // 월 회비 (정기결제)
     private Integer monthlyFee;
 
     // 모집 성별 (0: 남자, 1: 여자, 2: 무관)
