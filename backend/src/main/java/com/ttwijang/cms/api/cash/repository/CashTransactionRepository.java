@@ -34,4 +34,30 @@ public interface CashTransactionRepository extends JpaRepository<CashTransaction
             String referenceUid, String referenceType, CashTransaction.TransactionType type);
 
     Page<CashTransaction> findByUserUid(String userUid, Pageable pageable);
+
+    // ── 소멸 관리(lot) 관련 ──
+    // 캐시가 적립되는 건(CHARGE/EARN)은 각각 자기 소멸일을 가진 "lot"이며, 사용 시 소멸이 임박한
+    // 것부터 차감함. 자세한 배경은 CashTransaction 엔티티 주석과 cash/CLAUDE.md 참고.
+
+    /** 아직 소진되지 않았고 소멸되지 않은 lot — 소멸 임박순(FIFO)으로 차감하기 위해 정렬 */
+    @Query("SELECT ct FROM CashTransaction ct WHERE ct.walletUid = :walletUid "
+            + "AND ct.remainingAmount > 0 AND ct.expireDate IS NOT NULL AND ct.expireDate > :now "
+            + "ORDER BY ct.expireDate ASC")
+    List<CashTransaction> findActiveLots(@Param("walletUid") String walletUid, @Param("now") LocalDateTime now);
+
+    /** 실제로 사용 가능한 잔액 — 소멸일이 지났지만 아직 배치가 처리하지 않은 금액은 제외됨 */
+    @Query("SELECT COALESCE(SUM(ct.remainingAmount), 0) FROM CashTransaction ct WHERE ct.walletUid = :walletUid "
+            + "AND ct.remainingAmount > 0 AND ct.expireDate IS NOT NULL AND ct.expireDate > :now")
+    int sumUsableBalance(@Param("walletUid") String walletUid, @Param("now") LocalDateTime now);
+
+    /** 소멸 처리 대상 — 소멸일이 지났는데 잔액이 남아있는 lot */
+    @Query("SELECT ct FROM CashTransaction ct WHERE ct.remainingAmount > 0 "
+            + "AND ct.expireDate IS NOT NULL AND ct.expireDate <= :now")
+    List<CashTransaction> findLotsToExpire(@Param("now") LocalDateTime now);
+
+    /** 소멸 예정 사전 알림 대상 */
+    @Query("SELECT ct FROM CashTransaction ct WHERE ct.remainingAmount > 0 AND ct.expireNoticeSent = false "
+            + "AND ct.expireDate IS NOT NULL AND ct.expireDate <= :noticeThreshold AND ct.expireDate > :now")
+    List<CashTransaction> findLotsToNotifyExpiry(@Param("noticeThreshold") LocalDateTime noticeThreshold,
+            @Param("now") LocalDateTime now);
 }

@@ -32,7 +32,9 @@ import com.ttwijang.cms.entity.TeamSponsorship;
 import com.ttwijang.cms.entity.User;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CashService {
@@ -51,19 +53,67 @@ public class CashService {
     private static final String DEFAULT_SETTING_UID = "default";
     private static final int REFUND_ELIGIBLE_DAYS = 7;
 
-    // 캐시 유효기간(개월) — 무기한 보유가 PG 입점 조건에 걸려 유효기간을 둠. 안내 페이지(serviceInfo.vue,
-    // refundPolicy.vue)에 고지된 값과 반드시 일치해야 하므로, 바꿀 때 문구도 같이 고칠 것.
+    // 캐시 유효기간(개월) — PG 입점 조건이 "결제한 시점부터 1년 이내 소진, 1년 이상 사용 가능하면
+    // 입점불가"라 충전 건별로 이 기간이 적용됨. 안내 페이지(serviceInfo.vue, refundPolicy.vue)에
+    // 고지된 값과 반드시 일치해야 하므로, 바꿀 때 문구도 같이 고칠 것.
     @Value("${cash.validity-months:12}")
     private int cashValidityMonths;
 
+    /** 충전/적립 건의 소멸일 — 지갑 단위가 아니라 건별로, 이후 사용해도 연장되지 않음 */
+    private LocalDateTime lotExpireDate() {
+        return LocalDateTime.now().plusMonths(cashValidityMonths);
+    }
+
     /**
-     * 잔액이 변동될 때마다 소멸 예정일을 최종 활동일 기준으로 갱신.
-     * 충전뿐 아니라 사용·적립·환불·관리자조정 등 모든 잔액 변동이 "활동"으로 인정되어 기간이 연장됨.
-     * 기간이 갱신되면 이전에 보낸 소멸 예정 알림은 무효가 되므로 발송 플래그도 초기화함.
+     * 실제 사용 가능한 잔액. 소멸일이 지났지만 아직 소멸 배치가 처리하지 않은 금액은 제외되므로,
+     * 잔액 차감 전 검증은 wallet.getBalance()가 아니라 이 값으로 해야 함(배치는 하루 한 번만 돎).
      */
-    private void renewExpiry(CashWallet wallet) {
-        wallet.setExpireDate(LocalDateTime.now().plusMonths(cashValidityMonths));
-        wallet.setExpireNoticeSent(false);
+    private int usableBalance(CashWallet wallet) {
+        return transactionRepository.sumUsableBalance(wallet.getUid(), LocalDateTime.now());
+    }
+
+    /**
+     * 캐시 사용 시 소멸이 임박한 건부터 차감(FIFO).
+     * 호출 전에 {@link #usableBalance}로 잔액을 검증해야 함 — 여기서는 lot이 모자라면 경고만 남김.
+     */
+    private void consumeLots(CashWallet wallet, int amount) {
+        int remaining = amount;
+        for (CashTransaction lot : transactionRepository.findActiveLots(wallet.getUid(), LocalDateTime.now())) {
+            if (remaining <= 0) break;
+            int take = Math.min(lot.getRemainingAmount(), remaining);
+            lot.setRemainingAmount(lot.getRemainingAmount() - take);
+            transactionRepository.save(lot);
+            remaining -= take;
+        }
+        if (remaining > 0) {
+            log.warn("[Cash] lot 잔액이 지갑 잔액보다 적습니다 — walletUid={}, 미차감액={}", wallet.getUid(), remaining);
+        }
+    }
+
+    /**
+     * 매치 취소 환급 등으로 캐시가 되돌아올 때, 소멸이 가장 임박한 기존 건에 되돌려 넣음.
+     * 새 건으로 만들면 소멸일이 그만큼 뒤로 밀려 "결제일로부터 1년" 조건을 우회할 수 있으므로
+     * 기존 건에 복원하고, 남은 건이 하나도 없을 때만 새 건을 만듦.
+     */
+    private void restoreToLot(CashWallet wallet, String userUid, int amount) {
+        List<CashTransaction> lots = transactionRepository.findActiveLots(wallet.getUid(), LocalDateTime.now());
+        if (!lots.isEmpty()) {
+            CashTransaction lot = lots.get(0);
+            lot.setRemainingAmount(lot.getRemainingAmount() + amount);
+            transactionRepository.save(lot);
+            return;
+        }
+        transactionRepository.save(CashTransaction.builder()
+                .walletUid(wallet.getUid())
+                .userUid(userUid)
+                .type(CashTransaction.TransactionType.EARN)
+                .amount(amount)
+                .balanceAfter(wallet.getBalance())
+                .description("환급 캐시 (소멸 관리용)")
+                .remainingAmount(amount)
+                .expireDate(lotExpireDate())
+                .status(CashTransaction.TransactionStatus.COMPLETED)
+                .build());
     }
 
     /**
@@ -102,11 +152,11 @@ public class CashService {
 
         int newBalance = wallet.getBalance() + request.getAmount();
         wallet.setBalance(newBalance);
-        renewExpiry(wallet);
         wallet.setTotalCharged(wallet.getTotalCharged() + request.getAmount());
         wallet.setLastChargedDate(LocalDateTime.now());
         walletRepository.save(wallet);
 
+        // 이 충전 건이 곧 소멸 관리 단위(lot) — 충전일 기준으로 소멸일이 정해지고 이후 연장되지 않음
         CashTransaction transaction = CashTransaction.builder()
                 .walletUid(wallet.getUid())
                 .userUid(userUid)
@@ -115,6 +165,8 @@ public class CashService {
                 .balanceAfter(newBalance)
                 .description("캐시 충전 (" + request.getPaymentMethod() + ")")
                 .paymentUid(request.getPaymentReferenceId())
+                .remainingAmount(request.getAmount())
+                .expireDate(lotExpireDate())
                 .build();
         transaction = transactionRepository.save(transaction);
 
@@ -202,11 +254,13 @@ public class CashService {
             }
 
             t.setStatus(CashTransaction.TransactionStatus.CANCELLED);
+            // 환불된 충전 건은 더 이상 사용 가능한 lot이 아니므로 잔여를 비움
+            // (위에서 잔액 >= 환불액을 검증했으므로 이 건은 미사용 상태임)
+            t.setRemainingAmount(0);
             transactionRepository.save(t);
 
             int newBalance = wallet.getBalance() - t.getAmount();
             wallet.setBalance(newBalance);
-            renewExpiry(wallet);
             walletRepository.save(wallet);
 
             CashTransaction refundTransaction = CashTransaction.builder()
@@ -236,13 +290,16 @@ public class CashService {
         CashWallet wallet = walletRepository.findByUserUid(userUid)
                 .orElseThrow(() -> new IllegalArgumentException("지갑이 존재하지 않습니다."));
 
-        if (wallet.getBalance() < request.getAmount()) {
+        // wallet.getBalance()가 아니라 사용 가능 잔액으로 검증 — 소멸일이 지났지만 아직 소멸 배치가
+        // 처리하지 않은 금액을 쓰지 못하게 해야 함(배치는 하루 한 번만 돎)
+        if (usableBalance(wallet) < request.getAmount()) {
             throw new IllegalArgumentException("잔액이 부족합니다.");
         }
 
+        consumeLots(wallet, request.getAmount());
+
         int newBalance = wallet.getBalance() - request.getAmount();
         wallet.setBalance(newBalance);
-        renewExpiry(wallet);
         wallet.setTotalUsed(wallet.getTotalUsed() + request.getAmount());
         walletRepository.save(wallet);
 
@@ -279,9 +336,9 @@ public class CashService {
 
         int newBalance = wallet.getBalance() + amount;
         wallet.setBalance(newBalance);
-        renewExpiry(wallet);
         walletRepository.save(wallet);
 
+        // 적립 건도 충전과 동일하게 자기 소멸일을 갖는 lot
         CashTransaction transaction = CashTransaction.builder()
                 .walletUid(wallet.getUid())
                 .userUid(userUid)
@@ -289,6 +346,8 @@ public class CashService {
                 .amount(amount)
                 .balanceAfter(newBalance)
                 .description(description)
+                .remainingAmount(amount)
+                .expireDate(lotExpireDate())
                 .build();
         transaction = transactionRepository.save(transaction);
 
@@ -313,8 +372,10 @@ public class CashService {
 
         int newBalance = wallet.getBalance() + amount;
         wallet.setBalance(newBalance);
-        renewExpiry(wallet);
         walletRepository.save(wallet);
+
+        // 되돌아온 캐시는 새 lot을 만들지 않고 기존 건에 복원 — 소멸일이 뒤로 밀리는 걸 막기 위함
+        restoreToLot(wallet, userUid, amount);
 
         CashTransaction transaction = CashTransaction.builder()
                 .walletUid(wallet.getUid())
@@ -500,7 +561,6 @@ public class CashService {
         if (request.getType() == CashTransaction.TransactionType.EARN) {
             newBalance = wallet.getBalance() + request.getAmount();
             wallet.setBalance(newBalance);
-            renewExpiry(wallet);
             type = CashTransaction.TransactionType.EARN;
             notificationService.createNotification(
                     request.getUserUid(), Notification.NotificationType.SYSTEM,
@@ -508,12 +568,12 @@ public class CashService {
                     request.getAmount() + "원이 지급되었습니다." + (desc.isEmpty() ? "" : " (" + desc + ")"),
                     null, "ADMIN", "/cash-history");
         } else if (request.getType() == CashTransaction.TransactionType.USE) {
-            if (wallet.getBalance() < request.getAmount()) {
-                throw new IllegalArgumentException("잔액 부족. 현재 잔액: " + wallet.getBalance() + "원");
+            if (usableBalance(wallet) < request.getAmount()) {
+                throw new IllegalArgumentException("잔액 부족. 현재 잔액: " + usableBalance(wallet) + "원");
             }
+            consumeLots(wallet, request.getAmount());
             newBalance = wallet.getBalance() - request.getAmount();
             wallet.setBalance(newBalance);
-            renewExpiry(wallet);
             wallet.setTotalUsed(wallet.getTotalUsed() + request.getAmount());
             type = CashTransaction.TransactionType.USE;
             notificationService.createNotification(
@@ -527,7 +587,8 @@ public class CashService {
 
         walletRepository.save(wallet);
 
-        String defaultDesc = type == CashTransaction.TransactionType.EARN ? "관리자 포인트 지급" : "관리자 포인트 차감";
+        boolean isEarn = type == CashTransaction.TransactionType.EARN;
+        String defaultDesc = isEarn ? "관리자 포인트 지급" : "관리자 포인트 차감";
         CashTransaction transaction = CashTransaction.builder()
                 .walletUid(wallet.getUid())
                 .userUid(request.getUserUid())
@@ -537,6 +598,9 @@ public class CashService {
                 .description(desc.isEmpty() ? defaultDesc : desc)
                 .referenceType("ADMIN")
                 .status(CashTransaction.TransactionStatus.COMPLETED)
+                // 지급(EARN)은 소멸 대상 lot이 되고, 차감(USE)은 위에서 이미 lot을 소진시킴
+                .remainingAmount(isEarn ? request.getAmount() : null)
+                .expireDate(isEarn ? lotExpireDate() : null)
                 .build();
         return toTransactionResponse(transactionRepository.save(transaction));
     }

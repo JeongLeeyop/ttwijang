@@ -22,9 +22,9 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * 캐시 유효기간 만료 처리 배치.
  *
- * 캐시를 무기한 보유할 수 있으면 PG 입점이 불가해서 유효기간을 둠(cash/CLAUDE.md 참고).
- * 소멸일(`CashWallet.expireDate`)은 잔액이 변동될 때마다 최종 활동일 기준으로 갱신되므로
- * (`CashService.renewExpiry`), 서비스를 계속 이용하는 사용자는 사실상 소멸되지 않음.
+ * PG 입점 조건이 "포인트충전 소진기한은 결제한 시점부터 1년 이내, 1년 이상 사용 가능하면 입점불가"라,
+ * 소멸일은 **충전 건별로 그 충전일 기준**으로 정해지고 이후 사용해도 연장되지 않음.
+ * (지갑 단위로 최종 활동일마다 갱신하면 계속 이용하는 사용자가 무기한 보유하게 되어 조건 위반)
  *
  * 만료 시 환불은 하지 않고 소멸시키되, 사전 고지 없이 소멸시키면 분쟁 소지가 있어
  * 소멸 예정일 전에 알림을 한 번 발송함.
@@ -52,81 +52,88 @@ public class CashExpiryService {
     @Transactional
     public void runDailyExpiry() {
         sendExpiryNotices();
-        expireWallets();
+        expireLots();
     }
 
     /** 소멸 예정 사전 알림 */
     private void sendExpiryNotices() {
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime threshold = now.plusDays(expireNoticeDays);
+        List<CashTransaction> lots =
+                transactionRepository.findLotsToNotifyExpiry(now.plusDays(expireNoticeDays), now);
 
-        List<CashWallet> targets = walletRepository.findWalletsToNotifyExpiry(threshold, now);
-        for (CashWallet wallet : targets) {
+        for (CashTransaction lot : lots) {
             try {
                 notificationService.createNotification(
-                        wallet.getUserUid(),
+                        lot.getUserUid(),
                         Notification.NotificationType.SYSTEM,
                         "캐시 소멸 예정 안내",
-                        String.format("보유하신 캐시 %,d원이 %s에 소멸될 예정입니다. 소멸 전에 사용해주세요."
-                                + " (캐시를 사용하거나 충전하시면 유효기간이 연장됩니다.)",
-                                wallet.getBalance(), wallet.getExpireDate().format(DATE_FORMAT)),
-                        wallet.getUid(),
+                        String.format("%s에 캐시 %,d원이 소멸될 예정입니다. 소멸 전에 사용해주세요.",
+                                lot.getExpireDate().format(DATE_FORMAT), lot.getRemainingAmount()),
+                        lot.getUid(),
                         "CASH",
                         "/cash-history");
 
-                wallet.setExpireNoticeSent(true);
-                walletRepository.save(wallet);
+                lot.setExpireNoticeSent(true);
+                transactionRepository.save(lot);
             } catch (Exception e) {
                 // 한 건 실패가 나머지 대상 처리를 막지 않도록 개별 처리
-                log.error("[CashExpiry] 소멸 예정 알림 실패 — walletUid={}, error={}",
-                        wallet.getUid(), e.getMessage());
+                log.error("[CashExpiry] 소멸 예정 알림 실패 — transactionUid={}, error={}",
+                        lot.getUid(), e.getMessage());
             }
         }
-        if (!targets.isEmpty()) {
-            log.info("[CashExpiry] 소멸 예정 알림 발송 — {}건", targets.size());
+        if (!lots.isEmpty()) {
+            log.info("[CashExpiry] 소멸 예정 알림 발송 — {}건", lots.size());
         }
     }
 
-    /** 유효기간이 지난 잔액 소멸 처리 */
-    private void expireWallets() {
+    /** 유효기간이 지난 충전/적립 건 소멸 처리 */
+    private void expireLots() {
         LocalDateTime now = LocalDateTime.now();
-        List<CashWallet> targets = walletRepository.findWalletsToExpire(now);
+        List<CashTransaction> lots = transactionRepository.findLotsToExpire(now);
 
-        for (CashWallet wallet : targets) {
+        for (CashTransaction lot : lots) {
             try {
-                int expiredAmount = wallet.getBalance();
+                int expiredAmount = lot.getRemainingAmount();
 
-                wallet.setBalance(0);
-                // 소멸 후 다시 충전하면 renewExpiry가 새 기간을 잡아주므로 여기서는 비워둠
-                wallet.setExpireDate(null);
-                wallet.setExpireNoticeSent(false);
+                CashWallet wallet = walletRepository.findByUid(lot.getWalletUid()).orElse(null);
+                if (wallet == null) {
+                    log.error("[CashExpiry] 지갑을 찾을 수 없음 — walletUid={}", lot.getWalletUid());
+                    continue;
+                }
+
+                lot.setRemainingAmount(0);
+                transactionRepository.save(lot);
+
+                // 잔액이 음수가 되지 않도록 방어 — 정상 상태라면 lot 합계와 지갑 잔액이 일치함
+                int newBalance = Math.max(0, wallet.getBalance() - expiredAmount);
+                wallet.setBalance(newBalance);
                 walletRepository.save(wallet);
 
                 transactionRepository.save(CashTransaction.builder()
                         .walletUid(wallet.getUid())
-                        .userUid(wallet.getUserUid())
+                        .userUid(lot.getUserUid())
                         .type(CashTransaction.TransactionType.EXPIRE)
                         .amount(expiredAmount)
-                        .balanceAfter(0)
+                        .balanceAfter(newBalance)
                         .description("유효기간 만료로 소멸")
-                        .referenceUid(wallet.getUid())
+                        .referenceUid(lot.getUid())
                         .referenceType("EXPIRE")
                         .status(CashTransaction.TransactionStatus.COMPLETED)
                         .build());
 
                 notificationService.createNotification(
-                        wallet.getUserUid(),
+                        lot.getUserUid(),
                         Notification.NotificationType.SYSTEM,
                         "캐시 소멸 안내",
-                        String.format("유효기간이 만료되어 보유 캐시 %,d원이 소멸되었습니다.", expiredAmount),
+                        String.format("유효기간이 만료되어 캐시 %,d원이 소멸되었습니다.", expiredAmount),
                         wallet.getUid(),
                         "CASH",
                         "/cash-history");
 
-                log.info("[CashExpiry] 소멸 처리 — walletUid={}, amount={}", wallet.getUid(), expiredAmount);
+                log.info("[CashExpiry] 소멸 처리 — transactionUid={}, amount={}", lot.getUid(), expiredAmount);
             } catch (Exception e) {
-                log.error("[CashExpiry] 소멸 처리 실패 — walletUid={}, error={}",
-                        wallet.getUid(), e.getMessage());
+                log.error("[CashExpiry] 소멸 처리 실패 — transactionUid={}, error={}",
+                        lot.getUid(), e.getMessage());
             }
         }
     }

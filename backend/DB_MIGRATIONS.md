@@ -79,21 +79,55 @@ ALTER TABLE ttwijang.team_member
 
 ## 2026-09-02 — 캐시(포인트) 유효기간 소멸 기능
 
-무기한 보유가 PG 입점 조건에 걸려 캐시에 유효기간(1년)을 도입. 잔액 변동 시마다 소멸일이
-갱신되고, 소멸 30일 전 알림 후 만료되면 잔액을 소멸시킴(`CashExpiryService`).
+PG 입점 조건이 "포인트충전 소진기한은 결제한 시점부터 1년 이내, 1년 이상 사용 가능하면 입점불가"라
+캐시에 유효기간을 도입. 소멸일은 **충전 건별로 그 충전일 기준**이며 이후 사용해도 연장되지 않음
+(지갑 단위로 최종 활동일마다 갱신하면 계속 이용하는 사용자가 무기한 보유하게 되어 조건 위반).
+사용 시 소멸이 임박한 건부터 차감(FIFO)하고, 소멸 30일 전 알림 후 만료분을 소멸시킴
+(`CashExpiryService`).
 
 ```sql
--- cash_wallet: 소멸 예정일 + 사전 알림 발송 여부
-ALTER TABLE ttwijang.cash_wallet
-    ADD COLUMN expire_date datetime NULL COMMENT '캐시 소멸 예정일 (잔액 변동 시 갱신)',
+-- cash_transaction: 충전/적립 건을 소멸 관리 단위(lot)로 쓰기 위한 컬럼
+ALTER TABLE ttwijang.cash_transaction
+    ADD COLUMN remaining_amount int NULL COMMENT '이 충전/적립 건에서 아직 소진되지 않은 금액',
+    ADD COLUMN expire_date datetime NULL COMMENT '이 건의 소멸 예정일 (충전일 + 유효기간)',
     ADD COLUMN expire_notice_sent tinyint(1) DEFAULT 0 NOT NULL COMMENT '소멸 예정 사전 알림 발송 여부';
 
--- 소멸 배치가 매일 조회하므로 인덱스 추가
-CREATE INDEX idx_cash_wallet_expire ON ttwijang.cash_wallet (expire_date);
+-- 소멸 배치와 FIFO 차감이 매번 조회하므로 인덱스 추가
+CREATE INDEX idx_cash_transaction_expire ON ttwijang.cash_transaction (expire_date, remaining_amount);
 
--- 기존 지갑에 소멸일 부여 — 시행일 기준으로 1년을 새로 부여(소급 적용하면 시행 즉시
--- 소멸되는 사용자가 생기므로). 잔액이 있는 지갑만 대상.
-UPDATE ttwijang.cash_wallet
-   SET expire_date = DATE_ADD(NOW(), INTERVAL 12 MONTH)
- WHERE balance > 0 AND expire_date IS NULL;
+-- 기존 데이터 보정: 과거 충전/적립 건에는 lot 정보가 없음.
+-- 충전일에 소급 적용하면 1년 지난 건이 시행 즉시 소멸되어 민원이 되므로, 시행일 기준으로
+-- 1년을 새로 부여함. 지갑 잔액과 lot 합계를 맞추기 위해 "가장 최근 충전 건 하나"에
+-- 현재 잔액 전체를 몰아 넣는다(과거 건별 소진 이력을 복원할 수 없으므로).
+UPDATE ttwijang.cash_transaction ct
+  JOIN (
+        SELECT t.uid
+          FROM ttwijang.cash_transaction t
+          JOIN ttwijang.cash_wallet w ON w.uid = t.wallet_uid
+         WHERE t.type IN ('CHARGE', 'EARN') AND w.balance > 0
+         ORDER BY t.created_date DESC
+       ) latest ON latest.uid = ct.uid
+  JOIN ttwijang.cash_wallet w2 ON w2.uid = ct.wallet_uid
+   SET ct.remaining_amount = w2.balance,
+       ct.expire_date = DATE_ADD(NOW(), INTERVAL 12 MONTH)
+ WHERE ct.remaining_amount IS NULL;
 ```
+
+> ⚠️ 위 보정 UPDATE는 지갑당 여러 건이 갱신될 수 있어 잔액이 중복 계상될 수 있음.
+> 실행 전 아래로 대상을 먼저 확인하고, 지갑당 1건만 남도록 조정해서 실행할 것.
+> ```sql
+> SELECT w.uid AS wallet_uid, w.balance, COUNT(t.uid) AS lot_candidates
+>   FROM ttwijang.cash_wallet w
+>   JOIN ttwijang.cash_transaction t ON t.wallet_uid = w.uid AND t.type IN ('CHARGE','EARN')
+>  WHERE w.balance > 0
+>  GROUP BY w.uid, w.balance;
+> ```
+> 보정 후 검증 (결과가 0건이어야 정상):
+> ```sql
+> SELECT w.uid, w.balance, COALESCE(SUM(t.remaining_amount),0) AS lot_sum
+>   FROM ttwijang.cash_wallet w
+>   LEFT JOIN ttwijang.cash_transaction t
+>          ON t.wallet_uid = w.uid AND t.remaining_amount > 0
+>  GROUP BY w.uid, w.balance
+> HAVING w.balance <> lot_sum;
+> ```

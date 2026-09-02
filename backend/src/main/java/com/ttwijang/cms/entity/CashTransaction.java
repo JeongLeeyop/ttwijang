@@ -71,6 +71,22 @@ public class CashTransaction implements Serializable {
     @Column(length = 20)
     private TransactionStatus status;
 
+    // ── 아래 3개는 캐시가 적립되는 건(CHARGE/EARN)에만 채워지는 "소멸 관리 단위(lot)" 필드 ──
+    // PG 입점 조건이 "결제한 시점부터 1년 이내 소진"이라, 충전 건마다 자기 충전일 기준으로 소멸일을
+    // 갖고 사용 시 소멸이 임박한 건부터 차감됨(FIFO). 지갑 단위로 관리하면 계속 이용하는 사용자의
+    // 포인트가 무기한 연장되어 조건을 위반하게 되므로 건별로 관리해야 함.
+
+    // 이 충전/적립 건에서 아직 소진되지 않고 남은 금액
+    private Integer remainingAmount;
+
+    // 이 건의 소멸 예정일 (충전일 + cash.validity-months)
+    private LocalDateTime expireDate;
+
+    // 소멸 예정 사전 알림 발송 여부
+    @Column(columnDefinition = "BOOLEAN DEFAULT false")
+    @Builder.Default
+    private boolean expireNoticeSent = false;
+
     @CreationTimestamp
     private LocalDateTime createdDate;
 
