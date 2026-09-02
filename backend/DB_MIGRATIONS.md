@@ -76,3 +76,24 @@ ALTER TABLE ttwijang.team_member
     MODIFY COLUMN status varchar(20) DEFAULT 'PENDING' NULL
         COMMENT 'PENDING, PAYMENT_PENDING, APPROVED, REJECTED, LEAVE_PENDING';
 ```
+
+## 2026-09-02 — 캐시(포인트) 유효기간 소멸 기능
+
+무기한 보유가 PG 입점 조건에 걸려 캐시에 유효기간(1년)을 도입. 잔액 변동 시마다 소멸일이
+갱신되고, 소멸 30일 전 알림 후 만료되면 잔액을 소멸시킴(`CashExpiryService`).
+
+```sql
+-- cash_wallet: 소멸 예정일 + 사전 알림 발송 여부
+ALTER TABLE ttwijang.cash_wallet
+    ADD COLUMN expire_date datetime NULL COMMENT '캐시 소멸 예정일 (잔액 변동 시 갱신)',
+    ADD COLUMN expire_notice_sent tinyint(1) DEFAULT 0 NOT NULL COMMENT '소멸 예정 사전 알림 발송 여부';
+
+-- 소멸 배치가 매일 조회하므로 인덱스 추가
+CREATE INDEX idx_cash_wallet_expire ON ttwijang.cash_wallet (expire_date);
+
+-- 기존 지갑에 소멸일 부여 — 시행일 기준으로 1년을 새로 부여(소급 적용하면 시행 즉시
+-- 소멸되는 사용자가 생기므로). 잔액이 있는 지갑만 대상.
+UPDATE ttwijang.cash_wallet
+   SET expire_date = DATE_ADD(NOW(), INTERVAL 12 MONTH)
+ WHERE balance > 0 AND expire_date IS NULL;
+```

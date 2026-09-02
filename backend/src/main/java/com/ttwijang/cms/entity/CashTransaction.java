@@ -79,7 +79,7 @@ public class CashTransaction implements Serializable {
     private User user;
 
     public enum TransactionType {
-        CHARGE, USE, REFUND, EARN, CANCEL, TEAM_FEE, TEAM_JOIN_FEE
+        CHARGE, USE, REFUND, EARN, CANCEL, TEAM_FEE, TEAM_JOIN_FEE, EXPIRE
     }
 
     public enum TransactionStatus {

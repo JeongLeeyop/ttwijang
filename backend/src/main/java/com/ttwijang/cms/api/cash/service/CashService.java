@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -50,6 +51,21 @@ public class CashService {
     private static final String DEFAULT_SETTING_UID = "default";
     private static final int REFUND_ELIGIBLE_DAYS = 7;
 
+    // 캐시 유효기간(개월) — 무기한 보유가 PG 입점 조건에 걸려 유효기간을 둠. 안내 페이지(serviceInfo.vue,
+    // refundPolicy.vue)에 고지된 값과 반드시 일치해야 하므로, 바꿀 때 문구도 같이 고칠 것.
+    @Value("${cash.validity-months:12}")
+    private int cashValidityMonths;
+
+    /**
+     * 잔액이 변동될 때마다 소멸 예정일을 최종 활동일 기준으로 갱신.
+     * 충전뿐 아니라 사용·적립·환불·관리자조정 등 모든 잔액 변동이 "활동"으로 인정되어 기간이 연장됨.
+     * 기간이 갱신되면 이전에 보낸 소멸 예정 알림은 무효가 되므로 발송 플래그도 초기화함.
+     */
+    private void renewExpiry(CashWallet wallet) {
+        wallet.setExpireDate(LocalDateTime.now().plusMonths(cashValidityMonths));
+        wallet.setExpireNoticeSent(false);
+    }
+
     /**
      * 지갑 조회 (없으면 생성)
      */
@@ -86,6 +102,7 @@ public class CashService {
 
         int newBalance = wallet.getBalance() + request.getAmount();
         wallet.setBalance(newBalance);
+        renewExpiry(wallet);
         wallet.setTotalCharged(wallet.getTotalCharged() + request.getAmount());
         wallet.setLastChargedDate(LocalDateTime.now());
         walletRepository.save(wallet);
@@ -189,6 +206,7 @@ public class CashService {
 
             int newBalance = wallet.getBalance() - t.getAmount();
             wallet.setBalance(newBalance);
+            renewExpiry(wallet);
             walletRepository.save(wallet);
 
             CashTransaction refundTransaction = CashTransaction.builder()
@@ -224,6 +242,7 @@ public class CashService {
 
         int newBalance = wallet.getBalance() - request.getAmount();
         wallet.setBalance(newBalance);
+        renewExpiry(wallet);
         wallet.setTotalUsed(wallet.getTotalUsed() + request.getAmount());
         walletRepository.save(wallet);
 
@@ -260,6 +279,7 @@ public class CashService {
 
         int newBalance = wallet.getBalance() + amount;
         wallet.setBalance(newBalance);
+        renewExpiry(wallet);
         walletRepository.save(wallet);
 
         CashTransaction transaction = CashTransaction.builder()
@@ -293,6 +313,7 @@ public class CashService {
 
         int newBalance = wallet.getBalance() + amount;
         wallet.setBalance(newBalance);
+        renewExpiry(wallet);
         walletRepository.save(wallet);
 
         CashTransaction transaction = CashTransaction.builder()
@@ -479,6 +500,7 @@ public class CashService {
         if (request.getType() == CashTransaction.TransactionType.EARN) {
             newBalance = wallet.getBalance() + request.getAmount();
             wallet.setBalance(newBalance);
+            renewExpiry(wallet);
             type = CashTransaction.TransactionType.EARN;
             notificationService.createNotification(
                     request.getUserUid(), Notification.NotificationType.SYSTEM,
@@ -491,6 +513,7 @@ public class CashService {
             }
             newBalance = wallet.getBalance() - request.getAmount();
             wallet.setBalance(newBalance);
+            renewExpiry(wallet);
             wallet.setTotalUsed(wallet.getTotalUsed() + request.getAmount());
             type = CashTransaction.TransactionType.USE;
             notificationService.createNotification(
