@@ -1,5 +1,6 @@
 package com.ttwijang.cms.api.teamfee.service;
 
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
@@ -40,10 +41,12 @@ public class InicisBillingClient {
     private final WebClient webClient = WebClient.builder().build();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @Value("${inicis.mid}")
+    // ⚠️ 정기결제는 일반결제(PRO)와 **MID부터 키 세트까지 전부 별개**로 발급됨(2026-09).
+    // 일반결제용 inicis.mid / api-key / hash-key를 여기에 쓰면 안 됨 — 값이 서로 다름.
+    @Value("${inicis.billing-mid}")
     private String mid;
 
-    @Value("${inicis.api-key}")
+    @Value("${inicis.billing-api-key}")
     private String apiKey;
 
     @Value("${inicis.client-ip}")
@@ -136,14 +139,29 @@ public class InicisBillingClient {
     }
 
     /**
-     * TODO(블로커): 빌키 발급 응답의 billkey는 AES256 암호화 + URL 인코딩된 값이라 그대로 저장하면 안 되고
-     * 복호화해서 저장해야 함. manual.inicis.com/pay/bill.html의 "복호화샘플" 다운로드 파일을 받아
-     * 정확한 키/IV/모드(CBC 등)를 확인한 뒤 구현할 것 — 지금은 잘못된 값으로 저장해 이후 청구가 전부
-     * 실패하는 것을 막기 위해 일부러 예외를 던짐.
+     * 빌키 발급 결과의 billkey를 실제 저장할 형태로 변환.
+     *
+     * ⚠️ 검증 필요(2026-09): 문서에는 "AES256 암호화 후 UTF-8 URL Encode된 값, 복호화 하여 사용 필요"라고
+     * 적혀 있지만, 정작 공식 데모(demo/정기결제/INIbill_mo_return_new.jsp)는 billkey를 복호화 없이 그대로
+     * 출력함. 복호화가 필요하다면 어떤 키/IV/모드인지도 문서에 없고 "복호화샘플" 파일도 아직 못 받았음
+     * (받은 키들은 이중 Base64 형태라 길이만으로 AES128/192/256을 단정할 수 없음 — 추측하면 잘못된
+     * 빌키를 저장해 이후 청구가 전부 실패하므로 추측하지 않음).
+     *
+     * 그래서 지금은 URL 디코드만 하고 그대로 저장함. 실거래 테스트에서
+     * "빌키 발급 → 청구"까지 한 번 돌려보면 판별됨:
+     *   - 청구 성공  → 복호화 불필요. 이 메서드 그대로 두면 됨.
+     *   - 빌키 오류  → 복호화 필요. 이니시스에 복호화샘플 요청 후 이 메서드에만 로직 추가.
      */
-    public String decryptBillKey(String encryptedBillKey) {
-        throw new UnsupportedOperationException(
-                "빌키 복호화 미구현 — manual.inicis.com/pay/bill.html의 복호화샘플 확보 후 구현 필요 (InicisBillingClient.decryptBillKey 참고)");
+    public String normalizeBillKey(String rawBillKey) {
+        if (rawBillKey == null || rawBillKey.isBlank()) {
+            throw new IllegalStateException("이니시스 응답에 빌키가 없습니다.");
+        }
+        try {
+            return URLDecoder.decode(rawBillKey, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            // 이미 디코드된 값이면 그대로 사용
+            return rawBillKey;
+        }
     }
 
     private String sha512Hex(String plain) {

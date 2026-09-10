@@ -153,10 +153,10 @@ public class TeamFeeBillingService {
 
         String billKey;
         try {
-            billKey = inicisBillingClient.decryptBillKey(params.get("billkey"));
-        } catch (UnsupportedOperationException e) {
-            log.error("[TeamFee] 빌키 복호화 미구현 — {}", e.getMessage());
-            return failureResult("정기결제 시스템 점검 중입니다. 잠시 후 다시 시도해주세요.");
+            billKey = inicisBillingClient.normalizeBillKey(params.get("billkey"));
+        } catch (Exception e) {
+            log.error("[TeamFee] 빌키 처리 실패 — {}", e.getMessage());
+            return failureResult("정기결제 등록에 실패했습니다. 잠시 후 다시 시도해주세요.");
         }
 
         TeamFeeSubscription subscription = TeamFeeSubscription.builder()

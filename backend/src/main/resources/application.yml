@@ -116,10 +116,21 @@ inicis:
   close-url: http://localhost:3000/payment/result
   # 환불(취소) API hashData 계산에 쓰이는 가맹점 서버 IP. product 프로필에서 실서버 IP로 오버라이드.
   client-ip: 127.0.0.1
-  # 팀 월회비 정기결제(이니라이트페이 빌링, manual.inicis.com/pay/bill.html) — PRO 모듈과 별개 모듈/키 체계.
-  # inilite-key = 가맹점관리자 KEY 정보 화면의 "INILite/Express Key" (signKey/hash-key/api-key 어느 것도 아님).
-  # TODO: 실제 값 미확보 — 확보 전까지 빈 값이면 빌키발급 요청 시 예외 발생(InicisBillingClient 참고).
-  inilite-key: ""
+  # ── 팀 월회비 정기결제(이니라이트페이 빌링, manual.inicis.com/pay/bill.html) ──
+  # ⚠️ 정기결제는 일반결제(PRO)와 **MID부터 키 세트까지 전부 별개로 발급**됨(2026-09).
+  #    위 mid/hash-key/api-key와 값이 다르므로 절대 섞어 쓰지 말 것.
+  #  - billing-mid      : 정기결제 전용 MID
+  #  - inilite-key      : 빌키 발급 요청 hashData 계산용 (INILite/Express Key)
+  #  - billing-api-key  : 빌링승인(정기청구) API hashData 계산용 (INIAPI Key)
+  #  - billing-api-iv   : INIAPI IV — 현재 코드에서는 미사용(빌키 복호화가 필요해지면 후보값)
+  #  - billing-sign-key : signKey — 현재 코드에서는 미사용
+  #  - billing-hash-key : 모바일 금액위변조 Hash Key — 현재 코드에서는 미사용
+  billing-mid: MOI8046973
+  inilite-key: "ektHR0hFbVJqSkpyYzFCb01FRk0rQT09"
+  billing-api-key: "LLHlsmIWkHrDnxbP"
+  billing-api-iv: "01pDyh8X1sV5pY=="
+  billing-sign-key: "SXJid0d1YlNBS0FqV3ErNGM5TlA4Zz09"
+  billing-hash-key: "AEC4225932B153E8CEE313598B3F8632"
   billing-return-url: http://localhost:8080/api/team-fee/billing/return
   billing-result-url: http://localhost:3000/billing-result
   # 팀 가입비(일반결제) 완료 후 결제 팝업이 opener를 보낼 결과 페이지

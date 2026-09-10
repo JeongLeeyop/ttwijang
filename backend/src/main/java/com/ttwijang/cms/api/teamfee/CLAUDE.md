@@ -83,17 +83,33 @@
    hashData = SHA512(INIAPIKey+mid+type+timestamp+data), INIAPIKey는 inicis.api-key 재사용(환불과 공유)
 ```
 
-## ⚠️ 미검증/블로커 (실거래 테스트 전 반드시 확인)
+## MID / 키 세트 (2026-09 실계약 값 반영 완료)
 
-- [ ] **빌키(billkey) AES 복호화 미구현** — `InicisBillingClient.decryptBillKey()`가 지금은 무조건
-  예외를 던짐. `manual.inicis.com/pay/bill.html`의 "복호화샘플" 다운로드 파일(키/IV/모드 확인용)을
-  받아서 구현해야 정기결제 등록이 실제로 동작함. 이거 없인 `handleBillingReturn`이 항상 실패 응답을 반환.
-- [ ] **`inicis.inilite-key` 실제 값 미확보** — `application.yml`에 빈 문자열로만 있음. 가맹점관리자
-  ▶ 상점정보 ▶ 계약정보 ▶ KEY 정보 화면에서 "INILite Key" 확인 필요.
+⚠️ **정기결제는 일반결제(PRO)와 MID부터 키까지 전부 별개로 발급됨.** 값이 서로 다르므로 절대 섞어
+쓰지 말 것 — `InicisBillingClient`는 `inicis.billing-*` 계열만 참조함.
+
+| 용도 | 설정 키 | 쓰이는 곳 |
+|------|---------|-----------|
+| 정기결제 전용 MID | `inicis.billing-mid` | 빌키 발급 폼, 정기청구 API |
+| INILite Key | `inicis.inilite-key` | 빌키 발급 요청 hashData |
+| INIAPI Key | `inicis.billing-api-key` | 정기청구(빌링승인) API hashData |
+| INIAPI IV / signKey / 모바일 Hash Key | `inicis.billing-api-iv` 등 | **현재 미사용** — 빌키 복호화가 필요해지면 후보값 |
+
+일반결제용(`inicis.mid`, `inicis.api-key`, `inicis.hash-key`)은 캐시충전·가입비 전용이라 별개.
+
+## ⚠️ 미검증 (실거래 테스트로 확인 필요)
+
+- [ ] **빌키(billkey) 복호화 필요 여부** — 문서에는 "AES256 암호화 + URL Encode된 값, 복호화 필요"라고
+  적혀 있는데, 정작 공식 데모(`demo/정기결제/INIbill_mo_return_new.jsp`)는 복호화 없이 그대로 출력함.
+  복호화 방식(키/IV/모드)도 문서에 없고 "복호화샘플" 파일도 못 받았으며, 받은 키들이 이중 Base64라
+  길이만으로 AES128/192/256을 단정할 수 없어 **추측하지 않고** 일단 URL 디코드만 해서 저장함
+  (`InicisBillingClient.normalizeBillKey`). 판별 방법:
+  **빌키 발급 → 청구까지 한 번 돌려보면 됨.** 청구 성공하면 복호화 불필요(현재 코드 그대로 OK),
+  빌키 오류가 나면 이니시스에 복호화샘플 요청 후 `normalizeBillKey`에만 로직 추가하면 됨.
 - [ ] **hashData 인코딩(hex/base64) 미검증** — 빌키발급 요청(`inilitepay.inicis.com`)의 hashData는 문서/
   데모 어디에도 인코딩 표기가 없어서 INIAPI 계열 관행(hex)을 그대로 적용해 구현함. 정기청구 API의
   `data` JSON 직렬화 방식(필드 순서/공백)도 문서에 예시가 없어 파라미터 표 순서대로 구현함. 둘 다
-  테스트 MID(`INIBillTst`)로 실거래 테스트해서 확인 필요 — 틀렸으면 "위변조" 류 에러로 바로 드러남.
+  실거래 테스트로 확인 필요 — 틀렸으면 "위변조" 류 에러로 바로 드러남.
 - [ ] 빌키 취소/삭제 API는 문서에 없음 — 해지 시 로컬 DB만 `CANCELLED` 처리, 이니시스 측 별도 해지 요청 없음.
 
 ## 주요 서비스 메서드
