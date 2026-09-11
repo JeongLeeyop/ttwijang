@@ -20,6 +20,7 @@ import com.ttwijang.cms.api.teamfee.dto.TeamFeeDto;
 import com.ttwijang.cms.api.teamfee.repository.TeamFeePaymentRepository;
 import com.ttwijang.cms.api.teamfee.repository.TeamFeeSubscriptionRepository;
 import com.ttwijang.cms.api.user.repository.UserRepository;
+import com.ttwijang.cms.config.FeatureFlags;
 import com.ttwijang.cms.entity.CashTransaction;
 import com.ttwijang.cms.entity.Notification;
 import com.ttwijang.cms.entity.Team;
@@ -55,6 +56,7 @@ public class TeamFeeBillingService {
     private final CashService cashService;
     private final NotificationService notificationService;
     private final TeamMembershipCompletionService membershipCompletionService;
+    private final FeatureFlags featureFlags;
 
     @Value("${inicis.billing-return-url}")
     private String billingReturnUrl;
@@ -244,7 +246,8 @@ public class TeamFeeBillingService {
             builder.paymentPending(true)
                     .pendingTeamUid(team.getUid())
                     .pendingTeamName(team.getName())
-                    .pendingJoinFee(team.getJoinFee())
+                    // 가입비 기능이 꺼져 있으면 값이 있어도 감춤 — 프론트는 이 값으로 결제 단계를 그림
+                    .pendingJoinFee(featureFlags.isJoinFeeEnabled() ? team.getJoinFee() : null)
                     .pendingMonthlyFee(team.getMonthlyFee())
                     .joinFeeRequired(membershipCompletionService.isJoinFeeRequired(team, userUid))
                     .monthlyFeeRequired(membershipCompletionService.isMonthlyFeeRequired(team, userUid));

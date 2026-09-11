@@ -21,6 +21,7 @@ import com.ttwijang.cms.api.team.repository.TeamRepository;
 import com.ttwijang.cms.api.teamfee.repository.TeamFeeSubscriptionRepository;
 import com.ttwijang.cms.api.teamfee.service.TeamMembershipCompletionService;
 import com.ttwijang.cms.api.user.repository.UserRepository;
+import com.ttwijang.cms.config.FeatureFlags;
 import com.ttwijang.cms.entity.FutsalMatch;
 import com.ttwijang.cms.entity.GuestRecruitment;
 import com.ttwijang.cms.entity.League;
@@ -47,9 +48,18 @@ public class TeamService {
     private final NotificationService notificationService;
     private final TeamFeeSubscriptionRepository teamFeeSubscriptionRepository;
     private final TeamMembershipCompletionService membershipCompletionService;
+    private final FeatureFlags featureFlags;
 
     private static final String TEAM_CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final int TEAM_CODE_LENGTH = 8;
+
+    /**
+     * 응답에 내려보낼 가입비 — 기능이 꺼져 있으면 DB에 값이 있어도 null로 감춤.
+     * 미계약 결제수단이 화면에 노출되지 않게 하기 위함(FeatureFlags 참고).
+     */
+    private Integer visibleJoinFee(Team team) {
+        return featureFlags.isJoinFeeEnabled() ? team.getJoinFee() : null;
+    }
 
     /**
      * 팀 생성
@@ -401,7 +411,7 @@ public class TeamService {
                 throw new IllegalArgumentException("해당 사용자가 이미 다른 팀에 소속되어 있어 승인할 수 없습니다.");
             }
 
-            boolean hasJoinFee = team.getJoinFee() != null && team.getJoinFee() > 0;
+            boolean hasJoinFee = visibleJoinFee(team) != null && visibleJoinFee(team) > 0;
             boolean hasMonthlyFee = team.getMonthlyFee() != null && team.getMonthlyFee() > 0;
             if (hasJoinFee || hasMonthlyFee) {
                 // 회비 있는 팀: 운영자 승인만으로는 정식 가입 완료가 아님 — 가입비 결제 및 정기결제 등록을
@@ -999,7 +1009,7 @@ public class TeamService {
                         .appliedDate(member.getCreatedDate());
 
         if (member.getStatus() == TeamMember.MemberStatus.PAYMENT_PENDING) {
-            builder.joinFee(team.getJoinFee())
+            builder.joinFee(visibleJoinFee(team))
                     .monthlyFee(team.getMonthlyFee())
                     .joinFeeRequired(membershipCompletionService.isJoinFeeRequired(team, userUid))
                     .monthlyFeeRequired(membershipCompletionService.isMonthlyFeeRequired(team, userUid));
@@ -1047,7 +1057,7 @@ public class TeamService {
                 .activeTimeSlots(team.getActiveTimeSlots())
                 .genderType(team.getGenderType())
                 .ageGroups(team.getAgeGroups())
-                .joinFee(team.getJoinFee())
+                .joinFee(visibleJoinFee(team))
                 .monthlyFee(team.getMonthlyFee())
                 .ownerUid(team.getOwnerUid())
                 .ownerName(ownerName)
@@ -1103,7 +1113,7 @@ public class TeamService {
                 .ageGroups(team.getAgeGroups())
                 .activeDays(team.getActiveDays())
                 .activeTimeSlots(team.getActiveTimeSlots())
-                .joinFee(team.getJoinFee())
+                .joinFee(visibleJoinFee(team))
                 .monthlyFee(team.getMonthlyFee())
                 .featureTags(team.getFeatureTags())
                 .applicationCount(applicationCount)

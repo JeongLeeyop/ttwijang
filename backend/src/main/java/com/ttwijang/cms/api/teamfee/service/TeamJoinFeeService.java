@@ -10,6 +10,7 @@ import com.ttwijang.cms.api.payment.repository.PaymentRequestRepository;
 import com.ttwijang.cms.api.payment.service.InicisCheckoutService;
 import com.ttwijang.cms.api.team.repository.TeamMemberRepository;
 import com.ttwijang.cms.api.team.repository.TeamRepository;
+import com.ttwijang.cms.config.FeatureFlags;
 import com.ttwijang.cms.entity.CashTransaction;
 import com.ttwijang.cms.entity.PaymentRequest;
 import com.ttwijang.cms.entity.Team;
@@ -35,12 +36,17 @@ public class TeamJoinFeeService {
     private final TeamMemberRepository teamMemberRepository;
     private final CashService cashService;
     private final TeamMembershipCompletionService membershipCompletionService;
+    private final FeatureFlags featureFlags;
 
     /**
      * 가입비 결제창 파라미터 생성. 금액은 반드시 팀 설정값을 서버에서 조회해 사용(클라이언트 금액 신뢰 금지).
      */
     @Transactional
     public Map<String, Object> prepareJoinFeePayment(String teamUid, String userUid) throws Exception {
+        if (!featureFlags.isJoinFeeEnabled()) {
+            throw new IllegalArgumentException("현재 가입비 결제를 이용할 수 없습니다.");
+        }
+
         Team team = teamRepository.findByUid(teamUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
         if (team.getJoinFee() == null || team.getJoinFee() <= 0) {

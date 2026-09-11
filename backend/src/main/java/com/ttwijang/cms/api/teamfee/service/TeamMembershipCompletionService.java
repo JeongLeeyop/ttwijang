@@ -8,6 +8,7 @@ import com.ttwijang.cms.api.payment.repository.PaymentRequestRepository;
 import com.ttwijang.cms.api.team.repository.TeamMemberRepository;
 import com.ttwijang.cms.api.team.repository.TeamRepository;
 import com.ttwijang.cms.api.teamfee.repository.TeamFeeSubscriptionRepository;
+import com.ttwijang.cms.config.FeatureFlags;
 import com.ttwijang.cms.entity.Notification;
 import com.ttwijang.cms.entity.PaymentRequest;
 import com.ttwijang.cms.entity.Team;
@@ -35,6 +36,7 @@ public class TeamMembershipCompletionService {
     private final TeamFeeSubscriptionRepository subscriptionRepository;
     private final PaymentRequestRepository paymentRequestRepository;
     private final NotificationService notificationService;
+    private final FeatureFlags featureFlags;
 
     /**
      * 필요한 결제가 모두 끝났으면 가입을 확정(APPROVED + memberCount 증가 + 알림).
@@ -77,6 +79,11 @@ public class TeamMembershipCompletionService {
 
     /** 가입비가 설정된 팀인데 아직 납부 전이면 true */
     public boolean isJoinFeeRequired(Team team, String userUid) {
+        // 가입비 기능이 꺼져 있으면 이미 joinFee가 설정된 팀이라도 요구하지 않음 —
+        // 그러지 않으면 결제할 방법이 없는데 PAYMENT_PENDING에서 영영 못 벗어남
+        if (!featureFlags.isJoinFeeEnabled()) {
+            return false;
+        }
         if (team.getJoinFee() == null || team.getJoinFee() <= 0) {
             return false;
         }

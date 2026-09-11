@@ -16,7 +16,7 @@
           3. 캐시 충전은 전자지급결제대행사(KG이니시스)를 통한 결제 승인 즉시 캐시 잔액에
           반영됩니다.<br><br>
           4. 매치·리그 참가 신청은 캐시 결제(차감) 완료 즉시 신청 처리가 완료됩니다.<br><br>
-          5. 가입비·월 회비가 설정된 팀은 운영자가 가입을 승인한 뒤 마이페이지에서 결제를 완료해야
+          5. {{ joinFeeEnabled ? '가입비·월 회비가' : '월 회비가' }} 설정된 팀은 운영자가 가입을 승인한 뒤 마이페이지에서 결제를 완료해야
           가입이 최종 확정됩니다.
         </p>
       </section>
@@ -37,7 +37,8 @@
         </p>
       </section>
 
-      <section class="card-section">
+      <!-- 가입비(일반결제)는 PG 계약 전까지 노출하지 않음 — @/config/features 참고 -->
+      <section v-if="joinFeeEnabled" class="card-section">
         <h3 class="article-title">3. 팀 가입비 안내 (1회성 결제)</h3>
         <p class="article-body">
           1. 가입비는 팀 운영자가 설정하는 선택 항목으로, 설정된 팀에 한해 발생합니다.<br><br>
@@ -50,7 +51,7 @@
       </section>
 
       <section class="card-section">
-        <h3 class="article-title">4. 팀 월 회비 정기결제 안내</h3>
+        <h3 class="article-title">{{ joinFeeEnabled ? '4' : '3' }}. 팀 월 회비 정기결제 안내</h3>
         <p class="article-body">
           1. 월 회비는 팀 운영자가 설정하는 선택 항목으로, 설정된 팀에 한해 발생합니다.<br><br>
           2. 가입 신청 후 팀 운영자가 승인하면 마이페이지 &gt; 정기결제 관리 화면에서 전자지급결제대행사
@@ -86,9 +87,12 @@
 
 <script lang="ts">
 import { Vue, Component } from 'vue-property-decorator';
+import { JOIN_FEE_ENABLED } from '@/config/features';
 
 @Component({ name: 'ServiceInfoPage' })
 export default class ServiceInfoPage extends Vue {
+  private joinFeeEnabled = JOIN_FEE_ENABLED;
+
   mounted(): void {
     const el = document.querySelector('.auth-layout') as HTMLElement | null;
     if (el) el.style.overflow = 'auto';

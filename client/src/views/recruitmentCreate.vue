@@ -96,7 +96,8 @@
         </div>
       </div>
 
-      <div class="form-section">
+      <!-- 가입비(일반결제)는 PG 계약 전까지 노출하지 않음 — @/config/features 참고 -->
+      <div v-if="joinFeeEnabled" class="form-section">
         <label class="form-label">가입비 <span class="form-label-hint">(가입 시 1회 결제)</span></label>
         <div class="fee-input-row">
           <el-input
@@ -254,6 +255,7 @@ import {
   getMyTeams, getTeamDetail, saveRecruitment, uploadTeamPhoto,
 } from '@/api/team';
 import { getSidoList, getSigunguList } from '@/api/region';
+import { JOIN_FEE_ENABLED } from '@/config/features';
 
 @Component
 export default class RecruitmentCreate extends Vue {
@@ -306,6 +308,8 @@ export default class RecruitmentCreate extends Vue {
   private sidoList: { code: string, name: string }[] = []
 
   private sigunguList: { code: string, name: string }[] = []
+
+  private joinFeeEnabled = JOIN_FEE_ENABLED
 
   private joinFee: number | null = null
 

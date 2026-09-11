@@ -53,7 +53,8 @@
         </p>
       </section>
 
-      <section class="card-section">
+      <!-- 가입비(일반결제)는 PG 계약 전까지 노출하지 않음 — @/config/features 참고 -->
+      <section v-if="joinFeeEnabled" class="card-section">
         <h3 class="article-title">5. 팀 가입비 환불</h3>
         <p class="article-body">
           1. 가입비는 팀 운영자가 설정한 경우에만 발생하며, 팀 운영자의 가입 승인 후 마이페이지 &gt;
@@ -67,7 +68,7 @@
       </section>
 
       <section class="card-section">
-        <h3 class="article-title">6. 팀 월 회비 정기결제</h3>
+        <h3 class="article-title">{{ joinFeeEnabled ? '6' : '5' }}. 팀 월 회비 정기결제</h3>
         <p class="article-body">
           1. 월 회비는 팀 운영자가 설정한 경우에만 발생하며, 팀 운영자의 가입 승인 후 마이페이지 &gt;
           정기결제 관리 화면에서 카드를 등록해 정기결제를 시작합니다. 등록 즉시 첫 회비가 결제되고
@@ -82,7 +83,7 @@
       </section>
 
       <section class="card-section">
-        <h3 class="article-title">7. 환불 처리 기간</h3>
+        <h3 class="article-title">{{ joinFeeEnabled ? '7' : '6' }}. 환불 처리 기간</h3>
         <p class="article-body">
           캐시 충전 환불(자동 처리)은 신청 접수 후 영업일 기준 1~3일 이내 처리됩니다. 그 외 고객센터를
           통한 문의·처리는 영업일 기준 3~5일이 소요될 수 있습니다.
@@ -90,7 +91,7 @@
       </section>
 
       <section class="card-section">
-        <h3 class="article-title">8. 민원처리 책임</h3>
+        <h3 class="article-title">{{ joinFeeEnabled ? '8' : '7' }}. 민원처리 책임</h3>
         <p class="article-body">
           모든 거래에 대한 책임과 환불, 민원 처리는 <strong>리볼브</strong>에서 진행합니다.<br><br>
           민원담당자: 장규인 (010-8554-3951)
@@ -98,7 +99,7 @@
       </section>
 
       <section class="card-section">
-        <h3 class="article-title">9. 문의</h3>
+        <h3 class="article-title">{{ joinFeeEnabled ? '9' : '8' }}. 문의</h3>
         <p class="article-body">
           환불 관련 문의는 고객센터(010-8554-3951)로 연락해 주시기 바랍니다.
         </p>
@@ -115,9 +116,12 @@
 
 <script lang="ts">
 import { Vue, Component } from 'vue-property-decorator';
+import { JOIN_FEE_ENABLED } from '@/config/features';
 
 @Component({ name: 'RefundPolicyPage' })
 export default class RefundPolicyPage extends Vue {
+  private joinFeeEnabled = JOIN_FEE_ENABLED;
+
   mounted(): void {
     const el = document.querySelector('.auth-layout') as HTMLElement | null;
     if (el) el.style.overflow = 'auto';
