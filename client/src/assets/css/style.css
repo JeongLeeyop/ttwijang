@@ -4812,6 +4812,12 @@
   color: #ff4d4f;
 }
 
+/* 팀 회비처럼 카드로 직접 결제되어 지갑 잔액이 변하지 않는 기록성 거래.
+   +/- 없이 중립 색으로 표시해 잔액이 변한 것처럼 보이지 않게 함. */
+.cash-history-page .transaction-amount.neutral {
+  color: #6b7699;
+}
+
 .cash-history-page .loading-state,
 .cash-history-page .empty-state {
   display: flex;
@@ -5111,6 +5117,12 @@
 
 .cash-history-page .transaction-amount.negative {
   color: #ff4d4f;
+}
+
+/* 팀 회비처럼 카드로 직접 결제되어 지갑 잔액이 변하지 않는 기록성 거래.
+   +/- 없이 중립 색으로 표시해 잔액이 변한 것처럼 보이지 않게 함. */
+.cash-history-page .transaction-amount.neutral {
+  color: #6b7699;
 }
 
 .cash-history-page .loading-state,

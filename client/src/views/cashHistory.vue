@@ -50,8 +50,8 @@
               <span class="transaction-desc">{{ item.description || getTypeLabel(item.transactionType) }}</span>
               <span class="transaction-date">{{ formatDate(item.createdDate) }}</span>
             </div>
-            <div :class="['transaction-amount', getAmountClass(item.transactionType)]">
-              {{ getAmountPrefix(item.transactionType) }}{{ formatCurrency(item.amount) }}원
+            <div :class="['transaction-amount', getAmountClass(item)]">
+              {{ getAmountPrefix(item) }}{{ formatCurrency(item.amount) }}원
             </div>
           </div>
         </template>
@@ -225,22 +225,41 @@ export default class CashHistory extends Vue {
       REFUND: '캐쉬 환불',
       EARN: '캐쉬 적립',
       CANCEL: '사용 취소',
+      EXPIRE: '유효기간 만료 소멸',
+      TEAM_FEE: '팀 월 회비',
+      TEAM_JOIN_FEE: '팀 가입비',
     };
     return labels[type] || type;
   }
 
-  private getAmountClass(type: string): string {
-    if (type === 'CHARGE' || type === 'EARN' || type === 'REFUND' || type === 'CANCEL') {
-      return 'positive';
-    }
-    return 'negative';
+  /**
+   * 지갑 잔액과 무관한 기록성 거래 — 팀 회비는 캐시가 아니라 카드로 직접 결제되므로
+   * 잔액이 변하지 않는다. +/- 를 붙이면 잔액이 바뀐 것처럼 보여 오해를 준다.
+   */
+  private isNeutral(item: Transaction): boolean {
+    return item.transactionType === 'TEAM_FEE' || item.transactionType === 'TEAM_JOIN_FEE';
   }
 
-  private getAmountPrefix(type: string): string {
-    if (type === 'USE') {
-      return '-';
-    }
-    return '+';
+  /**
+   * 잔액이 줄어드는 거래인지.
+   * REFUND는 정반대 두 경우에 쓰이므로 타입만으로 판단하면 안 됨 —
+   * 캐시 충전 환불(referenceType='CHARGE_REFUND')은 캐시를 회수하고 카드로 돌려주는 것이라 잔액이
+   * 줄고, 매치·게스트 취소 환급은 캐시를 돌려받는 것이라 잔액이 는다.
+   */
+  private isDecrease(item: Transaction): boolean {
+    if (item.transactionType === 'USE' || item.transactionType === 'EXPIRE') return true;
+    if (item.transactionType === 'REFUND' && item.referenceType === 'CHARGE_REFUND') return true;
+    return false;
+  }
+
+  private getAmountClass(item: Transaction): string {
+    if (this.isNeutral(item)) return 'neutral';
+    return this.isDecrease(item) ? 'negative' : 'positive';
+  }
+
+  private getAmountPrefix(item: Transaction): string {
+    if (this.isNeutral(item)) return '';
+    return this.isDecrease(item) ? '-' : '+';
   }
 
   private goToCharge(): void {

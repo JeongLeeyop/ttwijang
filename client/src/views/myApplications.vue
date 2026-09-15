@@ -961,6 +961,7 @@ export default class MyApplicationsPage extends Vue {
   font-size: 16px;
   font-weight: 800;
   margin: 0 0 4px;
+  text-align: left;
 }
 
 .team-meta {

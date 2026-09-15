@@ -631,6 +631,7 @@ public class CashService {
                 .walletUid(transaction.getWalletUid())
                 .userUid(transaction.getUserUid())
                 .transactionType(transaction.getType())
+                .referenceType(transaction.getReferenceType())
                 .amount(transaction.getAmount())
                 .balanceAfter(transaction.getBalanceAfter())
                 .description(transaction.getDescription())

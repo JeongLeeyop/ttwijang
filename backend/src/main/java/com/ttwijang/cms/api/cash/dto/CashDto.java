@@ -113,6 +113,11 @@ public class CashDto {
         @Schema(description = "거래 유형")
         private CashTransaction.TransactionType transactionType;
 
+        // REFUND는 정반대 두 경우에 쓰임 — 캐시 충전 환불(잔액 감소, CHARGE_REFUND)과
+        // 매치/게스트 취소 환급(잔액 증가). 화면에서 +/- 를 가르려면 이 값이 필요함.
+        @Schema(description = "관련 타입 (MATCH, GUEST, CHARGE_REFUND, TEAM_FEE 등)")
+        private String referenceType;
+
         @Schema(description = "금액")
         private Integer amount;
 
