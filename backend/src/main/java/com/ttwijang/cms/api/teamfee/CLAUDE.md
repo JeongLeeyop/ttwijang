@@ -48,8 +48,10 @@
 운영자 승인 → PAYMENT_PENDING (memberCount 아직 증가 안 함)
   ├─ 가입비 결제(있는 경우) — 이니시스 일반결제 팝업
   └─ 정기결제 등록(있는 경우) — 이니라이트페이 빌링
+      카드 인증 완료 → 구독 PENDING → 첫 달 청구 성공 → 구독 ACTIVE
   두 단계 중 필요한 것이 모두 끝난 순간 → APPROVED (memberCount +1)
-정기결제 첫 결제 실패 → PAYMENT_PENDING 유지(구독은 CANCELLED로 롤백, 재시도 가능)
+정기결제 첫 결제 실패 → PAYMENT_PENDING 유지(구독은 PENDING으로 남아 재시도 가능)
+  └─ 하루 넘게 PENDING이면 배치가 1회 재시도, 그래도 실패하면 구독 CANCELLED + 알림
 탈퇴 승인 → TeamMember 삭제 + 구독 CANCELLED
 ```
 
@@ -75,13 +77,42 @@
 
 3. 이니시스 카드 인증 완료 → returnUrl(POST /api/team-fee/billing/return)로 결과 전달
    - resultCode(SUCCESS/실패), billkey(AES256 암호화+URL인코딩, 복호화 필요), tid, cardNumber, cardCompanyName 등
-   - handleBillingReturn(): billkey 복호화 → TeamFeeSubscription 저장(ACTIVE) → 첫 달 즉시 청구 →
-     성공 시 PAYMENT_PENDING→APPROVED 전환(or 재구독이면 상태 유지) → 프론트 결과 페이지로 302 리다이렉트
+   - handleBillingReturn(): 구독을 **PENDING으로 저장만** 하고 프론트 결과 페이지로 302 리다이렉트.
+     **여기서 청구하지 않는다**(아래 "빌키발급과 빌링승인 분리" 참고)
 
-4. 정기 청구(매일 배치, chargeSubscription 공용 private 메서드) — 발급과 별개 API
+4. 첫 달 청구 — POST /api/team-fee/billing/first-charge (인증 필요, 결과 페이지가 호출)
+   chargeFirstMonth(): 청구 → 성공 시 PENDING→ACTIVE + 가입 확정 판정(PAYMENT_PENDING→APPROVED)
+
+5. 정기 청구(매일 배치, chargeSubscription 공용 private 메서드) — 발급과 별개 API
    POST https://iniapi.inicis.com/v2/pg/billing (JSON)
-   hashData = SHA512(INIAPIKey+mid+type+timestamp+data), INIAPIKey는 inicis.api-key 재사용(환불과 공유)
+   hashData = SHA512(INIAPIKey+mid+type+timestamp+data), INIAPIKey는 inicis.billing-api-key
 ```
+
+### ⚠️ 빌키발급과 빌링승인은 반드시 분리 (매뉴얼 명시 요구사항)
+
+> 빌키발급결과 페이지 내 빌링승인 API를 연동하실 경우, 결과페이지 새로고침 또는 재호출 시
+> **중복결제 이슈 발생** … 반드시 빌링키발급과 빌링승인 API를 분리하여 연동
+
+2026-09 이전 구현은 `handleBillingReturn()` 안에서 첫 달 청구까지 했고, 게다가 호출될 때마다
+**새 구독 row를 만들어서** moid(`teamfee-{subscriptionUid}-{period}`)가 매번 달라져 중복 방지
+(`findBySubscriptionUidAndPeriod`)가 전혀 걸리지 않았다 — 실제로 중복 청구가 가능했다.
+
+현재 구조(되돌리지 말 것):
+
+- `handleBillingReturn()`은 기존 구독이 있으면 **재사용**해 빌키만 갱신하고 `PENDING`으로 둔다.
+- 첫 청구는 `chargeFirstMonth()`로 분리. 이번 달 `PAID` 이력이 있으면 재청구하지 않는다.
+- 사용자가 결과 페이지에 도달하지 못한 경우(중간 이탈)는 `sweepPendingFirstCharges()`가
+  하루 뒤 배치에서 한 번 시도하고, 실패하면 `CANCELLED` + 알림.
+- 회귀 방지 테스트: `TeamFeeBillingServiceFirstChargeTest` (가드를 빼면 실제로 실패함을 확인함)
+
+### customData(제공기간)
+
+공식 데모는 `customData={"period":"yyyyMMdd"}`를 항상 같이 보낸다. 안 보내면 이니시스 응답의
+`detailInfo.period`가 `null`로 남는다(실측 확인). 환금성 상품 심사 대상이라 비워두지 않는다.
+
+⚠️ 데모(JSP)의 `.replace("\"", "&quot;")`는 값을 HTML 속성 안에 넣기 때문에 하는 이스케이프고,
+브라우저가 파싱하며 되돌려서 **실제 전송값은 평문 JSON**이다. 우리 프론트는 `input.value`에 직접
+대입(HTML 파싱 없음)하므로 `&quot;` 없이 평문 JSON을 넣어야 한다.
 
 ## MID / 키 세트 (2026-09 실계약 값 반영 완료)
 
@@ -113,6 +144,24 @@
 그런데 실계약 MID에 **일부러 틀린 해시**를 보내면 정상적으로 FAIL이 돌아옴 → 우리 요청·키는
 모두 정상이고 이니시스 쪽 가맹점 설정이 미완료라고 결론.
 
+**→ 결론이 맞았음(2026-09-16).** 이니시스가 "정기결제(MOI8046973) 아이디 사용처리 하였으니 다시
+확인바랍니다"라고 회신했고, 같은 요청을 다시 쏘니 `HTTP 200` + `resultCode=SUCCESS` +
+`orderType=BILLKEY_ISSUANCE` + `companyName=리볼브`가 돌아옴. **코드 수정은 전혀 필요 없었다.**
+결제 연동에서 500/이상 응답이 나오면 코드를 뜯기 전에 이 표부터 돌려볼 것.
+
+## 테스트 모드 (`inicis.billing-test-mode`)
+
+이니시스 안내(2026-09): **"테스트결제창으로도 심사는 가능, 실결제는 심사완료 후 사용가능."**
+카드심사가 끝나기 전에는 실계약 MID로 실제 결제를 태울 수 없으므로 심사 기간에는 `true`로 둔다.
+
+- `true` → 테스트 MID `INIBillTst` + 테스트 키 세트(`billing-test-*`)로 동작. 테스트 거래는
+  실승인되지만 **당일 자정에 자동 취소**되므로 실제 청구로 남지 않는다.
+- 심사/카드사 승인이 끝나면 **`false`로 바꾸기만 하면** 실계약 MID/키로 전환된다.
+- 부팅 시 어느 모드인지 WARN/INFO 로그로 남음(`InicisBillingClient.logMode`) — 실서버에서
+  테스트 모드로 떠 있는 걸 놓치지 않기 위함.
+
+테스트 키 출처: `demo/테스트 정보.txt`의 "테스트 MID : INIBillTst (용도: 빌링(정기과금))" 항목.
+
 ## ⚠️ 미검증 (실거래 테스트로 확인 필요)
 
 - [ ] **빌키(billkey) 복호화 필요 여부** — 문서에는 "AES256 암호화 + URL Encode된 값, 복호화 필요"라고
@@ -122,11 +171,16 @@
   (`InicisBillingClient.normalizeBillKey`). 판별 방법:
   **빌키 발급 → 청구까지 한 번 돌려보면 됨.** 청구 성공하면 복호화 불필요(현재 코드 그대로 OK),
   빌키 오류가 나면 이니시스에 복호화샘플 요청 후 `normalizeBillKey`에만 로직 추가하면 됨.
-- [x] **빌키발급 hashData 인코딩 = HEX 확정(2026-09 실측)** — 테스트 MID(`INIBillTst`)로
-  `inilitepay.inicis.com/pay/card/billing`에 직접 POST해서 확인함. hex는 정상 카드등록 페이지(HTTP 200)가
-  뜨고, base64는 returnUrl로 즉시 되돌려보냄. 현재 구현(hex)이 맞음.
+- [x] **빌키발급 hashData 인코딩 = HEX 확정(2026-09 실측)** — 테스트 MID(`INIBillTst`)와 실계약 MID
+  양쪽으로 `inilitepay.inicis.com/pay/card/billing`에 직접 POST해서 확인함. hex는 정상 카드등록
+  페이지(HTTP 200, `resultCode=SUCCESS`)가 뜨고, base64는 returnUrl로 즉시 되돌려보냄. 현재 구현(hex)이 맞음.
+  (매뉴얼이 빌링승인 hashData를 `string(128)`이라고 적은 것도 SHA512 hex 128자를 뜻하므로 일관됨)
 - [ ] **정기청구 API의 `data` JSON 직렬화 방식 미검증** — 문서에 예시가 없어 파라미터 표 순서대로
   구현함. 빌키를 실제로 발급받은 뒤 청구까지 돌려봐야 확인됨.
+  단, **해시를 계산한 문자열이 그대로 전송되는 것은 보장해 둠** — 본문 JSON을 직접 조립하고
+  byte[]로 전송한다(Map으로 넘기면 WebClient의 Jackson이 `data`를 다시 직렬화해서 해시와
+  어긋날 수 있었음). 실패 시 `resultCode`/응답 전문이 ERROR 로그로 남으니 그걸로 판별할 것:
+  `[hashData]` 계열이면 직렬화 문제, 빌키 계열이면 복호화 문제.
 - [ ] 빌키 취소/삭제 API는 문서에 없음 — 해지 시 로컬 DB만 `CANCELLED` 처리, 이니시스 측 별도 해지 요청 없음.
 
 ## 주요 서비스 메서드
@@ -136,7 +190,9 @@
 | 메서드 | 설명 |
 |--------|------|
 | `prepareBillingAuth` | 빌키 발급 요청 폼 필드 생성. PAYMENT_PENDING(최초) 또는 APPROVED+구독없음(재구독)만 허용 |
-| `handleBillingReturn` | returnUrl 처리 — 구독 저장, 첫 달 청구, 가입 완료 판정/재구독 처리 |
+| `handleBillingReturn` | returnUrl 처리 — 구독을 PENDING으로 저장만(청구 안 함). 재호출 시 기존 구독 재사용 |
+| `chargeFirstMonth` | 첫 달 청구(빌링승인) — 결과 페이지가 호출. 이번 달 PAID 이력 있으면 재청구 안 함 |
+| `sweepPendingFirstCharges` | 하루 넘게 PENDING인 구독 정리 — 1회 재시도 후 실패 시 CANCELLED+알림 |
 | `getMyStatus` | 마이페이지 화면용 — 남은 결제 단계(가입비/월회비) + 구독 상태 + 최근 결제내역 |
 | `cancelSubscription` | 본인 ACTIVE 구독 해지 (접근 제한 없음) |
 | `runDailyBilling` | 매일 03:00 배치 — billingDay 도래한 ACTIVE 구독 전부 청구 |

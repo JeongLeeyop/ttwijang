@@ -141,3 +141,24 @@ SELECT UUID(), w.uid, w.user_uid, 'EARN', w.balance, w.balance,
 >  GROUP BY w.uid, w.balance
 > HAVING w.balance <> lot_sum;
 > ```
+
+---
+
+## 2026-09-16 — 정기결제 구독에 PENDING(첫 청구 전) 상태 추가
+
+이니시스 매뉴얼이 "빌링키발급과 빌링승인 API를 반드시 분리하여 연동"(결과페이지 새로고침 시
+중복결제)하라고 요구해서, returnUrl에서는 빌키만 저장하고 첫 달 청구를 별도 요청으로 분리했다.
+그 사이 상태를 나타내는 `PENDING`이 `TeamFeeSubscription.SubscriptionStatus`에 추가됐다.
+
+**스키마 변경(ALTER)은 필요 없다** — `team_fee_subscription.status`가 `varchar(20)`이라 `'PENDING'`이
+그대로 들어간다. 아래는 컬럼 설명을 실제 값과 맞추기 위한 코멘트 갱신뿐이며, 실행하지 않아도
+기능은 정상 동작한다(다음에 스키마만 보고 상태값을 파악할 사람을 위한 기록).
+
+```sql
+ALTER TABLE ttwijang.team_fee_subscription
+  MODIFY COLUMN status VARCHAR(20) NOT NULL
+  COMMENT 'PENDING:빌키발급 완료·첫 청구 전, ACTIVE:정기결제 진행중, CANCELLED:해지';
+```
+
+> 기존 데이터 보정은 필요 없음 — 이미 있는 구독은 전부 첫 청구까지 끝난 건이라 `ACTIVE`/`CANCELLED`가
+> 맞다. `PENDING`은 이 변경 이후에 새로 등록되는 건에만 생긴다.

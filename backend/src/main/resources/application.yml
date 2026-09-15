@@ -131,6 +131,16 @@ inicis:
   billing-api-iv: "01pDyh8X1sV5pY=="
   billing-sign-key: "SXJid0d1YlNBS0FqV3ErNGM5TlA4Zz09"
   billing-hash-key: "AEC4225932B153E8CEE313598B3F8632"
+  # ── 정기결제 테스트 모드 ──
+  # 이니시스 안내(2026-09): "테스트결제창으로도 심사는 가능, 실결제는 심사완료 후 사용가능".
+  # 카드심사가 끝나기 전에는 실계약 MID로 실제 결제를 태울 수 없으므로 심사 기간에는 true로 둔다.
+  # 테스트 MID 거래는 실승인되지만 당일 자정에 자동 취소되므로 실제 청구로 남지 않는다.
+  # ⚠️ 카드심사 완료되면 false로 바꿀 것 — 그것만 바꾸면 위 실계약 MID/키로 전환된다.
+  billing-test-mode: true
+  # demo/테스트 정보.txt 의 "테스트 MID : INIBillTst (용도: 빌링(정기과금))" 항목 값
+  billing-test-mid: INIBillTst
+  billing-test-inilite-key: "b09LVzhuTGZVaEY1WmJoQnZzdXpRdz09"
+  billing-test-api-key: "rKnPljRn5m6J9Mzz"
   billing-return-url: http://localhost:8080/api/team-fee/billing/return
   billing-result-url: http://localhost:3000/billing-result
   # 팀 가입비(일반결제) 완료 후 결제 팝업이 opener를 보낼 결과 페이지
@@ -150,7 +160,9 @@ features:
   join-fee-enabled: false
 
 # 캐시(포인트) 유효기간 — 무기한 보유가 PG 입점 조건에 걸려 유효기간을 둠.
-# 잔액이 변동될 때마다(충전/사용/적립 등) 최종 활동일 기준으로 소멸일이 갱신됨.
+# 소멸 단위는 지갑이 아니라 **충전 건(lot)** — 각 충전/적립 건의 소멸일 = 그 건의 충전일 + validity-months로
+# 고정되고, 이후 사용해도 연장되지 않음. 최종 활동일 기준으로 갱신하는 방식은 "1년 이상 사용 가능"에
+# 해당해 PG 조건 위반이라 폐기했으니 되돌리지 말 것(상세: api/cash/CLAUDE.md).
 # ⚠️ 안내 페이지(serviceInfo.vue, refundPolicy.vue)에 고지된 값과 반드시 일치시킬 것.
 cash:
   validity-months: 12

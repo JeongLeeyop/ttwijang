@@ -97,6 +97,10 @@ export default class CardRegister extends Vue {
       clientIp: this.prepared.clientIp,
       url: this.prepared.url,
       hashData: this.prepared.hashData,
+      // 제공기간. 공식 데모(INIbill_mo_req_new.jsp)는 이 값을 &quot;로 이스케이프하지만, 그건 JSP가
+      // 값을 HTML 속성 안에 넣기 때문이고 브라우저가 파싱하며 되돌려서 실제 전송값은 평문 JSON이다.
+      // 여기는 input.value에 직접 대입(HTML 파싱 없음)하므로 서버가 준 JSON을 그대로 넣어야 한다.
+      customData: this.prepared.customData,
     };
 
     const form = document.createElement('form');

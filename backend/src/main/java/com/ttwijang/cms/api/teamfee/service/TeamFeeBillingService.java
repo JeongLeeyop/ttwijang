@@ -46,6 +46,7 @@ import lombok.extern.slf4j.Slf4j;
 public class TeamFeeBillingService {
 
     private static final DateTimeFormatter PERIOD_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM");
+    private static final DateTimeFormatter PERIOD_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final InicisBillingClient inicisBillingClient;
     private final TeamFeeSubscriptionRepository subscriptionRepository;
@@ -86,11 +87,13 @@ public class TeamFeeBillingService {
         }
 
         if (resubscribe) {
-            boolean alreadyActive = subscriptionRepository
+            // PENDING(빌키는 있는데 첫 결제 전)도 "등록됨"으로 봐야 함 — 카드를 또 등록시키면
+            // 빌키만 여러 개 생기고 첫 결제는 여전히 안 된 상태가 된다. 그 경우는 결제 재시도로 유도.
+            boolean alreadyRegistered = subscriptionRepository
                     .findTopByTeamUidAndUserUidOrderByCreatedDateDesc(teamUid, userUid)
-                    .map(sub -> sub.getStatus() == TeamFeeSubscription.SubscriptionStatus.ACTIVE)
+                    .map(sub -> sub.getStatus() != TeamFeeSubscription.SubscriptionStatus.CANCELLED)
                     .orElse(false);
-            if (alreadyActive) {
+            if (alreadyRegistered) {
                 throw new IllegalArgumentException("이미 정기결제가 등록되어 있습니다.");
             }
         }
@@ -103,6 +106,10 @@ public class TeamFeeBillingService {
         String price = String.valueOf(team.getMonthlyFee());
         String hashData = inicisBillingClient.generateBillKeyRequestHash(price, orderId, timestamp);
 
+        // 제공기간 — 월 회비이므로 한 달 뒤. 공식 데모가 항상 같이 보내는 필드이고, 응답의
+        // detailInfo.period에 그대로 반영됨(안 보내면 null). 환금성 상품 심사 대상이라 비워두지 않는다.
+        String customData = "{\"period\":\"" + LocalDate.now().plusMonths(1).format(PERIOD_DATE_FORMAT) + "\"}";
+
         return TeamFeeDto.PrepareResponse.builder()
                 .teamUid(teamUid)
                 .teamName(team.getName())
@@ -110,7 +117,8 @@ public class TeamFeeBillingService {
                 .mid(inicisBillingClient.getMid())
                 .orderId(orderId)
                 .price(price)
-                .goodName(team.getName() + " 월 회비")
+                // 빌키발급 goodName은 40자 제한
+                .goodName(truncate(team.getName() + " 월 회비", 40))
                 .buyerName(user.getActualName() != null ? user.getActualName() : "회원")
                 .buyerEmail(user.getEmail() != null ? user.getEmail() : "noemail@ttwijang.kr")
                 .buyerTel(user.getConcatNumber() != null ? user.getConcatNumber() : "01000000000")
@@ -120,12 +128,23 @@ public class TeamFeeBillingService {
                 .clientIp(clientIp)
                 .url("https://ttwijang.kr")
                 .merchantRedirectData(teamUid + "|" + userUid)
+                .customData(customData)
                 .build();
     }
 
+    private String truncate(String value, int maxLength) {
+        return value.length() <= maxLength ? value : value.substring(0, maxLength);
+    }
+
     /**
-     * 이니시스 이니라이트페이 returnUrl 처리 — 빌키 발급 결과 수신 → billkey 복호화 → 구독 저장 →
-     * 첫 달 즉시 청구 → 성공 시 가입 완료(PAYMENT_PENDING→APPROVED) 또는 재구독 처리.
+     * 이니시스 이니라이트페이 returnUrl 처리 — 빌키 발급 결과를 받아 구독을 PENDING으로 저장만 한다.
+     *
+     * ⚠️ 여기서 첫 달 청구를 하면 안 된다. 매뉴얼(manual.inicis.com/pay/bill.html):
+     *   "빌키발급결과 페이지 내 빌링승인 API를 연동하실 경우, 결과페이지 새로고침 또는 재호출 시
+     *    중복결제 이슈 발생 … 반드시 빌링키발급과 빌링승인 API를 분리하여 연동"
+     * 실제로 예전 구현은 호출될 때마다 새 구독 row를 만들어서 moid까지 매번 달라졌고, 그래서
+     * 기존 중복 방지(findBySubscriptionUidAndPeriod)가 전혀 걸리지 않아 중복 청구가 가능했다.
+     * 첫 청구는 {@link #chargeFirstMonth(String)}로 분리돼 있다.
      */
     @Transactional
     public TeamFeeDto.BillingReturnResult handleBillingReturn(Map<String, String> params) {
@@ -161,60 +180,102 @@ public class TeamFeeBillingService {
             return failureResult("정기결제 등록에 실패했습니다. 잠시 후 다시 시도해주세요.");
         }
 
-        TeamFeeSubscription subscription = TeamFeeSubscription.builder()
-                .teamUid(teamUid)
-                .userUid(userUid)
-                .customerKey(userUid + "_" + teamUid)
-                .billingKey(billKey)
-                .cardCompany(params.get("cardCompanyName"))
-                .cardNumberMasked(params.get("cardNumber"))
-                .billingDay(LocalDate.now().getDayOfMonth())
-                .status(TeamFeeSubscription.SubscriptionStatus.ACTIVE)
+        // 이니시스가 returnUrl을 재전송하거나 사용자가 결제창을 다시 태운 경우, 기존 구독을 재사용해
+        // 빌키만 갱신한다. 매번 새 row를 만들면 청구 중복 방지 키(subscriptionUid+period)가 무력화됨.
+        TeamFeeSubscription subscription = subscriptionRepository
+                .findTopByTeamUidAndUserUidOrderByCreatedDateDesc(teamUid, userUid)
+                .filter(sub -> sub.getStatus() != TeamFeeSubscription.SubscriptionStatus.CANCELLED)
+                .orElseGet(() -> TeamFeeSubscription.builder()
+                        .teamUid(teamUid)
+                        .userUid(userUid)
+                        .customerKey(userUid + "_" + teamUid)
+                        .billingDay(LocalDate.now().getDayOfMonth())
+                        .build());
+
+        subscription.setBillingKey(billKey);
+        subscription.setCardCompany(params.get("cardCompanyName"));
+        subscription.setCardNumberMasked(params.get("cardNumber"));
+        if (subscription.getStatus() != TeamFeeSubscription.SubscriptionStatus.ACTIVE) {
+            subscription.setStatus(TeamFeeSubscription.SubscriptionStatus.PENDING);
+        }
+        subscriptionRepository.save(subscription);
+
+        // 첫 청구는 하지 않는다 — 결과 페이지가 /billing/first-charge를 호출한다(매뉴얼 요구사항).
+        return TeamFeeDto.BillingReturnResult.builder()
+                .success(true)
+                .amount(team.getMonthlyFee())
+                .teamName(team.getName())
                 .build();
-        subscription = subscriptionRepository.save(subscription);
+    }
 
-        boolean chargeSuccess = chargeSubscription(subscription, team);
-        if (!chargeSuccess) {
-            subscription.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
-            subscriptionRepository.save(subscription);
+    /**
+     * 첫 달 청구 — 빌키 발급과 분리된 빌링승인 단계(매뉴얼 요구사항).
+     * 결과 페이지가 호출하며, 새로고침으로 여러 번 불려도 이번 달 결제가 이미 있으면 재청구하지 않는다.
+     */
+    @Transactional
+    public TeamFeeDto.BillingReturnResult chargeFirstMonth(String userUid) {
+        TeamMember member = teamMemberRepository.findCurrentMembershipByUserUid(userUid)
+                .orElseThrow(() -> new IllegalArgumentException("가입 신청 내역이 없습니다."));
+        Team team = member.getTeam();
 
-            notificationService.createNotification(
-                    userUid,
-                    Notification.NotificationType.SYSTEM,
-                    "정기결제 등록 실패",
-                    "첫 결제에 실패해 정기결제 등록이 취소되었습니다. 카드 정보를 확인 후 다시 시도해주세요.",
-                    subscription.getUid(),
-                    "TEAM_FEE",
-                    "/team-fee-manage"
-            );
+        TeamFeeSubscription subscription = subscriptionRepository
+                .findTopByTeamUidAndUserUidOrderByCreatedDateDesc(team.getUid(), userUid)
+                .filter(sub -> sub.getStatus() != TeamFeeSubscription.SubscriptionStatus.CANCELLED)
+                .orElseThrow(() -> new IllegalArgumentException("등록된 정기결제가 없습니다. 카드를 먼저 등록해주세요."));
+
+        String period = LocalDate.now().format(PERIOD_FORMAT);
+        boolean alreadyPaid = paymentRepository
+                .findBySubscriptionUidAndPeriod(subscription.getUid(), period)
+                .filter(p -> p.getStatus() == TeamFeePayment.PaymentStatus.PAID)
+                .isPresent();
+
+        if (!alreadyPaid && !chargeSubscription(subscription, team)) {
+            // 구독은 PENDING으로 남겨둔다 — 카드 문제를 고치고 다시 시도할 수 있어야 함.
             return failureResult("첫 결제에 실패했습니다. 카드 정보를 확인해주세요.");
         }
 
+        return activateAfterFirstCharge(subscription, member, team);
+    }
+
+    /** 첫 청구 성공 후 공통 처리 — 구독 활성화 + 가입 확정 판정 + 알림. 중복 호출에 안전해야 함. */
+    private TeamFeeDto.BillingReturnResult activateAfterFirstCharge(
+            TeamFeeSubscription subscription, TeamMember member, Team team) {
         boolean firstJoin = member.getStatus() == TeamMember.MemberStatus.PAYMENT_PENDING;
-        if (firstJoin) {
-            // 가입비도 있는 팀이면 가입비까지 결제돼야 APPROVED로 전환됨(둘 중 나중에 끝나는 쪽이 확정)
-            boolean joined = membershipCompletionService.completeIfAllFeesSettled(teamUid, userUid);
-            if (!joined) {
+        boolean wasPending = subscription.getStatus() != TeamFeeSubscription.SubscriptionStatus.ACTIVE;
+
+        subscription.setStatus(TeamFeeSubscription.SubscriptionStatus.ACTIVE);
+        subscriptionRepository.save(subscription);
+
+        String teamUid = team.getUid();
+        String userUid = subscription.getUserUid();
+
+        // 알림은 상태가 실제로 바뀐 첫 호출에서만 — 새로고침으로 여러 번 불려도 중복 발송되지 않게.
+        if (wasPending) {
+            if (firstJoin) {
+                // 가입비도 있는 팀이면 가입비까지 결제돼야 APPROVED로 전환됨(둘 중 나중에 끝나는 쪽이 확정)
+                boolean joined = membershipCompletionService.completeIfAllFeesSettled(teamUid, userUid);
+                if (!joined) {
+                    notificationService.createNotification(
+                            userUid,
+                            Notification.NotificationType.SYSTEM,
+                            "정기결제 등록 완료 — 가입비 결제가 남았습니다",
+                            team.getName() + " 팀 정기결제가 등록되었습니다. 가입비까지 결제하면 가입이 완료됩니다.",
+                            subscription.getUid(),
+                            "TEAM_FEE",
+                            "/team-fee-manage"
+                    );
+                }
+            } else {
                 notificationService.createNotification(
                         userUid,
                         Notification.NotificationType.SYSTEM,
-                        "정기결제 등록 완료 — 가입비 결제가 남았습니다",
-                        team.getName() + " 팀 정기결제가 등록되었습니다. 가입비까지 결제하면 가입이 완료됩니다.",
+                        "정기결제 재등록 완료",
+                        team.getName() + " 팀 정기결제가 다시 등록되었습니다.",
                         subscription.getUid(),
                         "TEAM_FEE",
                         "/team-fee-manage"
                 );
             }
-        } else {
-            notificationService.createNotification(
-                    userUid,
-                    Notification.NotificationType.SYSTEM,
-                    "정기결제 재등록 완료",
-                    team.getName() + " 팀 정기결제가 다시 등록되었습니다.",
-                    subscription.getUid(),
-                    "TEAM_FEE",
-                    "/team-fee-manage"
-            );
         }
 
         return TeamFeeDto.BillingReturnResult.builder()
@@ -258,7 +319,9 @@ public class TeamFeeBillingService {
                 .orElse(null);
 
         if (subscription != null) {
-            builder.teamUid(team.getUid())
+            builder.firstChargePending(
+                            subscription.getStatus() == TeamFeeSubscription.SubscriptionStatus.PENDING)
+                    .teamUid(team.getUid())
                     .subscriptionStatus(subscription.getStatus().name())
                     .teamName(team.getName())
                     .monthlyFee(team.getMonthlyFee())
@@ -320,6 +383,8 @@ public class TeamFeeBillingService {
     @Scheduled(cron = "0 0 3 * * ?")
     @Transactional
     public void runDailyBilling() {
+        sweepPendingFirstCharges();
+
         int today = LocalDate.now().getDayOfMonth();
         String period = LocalDate.now().format(PERIOD_FORMAT);
 
@@ -357,6 +422,47 @@ public class TeamFeeBillingService {
                         "/team-fee-manage"
                 );
             }
+        }
+    }
+
+    /**
+     * 빌키는 발급됐는데 첫 청구가 안 된 채 하루 넘게 방치된 구독을 정리한다.
+     *
+     * 첫 청구를 결과 페이지에서 하도록 분리했기 때문에(매뉴얼 요구사항), 사용자가 카드 인증 직후
+     * 브라우저를 닫으면 PENDING인 채로 남는다. 그대로 두면 가입도 안 되고 청구도 안 되므로
+     * 하루 뒤 한 번 청구를 시도하고, 그래도 실패하면 해지 처리하고 알린다.
+     */
+    private void sweepPendingFirstCharges() {
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(1);
+
+        for (TeamFeeSubscription subscription
+                : subscriptionRepository.findByStatus(TeamFeeSubscription.SubscriptionStatus.PENDING)) {
+            if (subscription.getCreatedDate() == null || subscription.getCreatedDate().isAfter(cutoff)) continue;
+
+            Team team = teamRepository.findByUid(subscription.getTeamUid()).orElse(null);
+            TeamMember member = teamMemberRepository
+                    .findByTeamUidAndUserUid(subscription.getTeamUid(), subscription.getUserUid())
+                    .orElse(null);
+            if (team == null || member == null || team.getMonthlyFee() == null || team.getMonthlyFee() <= 0) continue;
+
+            if (chargeSubscription(subscription, team)) {
+                activateAfterFirstCharge(subscription, member, team);
+                log.info("[TeamFee] 미완료 첫 청구 배치 처리 성공 — subscriptionUid={}", subscription.getUid());
+                continue;
+            }
+
+            subscription.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
+            subscriptionRepository.save(subscription);
+            notificationService.createNotification(
+                    subscription.getUserUid(),
+                    Notification.NotificationType.SYSTEM,
+                    "정기결제 등록이 취소되었습니다",
+                    team.getName() + " 팀 첫 회비 결제에 실패해 정기결제 등록이 취소되었습니다. "
+                            + "카드 정보를 확인 후 다시 등록해주세요.",
+                    subscription.getUid(),
+                    "TEAM_FEE",
+                    "/team-fee-manage"
+            );
         }
     }
 

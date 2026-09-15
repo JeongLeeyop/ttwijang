@@ -14,9 +14,10 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * 팀 월 회비 정기결제(빌링) 구독 정보
- * 회원이 팀 가입 시 등록한 카드의 Toss 빌링키를 보관하고,
- * 매월 billingDay에 자동 청구되는 구독 단위
+ * 팀 월 회비 정기결제(빌링) 구독 정보.
+ * 회원이 팀 가입 시 등록한 카드의 KG이니시스 이니라이트페이 빌링키(billkey)를 보관하고,
+ * 매월 billingDay에 자동 청구되는 구독 단위.
+ * (컬럼/필드명은 Toss에서 이관하던 시절 이름이 일부 남아있음 — 상세는 api/teamfee/CLAUDE.md)
  */
 @Data
 @Entity
@@ -61,6 +62,16 @@ public class TeamFeeSubscription implements Serializable {
     private LocalDateTime createdDate;
 
     public enum SubscriptionStatus {
-        ACTIVE, CANCELLED
+        /**
+         * 빌키는 발급됐지만 첫 달 청구가 아직 안 된 상태.
+         *
+         * 매뉴얼(manual.inicis.com/pay/bill.html)이 "빌링키발급과 빌링승인 API를 반드시 분리하여 연동"
+         * (결과페이지 새로고침 시 중복결제)이라고 요구해서, returnUrl에서는 빌키만 저장하고 첫 청구는
+         * 별도 요청(TeamFeeBillingService.chargeFirstMonth)으로 분리했다. 그 사이 상태가 PENDING이다.
+         * 자동 청구 배치(runDailyBilling)는 ACTIVE만 청구하므로 PENDING은 중복 청구되지 않는다.
+         */
+        PENDING,
+        ACTIVE,
+        CANCELLED
     }
 }

@@ -70,6 +70,20 @@ public class TeamFeeController {
                 .build();
     }
 
+    /**
+     * 첫 달 청구 — 빌키 발급과 분리된 빌링승인 단계.
+     * 매뉴얼이 "빌링키발급과 빌링승인 API를 반드시 분리하여 연동"하라고 요구해서 returnUrl에서
+     * 떼어냈다. 결과 페이지(billingResult.vue)가 호출하며, 새로고침으로 여러 번 불려도
+     * 이번 달 결제가 이미 있으면 재청구하지 않는다.
+     */
+    @Operation(summary = "정기결제 첫 달 청구 (빌키 발급 후 결과 페이지에서 호출)",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @PostMapping("/billing/first-charge")
+    public ResponseEntity<TeamFeeDto.BillingReturnResult> chargeFirstMonth(
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(teamFeeBillingService.chargeFirstMonth(userDetails.getUser().getUid()));
+    }
+
     @Operation(summary = "팀 가입비 결제 준비 — 이니시스 일반결제창(PRO) 호출 파라미터 반환. 금액은 서버가 팀 설정값으로 확정",
             security = @SecurityRequirement(name = "bearerAuth"))
     @PostMapping("/join-fee/prepare")

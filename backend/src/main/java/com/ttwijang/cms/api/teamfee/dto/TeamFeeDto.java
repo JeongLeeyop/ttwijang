@@ -46,6 +46,14 @@ public class TeamFeeDto {
         private String clientIp;
         private String url;
         private String merchantRedirectData;
+
+        /**
+         * 제공기간을 담은 JSON 문자열 — {"period":"yyyyMMdd"}.
+         * ⚠️ 공식 데모(INIbill_mo_req_new.jsp)는 이 값을 `&quot;`로 이스케이프하지만 그건 JSP가 값을
+         * HTML 속성 안에 넣기 때문이고, 브라우저가 파싱하며 되돌려서 실제로는 평문 JSON이 전송된다.
+         * 프론트는 input.value에 직접 대입(HTML 파싱 없음)하므로 이 값을 **그대로** 넣어야 한다.
+         */
+        private String customData;
     }
 
     @Data
@@ -64,6 +72,12 @@ public class TeamFeeDto {
         // PAYMENT_PENDING 상태에서 아직 남아있는 결제 단계
         private boolean joinFeeRequired;
         private boolean monthlyFeeRequired;
+
+        /**
+         * 카드(빌키)는 등록됐는데 첫 달 청구만 남은 상태(구독 PENDING).
+         * 이 경우 카드를 다시 등록시킬 게 아니라 결제 재시도로 유도해야 한다.
+         */
+        private boolean firstChargePending;
 
         // 구독 정보 (있는 경우)
         private String teamUid;

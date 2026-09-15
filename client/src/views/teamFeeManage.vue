@@ -43,6 +43,15 @@
                 <span class="fee-step-amount">월 {{ formatCurrency(status.pendingMonthlyFee) }}원</span>
               </div>
               <span v-if="!status.monthlyFeeRequired" class="fee-step-done">등록완료</span>
+              <!-- 카드는 이미 등록됐고 첫 청구만 남은 경우 — 카드를 또 등록시키지 않고 결제만 재시도 -->
+              <button
+                v-else-if="status.firstChargePending"
+                class="fee-step-button"
+                :disabled="isChargingFirst"
+                @click="retryFirstCharge"
+              >
+                {{ isChargingFirst ? '결제 중...' : '첫 회비 결제' }}
+              </button>
               <button
                 v-else
                 class="fee-step-button"
@@ -113,6 +122,7 @@ import {
   getMyFeeStatus,
   cancelSubscription,
   prepareJoinFeePayment,
+  chargeFirstMonth,
   TeamFeeStatusResponse,
 } from '@/api/teamFee';
 
@@ -126,6 +136,8 @@ export default class TeamFeeManage extends Vue {
 
   private isPayingJoinFee = false;
 
+  private isChargingFirst = false;
+
   private status: TeamFeeStatusResponse = {
     paymentPending: false,
     pendingTeamUid: null,
@@ -134,6 +146,7 @@ export default class TeamFeeManage extends Vue {
     pendingMonthlyFee: null,
     joinFeeRequired: false,
     monthlyFeeRequired: false,
+    firstChargePending: false,
     teamUid: null,
     subscriptionStatus: null,
     teamName: null,
@@ -175,6 +188,25 @@ export default class TeamFeeManage extends Vue {
   private goRegister(teamUid: string | null): void {
     if (!teamUid) return;
     this.$router.push({ name: 'CardRegister', query: { teamUid } });
+  }
+
+  // 카드는 등록됐는데 첫 청구만 실패/미완료인 경우의 재시도.
+  // 서버가 이번 달 결제 이력을 보고 중복 청구를 막으므로 여러 번 눌러도 안전하다.
+  private async retryFirstCharge(): Promise<void> {
+    this.isChargingFirst = true;
+    try {
+      const res = await chargeFirstMonth();
+      if (res.data.success) {
+        this.$message.success('첫 회비가 결제되었습니다.');
+      } else {
+        this.$message.error(res.data.message || '첫 회비 결제에 실패했습니다.');
+      }
+      await this.loadStatus();
+    } catch (error: any) {
+      this.$message.error(error?.response?.data?.message || '첫 회비 결제에 실패했습니다.');
+    } finally {
+      this.isChargingFirst = false;
+    }
   }
 
   // 가입비는 정기결제가 아니라 캐시 충전과 동일한 이니시스 일반결제창(PRO)으로 결제함.

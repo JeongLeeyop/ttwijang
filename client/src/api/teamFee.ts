@@ -22,6 +22,24 @@ export interface PrepareBillingAuthResponse {
   clientIp: string
   url: string
   merchantRedirectData: string
+  // 제공기간 JSON — {"period":"yyyyMMdd"}. 서버가 만든 값을 그대로 전송해야 함(아래 cardRegister.vue 주석 참고)
+  customData: string
+}
+
+export interface BillingChargeResult {
+  success: boolean
+  message: string | null
+  amount: number | null
+  teamName: string | null
+}
+
+// 첫 달 청구 — 빌키 발급과 분리된 단계(이니시스 매뉴얼 요구사항). 결과 페이지에서 호출.
+// 여러 번 호출돼도 이번 달 결제가 이미 있으면 재청구되지 않는다.
+export function chargeFirstMonth() {
+  return request({
+    url: '/team-fee/billing/first-charge',
+    method: 'post',
+  });
 }
 
 export function prepareBillingAuth(data: PrepareBillingAuthRequest) {
@@ -70,6 +88,8 @@ export interface TeamFeeStatusResponse {
 
   joinFeeRequired: boolean
   monthlyFeeRequired: boolean
+  // 카드는 등록됐는데 첫 달 청구만 남은 상태(구독 PENDING) — 카드 재등록이 아니라 결제 재시도로 유도
+  firstChargePending: boolean
 
   teamUid: string | null
   subscriptionStatus: string | null
