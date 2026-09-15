@@ -203,12 +203,11 @@ export default class TeamFeeManage extends Vue {
       const res = await prepareJoinFeePayment({ teamUid: this.status.pendingTeamUid });
       await this.loadInicisScript();
 
-      // P_DEVICE_TYPE 'MOBILE' 고정 이유는 cashCharge.vue 주석 참고 — WEB이면 SDK가 화면 위에
-      // iframe 모달을 얹는데 480px 고정폭 레이아웃에서 화면에 안 맞음. 전체 페이지 방식으로 통일.
+      // P_DEVICE_TYPE을 넘기지 않는 이유는 cashCharge.vue 주석 참고 — SDK가 UA로 판별하게 둬야
+      // PC에서 모바일 결제창이 떠 카드사 앱카드 인증을 요구하는 2141 오류를 피할 수 있음.
       const obj = {
         ...res.data,
         P_PAY_TYPE: 'CARD',
-        P_DEVICE_TYPE: 'MOBILE',
         P_IDCCODE: 'Y',
         P_UNAME: UserModule.infoName || '구매자',
         P_NOTI: '',

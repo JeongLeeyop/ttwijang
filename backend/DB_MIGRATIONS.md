@@ -95,36 +95,46 @@ ALTER TABLE ttwijang.cash_transaction
 -- 소멸 배치와 FIFO 차감이 매번 조회하므로 인덱스 추가
 CREATE INDEX idx_cash_transaction_expire ON ttwijang.cash_transaction (expire_date, remaining_amount);
 
--- 기존 데이터 보정: 과거 충전/적립 건에는 lot 정보가 없음.
--- 충전일에 소급 적용하면 1년 지난 건이 시행 즉시 소멸되어 민원이 되므로, 시행일 기준으로
--- 1년을 새로 부여함. 지갑 잔액과 lot 합계를 맞추기 위해 "가장 최근 충전 건 하나"에
--- 현재 잔액 전체를 몰아 넣는다(과거 건별 소진 이력을 복원할 수 없으므로).
+-- ⚠️ 기존 데이터 보정 — ALTER만 하고 이걸 빠뜨리면 기존 사용자가 잔액을 "쓸 수 없게" 됨.
+-- 사용 가능 잔액을 lot의 remaining_amount 합계로 계산하는데(CashService.usableBalance),
+-- 과거 건은 remaining_amount가 NULL이라 합계가 0이 되기 때문. 반드시 ALTER와 같이 실행할 것.
+--
+-- 충전일에 소급 적용하면 1년 지난 건이 시행 즉시 소멸되어 민원이 되므로 시행일 기준 1년을 새로 부여.
+-- 과거 건별 소진 이력은 복원할 수 없으므로, 지갑당 "가장 최근 충전/적립 건 딱 하나"에 현재 잔액
+-- 전체를 몰아 넣는다. GROUP_CONCAT+SUBSTRING_INDEX로 지갑당 1건만 고르는 게 핵심 —
+-- 이게 없으면 그 지갑의 모든 충전 건에 잔액이 들어가 중복 계상된다.
 UPDATE ttwijang.cash_transaction ct
   JOIN (
-        SELECT t.uid
-          FROM ttwijang.cash_transaction t
-          JOIN ttwijang.cash_wallet w ON w.uid = t.wallet_uid
-         WHERE t.type IN ('CHARGE', 'EARN') AND w.balance > 0
-         ORDER BY t.created_date DESC
-       ) latest ON latest.uid = ct.uid
-  JOIN ttwijang.cash_wallet w2 ON w2.uid = ct.wallet_uid
-   SET ct.remaining_amount = w2.balance,
-       ct.expire_date = DATE_ADD(NOW(), INTERVAL 12 MONTH)
- WHERE ct.remaining_amount IS NULL;
+        SELECT wallet_uid,
+               SUBSTRING_INDEX(GROUP_CONCAT(uid ORDER BY created_date DESC, uid DESC), ',', 1) AS pick_uid
+          FROM ttwijang.cash_transaction
+         WHERE type IN ('CHARGE', 'EARN')
+         GROUP BY wallet_uid
+       ) p ON p.pick_uid = ct.uid
+  JOIN ttwijang.cash_wallet w ON w.uid = ct.wallet_uid
+   SET ct.remaining_amount   = w.balance,
+       ct.expire_date        = DATE_ADD(NOW(), INTERVAL 12 MONTH),
+       ct.expire_notice_sent = 0
+ WHERE w.balance > 0;
+
+-- 잔액은 있는데 충전/적립 건이 아예 없는 지갑(환불로만 잔액이 생긴 경우 등)은 위 UPDATE가
+-- 잡지 못하므로 lot을 새로 만들어 준다.
+INSERT INTO ttwijang.cash_transaction
+    (uid, wallet_uid, user_uid, type, amount, balance_after, description,
+     remaining_amount, expire_date, expire_notice_sent, status, created_date)
+SELECT UUID(), w.uid, w.user_uid, 'EARN', w.balance, w.balance,
+       '유효기간 도입 전 보유 캐시 (소멸 관리용)',
+       w.balance, DATE_ADD(NOW(), INTERVAL 12 MONTH), 0, 'COMPLETED', NOW()
+  FROM ttwijang.cash_wallet w
+ WHERE w.balance > 0
+   AND NOT EXISTS (SELECT 1 FROM ttwijang.cash_transaction t
+                    WHERE t.wallet_uid = w.uid AND t.type IN ('CHARGE', 'EARN'));
 ```
 
-> ⚠️ 위 보정 UPDATE는 지갑당 여러 건이 갱신될 수 있어 잔액이 중복 계상될 수 있음.
-> 실행 전 아래로 대상을 먼저 확인하고, 지갑당 1건만 남도록 조정해서 실행할 것.
+> **보정 후 반드시 검증** — 지갑 잔액과 lot 합계가 어긋난 지갑을 찾는 쿼리. **0건이어야 정상**이고,
+> 나오면 사용 가능 잔액이 실제 잔액과 달라진다(많으면 공짜로 더 쓰게 되고, 적으면 못 쓰게 됨).
 > ```sql
-> SELECT w.uid AS wallet_uid, w.balance, COUNT(t.uid) AS lot_candidates
->   FROM ttwijang.cash_wallet w
->   JOIN ttwijang.cash_transaction t ON t.wallet_uid = w.uid AND t.type IN ('CHARGE','EARN')
->  WHERE w.balance > 0
->  GROUP BY w.uid, w.balance;
-> ```
-> 보정 후 검증 (결과가 0건이어야 정상):
-> ```sql
-> SELECT w.uid, w.balance, COALESCE(SUM(t.remaining_amount),0) AS lot_sum
+> SELECT w.uid, w.balance, COALESCE(SUM(t.remaining_amount), 0) AS lot_sum
 >   FROM ttwijang.cash_wallet w
 >   LEFT JOIN ttwijang.cash_transaction t
 >          ON t.wallet_uid = w.uid AND t.remaining_amount > 0

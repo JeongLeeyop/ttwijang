@@ -120,17 +120,19 @@ export default class CashCharge extends Vue {
       // 실결제 테스트로 확인함(이니시스 PRO 모듈은 PC/모바일뿐 아니라 카드/간편결제도
       // 하나의 통합 결제창으로 제공). 그래서 프론트에서 결제수단을 미리 선택받지 않음.
       //
-      // P_DEVICE_TYPE은 'MOBILE' 고정 — SDK(INIPayPro_v2.js)의 submit() 분기를 확인해보면
-      // MOBILE일 때만 target="_self" 전체 페이지 이동으로 결제창을 띄우고, WEB이면 화면 위에
-      // iframe 모달(.inipaypro_modal, position:fixed 100%x100%)을 얹음. 뛰장은 480px 고정폭
-      // 모바일 레이아웃이라 이 모달이 화면에 제대로 안 맞아서, 공식 데모(proDemo.php)가 모바일에서
-      // 쓰는 것과 같은 전체 페이지 방식으로 통일함(어떤 화면 크기에서도 딱 맞고 플러터 웹뷰에서도
-      // 동일하게 동작). 결제 후에는 콜백 HTML이 location.href로 결과 페이지로 되돌려보냄.
+      // ⚠️ P_DEVICE_TYPE은 일부러 넘기지 않음 — SDK(INIPayPro_v2.js)가 UA로 직접 판별하게 둠.
+      // 넘기지 않으면 SDK가 빈 값으로 필드를 만든 뒤 boolMobile 판별 결과로 채운다(공식 데모
+      // proDemo.php도 빈 값으로 보냄). 모바일이면 MOBILE(전체 페이지 이동), PC면 WEB(iframe 모달).
+      //
+      // 한때 'MOBILE' 고정으로 뒀다가 PC에서 모바일 결제창이 떠서 카드사가 앱카드(등록된 스마트폰)
+      // 인증을 요구, "카드사에 등록된 OS 및 스마트폰 이외에는 모바일 결제를 이용하실 수 없습니다(2141)"로
+      // 결제가 막혔음. 또 우리가 UA를 직접 판별하면 SDK의 boolMobile과 어긋날 수 있는데(예: 안드로이드
+      // 태블릿은 UA에 "Mobile"이 없어 SDK는 WEB으로 보지만 단순 정규식은 MOBILE로 봄), 그러면
+      // submit() 분기와 보내는 값이 불일치해 같은 문제가 재발함. SDK에 맡기면 구조적으로 일치함.
       const obj = {
         P_MID,
         P_OID,
         P_PAY_TYPE: 'CARD',
-        P_DEVICE_TYPE: 'MOBILE',
         P_IDCCODE: 'Y',
         P_AMT,
         P_GOODS,

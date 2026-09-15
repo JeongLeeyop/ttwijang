@@ -26,8 +26,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * KG이니시스 INIpay PRO 결제 요청/콜백 처리.
- * manual.inicis.com/pay/pro.html 기준 — 결제창은 P_DEVICE_TYPE=MOBILE로 요청해 전체 페이지 이동
- * 방식으로 띄우고, 콜백 응답으로 사용자를 결과 페이지로 되돌려보내는 작은 HTML을 반환함.
+ * manual.inicis.com/pay/pro.html 기준 — 결제창은 SDK가 기기를 판별해 모바일이면 전체 페이지 이동,
+ * PC면 iframe 모달로 띄우고, 콜백 응답으로 사용자를 결과 페이지로 되돌려보내는 작은 HTML을 반환함.
  *
  * 캐시 충전과 팀 가입비가 같은 결제창/콜백을 공유하며, PaymentRequest.purpose로 분기됨.
  */
@@ -104,10 +104,11 @@ public class PaymentController {
     /**
      * 결제 후 사용자를 결과 페이지로 돌려보내는 HTML.
      *
-     * 결제창은 P_DEVICE_TYPE=MOBILE로 요청해서 전체 페이지 이동(target=_self)으로 뜨므로 —
-     * 480px 고정폭 레이아웃에서 SDK의 iframe 모달이 화면에 안 맞았던 문제 때문(cashCharge.vue 주석
-     * 참고) — 보통은 opener가 없어서 `location.href` 분기를 탐. opener 분기는 이니시스나 카드사
-     * 쪽에서 별도 창을 띄운 예외적인 경우를 위한 안전장치로 남겨둠.
+     * 결제창이 뜨는 방식이 기기에 따라 달라서(SDK가 UA로 판별) 세 경우를 모두 처리해야 함:
+     *  - 모바일: 전체 페이지 이동(target=_self) → 이 창 자체를 결과 페이지로 보냄
+     *  - PC: 화면 위 모달 안 iframe → **부모창**을 보내야 함. 이걸 빠뜨리면 결과 페이지가
+     *        모달 안 작은 iframe에 렌더링됨(콜백 응답도 우리 도메인이라 same-origin이므로 접근 가능)
+     *  - 팝업: 이니시스·카드사가 별도 창을 띄운 경우 → opener를 보내고 팝업은 닫음
      */
     private ResponseEntity<String> paymentResultHtml(String baseUrl, boolean success, String amount, String message) {
         StringBuilder resultUrl = new StringBuilder(baseUrl)
@@ -119,8 +120,11 @@ public class PaymentController {
 
         String html = "<!DOCTYPE html><html><body><script>"
                 + "var url = '" + resultUrl + "';"
-                + "if (window.opener) { window.opener.location.href = url; window.close(); }"
-                + "else { location.href = url; }"
+                + "try {"
+                + "  if (window.opener && window.opener !== window) { window.opener.location.href = url; window.close(); }"
+                + "  else if (window.parent && window.parent !== window) { window.parent.location.href = url; }"
+                + "  else { location.href = url; }"
+                + "} catch (e) { location.href = url; }"
                 + "</script></body></html>";
         return ResponseEntity.ok(html);
     }
