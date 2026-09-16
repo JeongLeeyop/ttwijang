@@ -4,8 +4,14 @@
 
 | 구분 | 필드 | 성격 | 결제 수단 | 담당 서비스 |
 |------|------|------|-----------|-------------|
-| 가입비 | `Team.joinFee` | 1회성 | 이니시스 **INIpay PRO 일반결제창**(카드+간편결제 통합, 팝업) — 캐시충전과 동일 모듈 | `TeamJoinFeeService` |
+| 가입비 | `Team.joinFee` | 1회성 | **보유 캐시(포인트) 차감** — 매치·게스트 참가비와 동일 | `TeamJoinFeeService` |
 | 월 회비 | `Team.monthlyFee` | 매월 자동 | 이니시스 **이니라이트페이 빌링**(정기결제) | `TeamFeeBillingService` |
+
+⚠️ 가입비는 2026-09에 **이니시스 일반결제창 → 캐시 차감**으로 바뀌었다. 되돌리지 말 것:
+- 매치·리그·게스트 참가비가 전부 캐시 차감인데 가입비만 카드 결제라 예외적이었음
+- 일반결제는 별도 계약·MID가 필요해(이니시스: "일반결제와 포인트충전 계약 동시 진행 불가")
+  기능 자체가 막혀 있었는데, 캐시 차감은 이미 계약된 포인트충전 범위 안이라 그 의존이 사라짐
+- 결제창·콜백·`PaymentRequest` 없이 `TeamJoinFeeService` 안에서 끝남
 
 둘 다 **선택사항** — 가입비만, 월회비만, 둘 다, 둘 다 없음(무료) 네 조합 모두 가능. 필요한 결제 단계만 거침.
 
@@ -20,9 +26,13 @@
   알 수 없으므로 양쪽 완료 시점에서 공통으로 `TeamMembershipCompletionService.completeIfAllFeesSettled()`를
   호출해 판정함(한쪽만 끝난 상태면 아무 일도 일어나지 않고 PAYMENT_PENDING 유지).
 - BR-01-2: 가입비 금액은 반드시 서버가 `Team.joinFee`에서 조회해 확정함 — 클라이언트가 보낸 금액을
-  쓰면 위변조 가능(P_CHKFAKE도 이 금액 기준이고 승인 시 재검증됨).
-- BR-01-3: 가입비 납부 여부는 별도 테이블 없이 `PaymentRequest`(purpose=`TEAM_JOIN_FEE`, status=1)를
-  단일 원천으로 판단.
+  쓰면 위변조 가능.
+- BR-01-3: 가입비 납부 여부는 별도 테이블 없이 `CashTransaction`(type=`USE`,
+  referenceType=`TEAM_JOIN_FEE`, referenceUid=teamUid)을 단일 원천으로 판단.
+  이 값은 **정산 집계도 같이 쓴다**(`settlement/CLAUDE.md`) — referenceType을 바꾸면 가입비가 팀에
+  지급되지 않으니 양쪽을 같이 봐야 함. 상수는 `TeamJoinFeeService.REFERENCE_TYPE`.
+- BR-01-4: 가입비는 매치 참가비와 함께 **팀 운영자에게 정산**된다(2026-09). 리그 참여비는 정산
+  대상이 아니라 뛰장에 남는다 — 상세는 `settlement/CLAUDE.md`의 귀속 표 참고.
 - BR-02: 정기결제 등록(`prepareBillingAuth`)은 `PAYMENT_PENDING`(최초 가입) 또는 이미 `APPROVED`인데
   구독이 없거나 취소된 상태(재구독)에서만 가능. 이미 `ACTIVE` 구독이 있으면 재등록 불가.
 - BR-03: 정기결제 해지(`cancelSubscription`)는 접근 제한(팀 이용 차단)을 걸지 않음 — 2026-08 기준
@@ -231,9 +241,8 @@
 
 | 메서드 | 설명 |
 |--------|------|
-| `prepareJoinFeePayment` | 이니시스 일반결제창(PRO) 파라미터 생성. 금액은 서버가 `Team.joinFee`로 확정 |
-| `isJoinFeePaid` | PaymentRequest 기준 납부 여부 확인 |
-| `completeJoinFeePayment` | 승인 완료 후처리 — 캐시 사용내역 기록 + 가입 완료 판정 (`InicisPaymentServiceImpl`이 호출) |
+| `payJoinFee` | 보유 캐시에서 차감 + 가입 완료 판정. 금액은 서버가 `Team.joinFee`로 확정. 잔액 부족 시 `CashService`가 막음 |
+| `isJoinFeePaid` | CashTransaction(USE/TEAM_JOIN_FEE) 기준 납부 여부 확인 |
 
 ### `TeamMembershipCompletionService` (공통 가입 확정 판정)
 

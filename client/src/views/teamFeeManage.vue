@@ -23,8 +23,11 @@
           <div class="fee-steps">
             <div v-if="status.pendingJoinFee" class="fee-step">
               <div class="fee-step-info">
-                <span class="fee-step-label">가입비 (1회)</span>
+                <span class="fee-step-label">가입비 (1회, 캐시 차감)</span>
                 <span class="fee-step-amount">{{ formatCurrency(status.pendingJoinFee) }}원</span>
+                <span v-if="status.joinFeeRequired" class="fee-step-balance">
+                  보유 캐시 {{ formatCurrency(balance) }}원
+                </span>
               </div>
               <span v-if="!status.joinFeeRequired" class="fee-step-done">결제완료</span>
               <button
@@ -33,7 +36,7 @@
                 :disabled="isPayingJoinFee"
                 @click="payJoinFee"
               >
-                {{ isPayingJoinFee ? '처리 중...' : '결제하기' }}
+                {{ isPayingJoinFee ? '처리 중...' : '캐시로 결제' }}
               </button>
             </div>
 
@@ -115,13 +118,11 @@
 
 <script lang="ts">
 import { Vue, Component } from 'vue-property-decorator';
-import $ from 'jquery';
-import { UserModule } from '@/store/modules/user';
-import { isNativeApp, isIOS, APP_SCHEME } from '@/utils/nativeApp';
+import { getWallet } from '@/api/cash';
 import {
   getMyFeeStatus,
   cancelSubscription,
-  prepareJoinFeePayment,
+  payJoinFee,
   chargeFirstMonth,
   TeamFeeStatusResponse,
 } from '@/api/teamFee';
@@ -137,6 +138,8 @@ export default class TeamFeeManage extends Vue {
   private isPayingJoinFee = false;
 
   private isChargingFirst = false;
+
+  private balance = 0;
 
   private status: TeamFeeStatusResponse = {
     paymentPending: false,
@@ -159,14 +162,7 @@ export default class TeamFeeManage extends Vue {
   };
 
   async created(): Promise<void> {
-    // 가입비 결제 팝업이 닫히면서 이 페이지로 결과를 쿼리로 붙여 돌려보냄
-    const { success, message } = this.$route.query;
-    if (success === 'true') {
-      this.$message.success('가입비 결제가 완료되었습니다.');
-    } else if (success === 'false') {
-      this.$message.error(decodeURIComponent(String(message || '')) || '가입비 결제에 실패했습니다.');
-    }
-    await this.loadStatus();
+    await Promise.all([this.loadStatus(), this.loadBalance()]);
   }
 
   private async loadStatus(): Promise<void> {
@@ -178,6 +174,16 @@ export default class TeamFeeManage extends Vue {
       this.$message.error('정기결제 정보를 불러오지 못했습니다.');
     } finally {
       this.isLoading = false;
+    }
+  }
+
+  // 가입비가 캐시 차감이라, 결제 버튼을 누르기 전에 부족 여부를 미리 알려주려면 잔액이 필요하다
+  private async loadBalance(): Promise<void> {
+    try {
+      const res = await getWallet();
+      this.balance = res.data?.balance || 0;
+    } catch (error) {
+      this.balance = 0;
     }
   }
 
@@ -215,55 +221,44 @@ export default class TeamFeeManage extends Vue {
     }
   }
 
-  // 가입비는 정기결제가 아니라 캐시 충전과 동일한 이니시스 일반결제창(PRO)으로 결제함.
-  // INIPayPro_v2.js가 전역 jQuery를 요구하므로 SDK 로드 전에 노출 (cashCharge.vue와 동일한 이유).
-  private loadInicisScript(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      if ((window as any).INIPayPro) {
-        resolve();
-        return;
-      }
-      (window as any).$ = $;
-      (window as any).jQuery = $;
-      const script = document.createElement('script');
-      script.src = 'https://paypro.inicis.com/std/payment/js/INIPayPro_v2.js';
-      script.charset = 'UTF-8';
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('이니시스 SDK 로드 실패'));
-      document.head.appendChild(script);
-    });
-  }
-
+  // 가입비는 보유 캐시에서 차감 — 결제창을 띄우지 않고 요청 한 번으로 끝난다.
+  // (월 회비만 카드 정기결제. 2026-09에 일반결제창 → 캐시 차감으로 전환)
   private async payJoinFee(): Promise<void> {
     if (!this.status.pendingTeamUid) return;
+
+    const fee = this.status.pendingJoinFee || 0;
+    if (this.balance < fee) {
+      this.promptCharge(fee - this.balance);
+      return;
+    }
+
     this.isPayingJoinFee = true;
     try {
-      const res = await prepareJoinFeePayment({ teamUid: this.status.pendingTeamUid });
-      await this.loadInicisScript();
-
-      // P_DEVICE_TYPE을 넘기지 않는 이유는 cashCharge.vue 주석 참고 — SDK가 UA로 판별하게 둬야
-      // PC에서 모바일 결제창이 떠 카드사 앱카드 인증을 요구하는 2141 오류를 피할 수 있음.
-      const obj = {
-        ...res.data,
-        P_PAY_TYPE: 'CARD',
-        P_IDCCODE: 'Y',
-        P_UNAME: UserModule.infoName || '구매자',
-        P_NOTI: '',
-        P_CHARSET: 'UTF-8',
-      };
-
-      // iOS 앱카드 결제 후 우리 앱으로 복귀시키기 위한 콜백 스킴 — 네이티브 앱(웹뷰) 안에서 iOS로
-      // 결제할 때만 필요(manual.inicis.com/pay/pro.html 웹뷰 연동 참고사항, iOS 전용 요구사항).
-      if (isIOS() && isNativeApp()) {
-        (obj as any).P_RESERVED = `app_scheme=${APP_SCHEME}://`;
-      }
-
-      (window as any).INIPayPro.requestPayment(obj);
+      await payJoinFee({ teamUid: this.status.pendingTeamUid });
+      this.$message.success('가입비 결제가 완료되었습니다.');
+      await Promise.all([this.loadStatus(), this.loadBalance()]);
     } catch (error: any) {
-      const msg = error?.response?.data?.message || error?.message || '가입비 결제 요청에 실패했습니다.';
-      this.$message.error(msg);
+      const msg = error?.response?.data?.message || '가입비 결제에 실패했습니다.';
+      // 화면에 표시된 잔액이 낡았을 수 있어 서버가 뒤늦게 막는 경우도 충전 안내로 이어준다
+      if (msg.includes('잔액이 부족')) {
+        await this.loadBalance();
+        this.promptCharge(Math.max(fee - this.balance, 0));
+      } else {
+        this.$message.error(msg);
+      }
+    } finally {
       this.isPayingJoinFee = false;
     }
+  }
+
+  private promptCharge(shortfall: number): void {
+    this.$confirm(
+      `캐시가 ${this.formatCurrency(shortfall)}원 부족합니다. 충전하시겠습니까?`,
+      '캐시 부족',
+      { confirmButtonText: '충전하러 가기', cancelButtonText: '취소', type: 'warning' },
+    )
+      .then(() => this.$router.push({ name: 'CashCharge' }))
+      .catch(() => { /* 사용자가 취소 — 아무것도 하지 않음 */ });
   }
 
   private handleCancel(): void {
@@ -422,6 +417,12 @@ export default class TeamFeeManage extends Vue {
   font-size: 16px;
   font-weight: 700;
   color: #222;
+}
+
+.fee-step-balance {
+  font-size: 11px;
+  color: #8a8fa3;
+  margin-top: 2px;
 }
 
 .fee-step-button {

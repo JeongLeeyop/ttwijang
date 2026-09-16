@@ -18,7 +18,10 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
     Page<Settlement> findAllByOrderByCreatedDateDesc(Pageable pageable);
 
     /**
-     * 월별 팀별 정산 집계 — 매치 참가비(경기 완료 후 N일 경과한 건) + 월 회비 정기결제(PAID) 합산
+     * 월별 팀별 정산 집계 — 정산 대상 3종 합산:
+     *  1. 매치 참가비 (캐시 USE/MATCH) — 경기 완료 후 N일 경과한 건만
+     *  2. 월 회비 정기결제 (team_fee_payment PAID) — 유예 없음
+     *  3. 팀 가입비 (캐시 USE/TEAM_JOIN_FEE) — 유예 없음, 2026-09 추가
      */
     @Query(nativeQuery = true, value =
         "SELECT combined.teamUid AS teamUid, t.name AS teamName, " +
@@ -35,6 +38,11 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
         "  SELECT tfp.team_uid AS teamUid, tfp.amount AS amount, tfp.paid_date AS createdDate " +
         "  FROM team_fee_payment tfp " +
         "  WHERE tfp.status = 'PAID'" +
+        "  UNION ALL " +
+        // 가입비는 캐시 차감이라 reference_uid에 teamUid가 그대로 들어있음(매치처럼 중간 조인 불필요)
+        "  SELECT ct.reference_uid AS teamUid, ct.amount AS amount, ct.created_date AS createdDate " +
+        "  FROM cash_transaction ct " +
+        "  WHERE ct.type = 'USE' AND ct.reference_type = 'TEAM_JOIN_FEE'" +
         ") combined " +
         "JOIN team t ON combined.teamUid = t.uid " +
         "WHERE DATE_FORMAT(combined.createdDate, '%Y-%m') = :period " +
@@ -42,7 +50,8 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
     List<Object[]> getMonthlyRawSummary(@Param("period") String period, @Param("days") int days);
 
     /**
-     * 월별 특정 팀 건별 내역 (모달용) — 매치 참가비 + 월 회비 정기결제 합산, N일 경과 필터 포함
+     * 월별 특정 팀 건별 내역 (모달용) — 매치 참가비 + 월 회비 + 가입비 합산, N일 경과 필터 포함.
+     * 매치가 아닌 항목은 stadiumName 자리에 항목명('월 회비'/'가입비')을 넣어 화면에서 구분한다.
      */
     @Query(nativeQuery = true, value =
         "SELECT t.name AS teamName, fm.stadium_name AS stadiumName, " +
@@ -69,6 +78,17 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
         "WHERE tfp.status = 'PAID' " +
         "  AND tfp.team_uid = :teamUid " +
         "  AND DATE_FORMAT(tfp.paid_date, '%Y-%m') = :period " +
+        "UNION ALL " +
+        "SELECT t.name AS teamName, '가입비' AS stadiumName, " +
+        "  DATE_FORMAT(ct.created_date, '%Y-%m-%d') AS matchDate, " +
+        "  u.actual_name AS userName, " +
+        "  ct.amount AS amount, ct.created_date AS createdDate " +
+        "FROM cash_transaction ct " +
+        "JOIN team t ON ct.reference_uid = t.uid " +
+        "LEFT JOIN user u ON ct.user_uid = u.uid " +
+        "WHERE ct.type = 'USE' AND ct.reference_type = 'TEAM_JOIN_FEE' " +
+        "  AND ct.reference_uid = :teamUid " +
+        "  AND DATE_FORMAT(ct.created_date, '%Y-%m') = :period " +
         "ORDER BY createdDate DESC")
     List<Object[]> getModalItemsRaw(
         @Param("teamUid") String teamUid,
@@ -102,6 +122,16 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
         "  WHERE tfp.status = 'PAID' " +
         "    AND (:teamName IS NULL OR t.name LIKE CONCAT('%', :teamName, '%')) " +
         "    AND tfp.paid_date BETWEEN :startDate AND :endDate " +
+        "  UNION ALL " +
+        "  SELECT t.name AS teamName, '가입비' AS stadiumName, " +
+        "    DATE_FORMAT(ct.created_date, '%Y-%m-%d') AS matchDate, " +
+        "    u.actual_name AS userName, ct.amount AS amount, ct.created_date AS createdDate " +
+        "  FROM cash_transaction ct " +
+        "  JOIN team t ON ct.reference_uid = t.uid " +
+        "  LEFT JOIN user u ON ct.user_uid = u.uid " +
+        "  WHERE ct.type = 'USE' AND ct.reference_type = 'TEAM_JOIN_FEE' " +
+        "    AND (:teamName IS NULL OR t.name LIKE CONCAT('%', :teamName, '%')) " +
+        "    AND ct.created_date BETWEEN :startDate AND :endDate " +
         ") combined " +
         "ORDER BY createdDate DESC",
         countQuery =
@@ -122,6 +152,13 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
         "  WHERE tfp.status = 'PAID' " +
         "    AND (:teamName IS NULL OR t.name LIKE CONCAT('%', :teamName, '%')) " +
         "    AND tfp.paid_date BETWEEN :startDate AND :endDate " +
+        "  UNION ALL " +
+        "  SELECT ct.uid AS uid " +
+        "  FROM cash_transaction ct " +
+        "  JOIN team t ON ct.reference_uid = t.uid " +
+        "  WHERE ct.type = 'USE' AND ct.reference_type = 'TEAM_JOIN_FEE' " +
+        "    AND (:teamName IS NULL OR t.name LIKE CONCAT('%', :teamName, '%')) " +
+        "    AND ct.created_date BETWEEN :startDate AND :endDate " +
         ") combined")
     Page<Object[]> getDetailItemsRaw(
         @Param("teamName") String teamName,

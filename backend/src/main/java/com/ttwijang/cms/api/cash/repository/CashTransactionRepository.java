@@ -33,6 +33,14 @@ public interface CashTransactionRepository extends JpaRepository<CashTransaction
     List<CashTransaction> findByReferenceUidAndReferenceTypeAndType(
             String referenceUid, String referenceType, CashTransaction.TransactionType type);
 
+    /**
+     * 특정 사용자가 특정 대상에 대해 캐시를 쓴 적이 있는지.
+     * 팀 가입비 납부 여부 판정에 사용 — 별도 테이블 없이 이 거래 기록을 단일 원천으로 본다
+     * (userUid + USE + 'TEAM_JOIN_FEE' + teamUid).
+     */
+    boolean existsByUserUidAndTypeAndReferenceTypeAndReferenceUid(
+            String userUid, CashTransaction.TransactionType type, String referenceType, String referenceUid);
+
     Page<CashTransaction> findByUserUid(String userUid, Pageable pageable);
 
     // ── 소멸 관리(lot) 관련 ──

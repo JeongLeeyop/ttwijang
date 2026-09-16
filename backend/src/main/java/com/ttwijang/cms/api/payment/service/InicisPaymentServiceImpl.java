@@ -10,7 +10,6 @@ import org.springframework.web.reactive.function.client.WebClient;
 import com.ttwijang.cms.api.cash.dto.CashDto;
 import com.ttwijang.cms.api.cash.service.CashService;
 import com.ttwijang.cms.api.payment.repository.PaymentRequestRepository;
-import com.ttwijang.cms.api.teamfee.service.TeamJoinFeeService;
 import com.ttwijang.cms.entity.PaymentRequest;
 
 import lombok.RequiredArgsConstructor;
@@ -31,7 +30,6 @@ class InicisPaymentServiceImpl implements PaymentGatewayService {
     private final WebClient webClient = WebClient.builder().build();
     private final PaymentRequestRepository paymentRequestRepository;
     private final CashService cashService;
-    private final TeamJoinFeeService teamJoinFeeService;
 
     @Override
     public void confirmPayment(Map<String, String> callbackParams) throws Exception {
@@ -65,11 +63,8 @@ class InicisPaymentServiceImpl implements PaymentGatewayService {
         // 승인거래번호(P_APPL_TID) — 환불 시 tid로 재사용됨
         String tid = applResult.get("P_APPL_TID");
 
-        if (paymentRequest.getPurpose() == PaymentRequest.PaymentPurpose.TEAM_JOIN_FEE) {
-            teamJoinFeeService.completeJoinFeePayment(paymentRequest, tid);
-            return;
-        }
-
+        // 가입비는 2026-09부터 캐시 차감으로 바뀌어 이 경로로 오지 않음(teamfee/CLAUDE.md 참고).
+        // PG를 타는 결제는 이제 캐시 충전뿐이다.
         CashDto.ChargeRequest chargeRequest = CashDto.ChargeRequest.builder()
                 .amount(amount)
                 .paymentMethod("CARD")

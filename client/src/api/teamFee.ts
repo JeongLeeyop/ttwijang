@@ -50,22 +50,12 @@ export function prepareBillingAuth(data: PrepareBillingAuthRequest) {
   });
 }
 
-// 가입비는 정기결제(빌링)가 아니라 이니시스 일반결제창(PRO)으로 결제 — 응답은 P_ 접두사 파라미터
-export interface PrepareJoinFeeResponse {
-  P_MID: string
-  P_OID: string
-  P_AMT: string
-  P_GOODS: string
-  P_TIMESTAMP: string
-  P_CHKFAKE: string
-  P_NEXT_URL: string
-  P_NOTI_URL: string
-  P_CLOSE_URL: string
-}
-
-export function prepareJoinFeePayment(data: PrepareBillingAuthRequest) {
+// 가입비는 보유 캐시에서 차감 — 결제창 없이 이 요청 한 번으로 끝난다.
+// (월 회비만 카드 정기결제. 2026-09에 가입비를 일반결제창 → 캐시 차감으로 전환)
+// 잔액이 부족하면 서버가 400 "잔액이 부족합니다"로 응답한다.
+export function payJoinFee(data: PrepareBillingAuthRequest) {
   return request({
-    url: '/team-fee/join-fee/prepare',
+    url: '/team-fee/join-fee/pay',
     method: 'post',
     data,
   });

@@ -93,7 +93,12 @@ public class PaymentController {
         }
     }
 
-    /** 결제 용도에 따라 돌아갈 결과 페이지가 다름 */
+    /**
+     * 결제 용도에 따라 돌아갈 결과 페이지가 다름.
+     *
+     * 가입비는 2026-09부터 캐시 차감으로 바뀌어 PG를 타지 않으므로, 실제로는 캐시 충전 경로만
+     * 남았다. 분기는 TEAM_JOIN_FEE로 생성된 옛 PaymentRequest가 뒤늦게 콜백될 가능성에 대비해 둔다.
+     */
     private String resultUrlFor(PaymentRequest request) {
         if (request != null && request.getPurpose() == PaymentRequest.PaymentPurpose.TEAM_JOIN_FEE) {
             return joinFeeResultUrl;

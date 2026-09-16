@@ -233,8 +233,11 @@ export default class CashHistory extends Vue {
   }
 
   /**
-   * 지갑 잔액과 무관한 기록성 거래 — 팀 회비는 캐시가 아니라 카드로 직접 결제되므로
+   * 지갑 잔액과 무관한 기록성 거래 — 팀 월 회비는 캐시가 아니라 카드로 직접 청구되므로
    * 잔액이 변하지 않는다. +/- 를 붙이면 잔액이 바뀐 것처럼 보여 오해를 준다.
+   *
+   * 가입비(TEAM_JOIN_FEE)는 2026-09부터 캐시 차감이라 여기 해당하지 않음 — USE로 기록되어
+   * 정상적으로 '-'(차감)로 표시된다. 이 타입은 그 전에 카드로 결제된 과거 데이터에만 남아있다.
    */
   private isNeutral(item: Transaction): boolean {
     return item.transactionType === 'TEAM_FEE' || item.transactionType === 'TEAM_JOIN_FEE';

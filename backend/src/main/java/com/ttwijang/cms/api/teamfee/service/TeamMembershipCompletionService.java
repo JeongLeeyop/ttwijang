@@ -3,14 +3,14 @@ package com.ttwijang.cms.api.teamfee.service;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ttwijang.cms.api.cash.repository.CashTransactionRepository;
 import com.ttwijang.cms.api.notification.service.NotificationService;
-import com.ttwijang.cms.api.payment.repository.PaymentRequestRepository;
 import com.ttwijang.cms.api.team.repository.TeamMemberRepository;
 import com.ttwijang.cms.api.team.repository.TeamRepository;
 import com.ttwijang.cms.api.teamfee.repository.TeamFeeSubscriptionRepository;
 import com.ttwijang.cms.config.FeatureFlags;
+import com.ttwijang.cms.entity.CashTransaction;
 import com.ttwijang.cms.entity.Notification;
-import com.ttwijang.cms.entity.PaymentRequest;
 import com.ttwijang.cms.entity.Team;
 import com.ttwijang.cms.entity.TeamFeeSubscription;
 import com.ttwijang.cms.entity.TeamMember;
@@ -23,7 +23,7 @@ import lombok.extern.slf4j.Slf4j;
  * PAYMENT_PENDING → APPROVED로 전환해야 함. 가입비 결제 완료 시점과 정기결제 등록 완료 시점
  * 어느 쪽이 먼저 끝날지 알 수 없으므로, 양쪽이 공통으로 호출하는 판정 로직을 여기에 둠.
  *
- * 가입비 납부 여부를 TeamJoinFeeService가 아니라 PaymentRequestRepository로 직접 확인하는 이유는
+ * 가입비 납부 여부를 TeamJoinFeeService가 아니라 CashTransactionRepository로 직접 확인하는 이유는
  * TeamJoinFeeService가 이 서비스를 주입받기 때문(순환 참조 방지).
  */
 @Slf4j
@@ -34,7 +34,7 @@ public class TeamMembershipCompletionService {
     private final TeamRepository teamRepository;
     private final TeamMemberRepository teamMemberRepository;
     private final TeamFeeSubscriptionRepository subscriptionRepository;
-    private final PaymentRequestRepository paymentRequestRepository;
+    private final CashTransactionRepository cashTransactionRepository;
     private final NotificationService notificationService;
     private final FeatureFlags featureFlags;
 
@@ -87,8 +87,9 @@ public class TeamMembershipCompletionService {
         if (team.getJoinFee() == null || team.getJoinFee() <= 0) {
             return false;
         }
-        return !paymentRequestRepository.existsByUserUidAndPurposeAndReferenceUidAndStatus(
-                userUid, PaymentRequest.PaymentPurpose.TEAM_JOIN_FEE, team.getUid(), 1);
+        return !cashTransactionRepository.existsByUserUidAndTypeAndReferenceTypeAndReferenceUid(
+                userUid, CashTransaction.TransactionType.USE,
+                TeamJoinFeeService.REFERENCE_TYPE, team.getUid());
     }
 
     /** 월 회비가 설정된 팀인데 아직 정기결제 등록 전이면 true */

@@ -95,7 +95,19 @@ public class CashTransaction implements Serializable {
     private User user;
 
     public enum TransactionType {
-        CHARGE, USE, REFUND, EARN, CANCEL, TEAM_FEE, TEAM_JOIN_FEE, EXPIRE
+        CHARGE, USE, REFUND, EARN, CANCEL,
+        /**
+         * 팀 월 회비 — 카드로 직접 청구되므로 지갑 잔액과 무관한 **기록성 엔트리**.
+         * 잔액 계산 로직에서 합산하면 안 됨.
+         */
+        TEAM_FEE,
+        /**
+         * @deprecated 2026-09부터 가입비는 보유 캐시에서 차감되므로 `USE`(referenceType='TEAM_JOIN_FEE')로
+         *             기록된다. 이 타입으로는 더 이상 새 거래가 생기지 않는다 — 과거 데이터 호환용으로만 남김.
+         */
+        @Deprecated
+        TEAM_JOIN_FEE,
+        EXPIRE
     }
 
     public enum TransactionStatus {
