@@ -162,3 +162,31 @@ ALTER TABLE ttwijang.team_fee_subscription
 
 > 기존 데이터 보정은 필요 없음 — 이미 있는 구독은 전부 첫 청구까지 끝난 건이라 `ACTIVE`/`CANCELLED`가
 > 맞다. `PENDING`은 이 변경 이후에 새로 등록되는 건에만 생긴다.
+
+---
+
+## 2026-09-16 — 정산 자동이체(Toss 페이아웃) 제거 → 정산서 자동 생성으로 의미 변경
+
+PG를 KG이니시스로 옮기면서 Toss 페이아웃 자동이체를 제거했다. **이니시스는 수납 PG라 지급대행을
+제공하지 않고**, Toss 페이아웃은 Enterprise 계약이 필요한데다 `toss.secret-key`가 테스트 키라
+실제로 동작한 적도 없다. 지급은 관리자가 은행에서 직접 이체하고 완료 처리하는 방식으로 일원화.
+
+그래서 `settlement_config.use_toss_payout` 컬럼의 의미가 바뀌었다:
+- 이전: ON이면 매월 N일에 Toss API로 **자동 이체 + 완료 처리**
+- 이후: ON이면 매월 N일에 전월 **정산서를 '대기(PENDING)'로 생성만** 함. 이체·완료는 수동.
+  (돈을 보내지도 않고 COMPLETED로 찍으면 지급된 적 없는 정산이 완료로 남으므로 자동 완료는 제거)
+
+```sql
+ALTER TABLE ttwijang.settlement_config
+  CHANGE COLUMN use_toss_payout auto_settle_enabled TINYINT(1) NOT NULL
+  COMMENT 'ON이면 매월 auto_settle_day일에 전월 정산서를 PENDING으로 자동 생성 (이체/완료는 수동)';
+
+-- 자동 정산일 기본값 조정: 이니시스 가맹점 정산금 입금일이 매월 8일이라 그 전에 팀 지급 작업이
+-- 뜨면 이체할 재원이 없다. 기존 값이 8일 이전이면 10일로 옮긴다.
+UPDATE ttwijang.settlement_config
+   SET auto_settle_day = 10
+ WHERE auto_settle_day IS NULL OR auto_settle_day < 10;
+```
+
+> 컬럼명을 안 바꾸고 두면 코드(`autoSettleEnabled`)와 스키마(`use_toss_payout`)가 어긋나 매핑
+> 오류가 난다. **이 ALTER는 반드시 실행해야 함**(앞선 항목들과 달리 선택 사항이 아님).

@@ -3,7 +3,7 @@
     <div class="user-title">
       <div class="tl__box">
         <p class="tl">정산 관리</p>
-        <p class="usernumber">매치 참가비를 팀 운영자 계좌로 정산합니다</p>
+        <p class="usernumber">매치 참가비 · 팀 월회비 · 팀 가입비를 팀 운영자 계좌로 정산합니다 (리그 참여비는 본사 수익으로 정산 대상이 아닙니다)</p>
       </div>
     </div>
 
@@ -22,7 +22,7 @@
             조회
           </el-button>
           <span v-if="settlementDays" style="margin-left:16px;color:#909399;font-size:13px">
-            경기 완료 후 {{ settlementDays }}일 경과한 건만 집계됩니다
+            매치 참가비는 경기 완료 후 {{ settlementDays }}일 경과한 건만 집계 / 월회비 · 가입비는 결제 즉시 집계
           </span>
         </div>
 
@@ -104,8 +104,8 @@
             <template slot-scope="scope">{{ scope.row.createdDate | parseDate }}</template>
           </el-table-column>
           <el-table-column label="팀명" prop="teamName" width="130" />
-          <el-table-column label="경기장" prop="stadiumName" min-width="150" show-overflow-tooltip />
-          <el-table-column label="매치일" prop="matchDate" width="110" align="center" />
+          <el-table-column label="항목 / 경기장" prop="stadiumName" min-width="150" show-overflow-tooltip />
+          <el-table-column label="매치일 / 결제일" prop="matchDate" width="120" align="center" />
           <el-table-column label="결제자" prop="userName" width="110" />
           <el-table-column label="금액" width="110" align="right">
             <template slot-scope="scope">{{ Number(scope.row.amount).toLocaleString() }}원</template>
@@ -184,19 +184,19 @@
               </span>
             </el-form-item>
 
-            <el-form-item label="Toss 월별 자동이체">
+            <el-form-item label="월별 정산서 자동 생성">
               <el-switch
-                v-model="configForm.useTossPayout"
+                v-model="configForm.autoSettleEnabled"
                 active-text="사용"
-                inactive-text="수동"
+                inactive-text="미사용"
               />
               <div style="margin-top:4px;color:#909399;font-size:12px">
-                OFF: 관리자가 직접 이체 후 완료 처리<br>
-                ON: 매월 지정일 오전 2시에 전월 정산을 Toss API로 자동 이체 (Enterprise 계약 필요)
+                ON: 매월 지정일 오전 2시에 전월 정산서를 '대기' 상태로 만들어 둡니다.<br>
+                이체는 자동으로 되지 않습니다 — 은행에서 직접 이체한 뒤 '정산 완료 처리'를 눌러주세요.
               </div>
             </el-form-item>
 
-            <el-form-item label="자동 이체 실행 일" v-if="configForm.useTossPayout">
+            <el-form-item label="정산서 생성 일" v-if="configForm.autoSettleEnabled">
               <el-input-number
                 v-model="configForm.autoSettleDay"
                 :min="1"
@@ -205,8 +205,15 @@
                 style="width:120px"
               />
               <span style="margin-left:8px;color:#909399;font-size:12px">
-                매월 {{ configForm.autoSettleDay }}일에 전월 정산 자동 실행 (최대 28일)
+                매월 {{ configForm.autoSettleDay }}일 (최대 28일)
               </span>
+              <el-alert
+                type="warning"
+                :closable="false"
+                style="margin-top:8px"
+                title="KG이니시스 정산금 입금일(매월 8일) 이후로 잡아주세요"
+                description="본사 계좌에 정산금이 들어오기 전에 팀 지급 작업이 뜨면 이체할 재원이 없습니다."
+              />
             </el-form-item>
 
             <el-form-item label="안내문">
@@ -241,8 +248,8 @@
           <el-table-column label="결제일시" width="155">
             <template slot-scope="scope">{{ scope.row.createdDate | parseDate }}</template>
           </el-table-column>
-          <el-table-column label="경기장" prop="stadiumName" min-width="140" show-overflow-tooltip />
-          <el-table-column label="매치일" prop="matchDate" width="100" align="center" />
+          <el-table-column label="항목 / 경기장" prop="stadiumName" min-width="140" show-overflow-tooltip />
+          <el-table-column label="매치일 / 결제일" prop="matchDate" width="110" align="center" />
           <el-table-column label="결제자" prop="userName" width="100" />
           <el-table-column label="금액" width="100" align="right">
             <template slot-scope="scope">{{ Number(scope.row.amount).toLocaleString() }}원</template>
@@ -292,7 +299,7 @@
           :disabled="!selectedRow || !selectedRow.bankAccount"
           @click="handleComplete"
         >
-          Toss 이체 실행
+          정산 완료 처리
         </el-button>
       </span>
     </el-dialog>
@@ -385,7 +392,7 @@ export default class SettlementIndex extends Vue {
   completing = false
 
   // 설정
-  configForm = { settlementDays: 3, useTossPayout: false, autoSettleDay: 1, description: '' }
+  configForm = { settlementDays: 3, autoSettleEnabled: false, autoSettleDay: 10, description: '' }
   configSaving = false
 
   created() {
@@ -409,7 +416,7 @@ export default class SettlementIndex extends Vue {
       this.settlementDays = d.settlementDays || 3;
       this.configForm = {
         settlementDays: d.settlementDays || 3,
-        useTossPayout: !!d.useTossPayout,
+        autoSettleEnabled: !!d.autoSettleEnabled,
         autoSettleDay: d.autoSettleDay || 1,
         description: d.description || '',
       };
@@ -535,7 +542,7 @@ export default class SettlementIndex extends Vue {
         uid = createRes.data.uid;
       }
       await completeSettlement(uid!, { adminNote: this.adminNote });
-      this.$message.success('Toss 계좌이체가 완료되었습니다');
+      this.$message.success('정산 완료로 처리했습니다');
       this.completeDialogVisible = false;
       this.fetchMonthlySummary();
       this.fetchHistory();

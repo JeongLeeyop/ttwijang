@@ -3,21 +3,14 @@ package com.ttwijang.cms.api.settlement.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Base64;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import com.ttwijang.cms.api.notification.service.NotificationService;
 import com.ttwijang.cms.api.settlement.dto.SettlementDto;
@@ -39,39 +32,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class SettlementService {
 
-    private static final String TOSS_PAYOUT_URL = "https://api.tosspayments.com/v1/payouts";
     private static final long CONFIG_ID = 1L;
     private static final int DEFAULT_SETTLEMENT_DAYS = 3;
+    // 이니시스 가맹점 정산금 입금일(매월 8일) 이후로 잡아야 이체할 재원이 있다
+    private static final int DEFAULT_AUTO_SETTLE_DAY = 10;
 
-    private static final Map<String, String> BANK_CODE_MAP = new HashMap<>();
-    static {
-        BANK_CODE_MAP.put("국민은행", "004");
-        BANK_CODE_MAP.put("기업은행", "003");
-        BANK_CODE_MAP.put("신한은행", "088");
-        BANK_CODE_MAP.put("우리은행", "020");
-        BANK_CODE_MAP.put("하나은행", "081");
-        BANK_CODE_MAP.put("농협은행", "011");
-        BANK_CODE_MAP.put("NH농협", "011");
-        BANK_CODE_MAP.put("SC제일은행", "023");
-        BANK_CODE_MAP.put("카카오뱅크", "090");
-        BANK_CODE_MAP.put("케이뱅크", "089");
-        BANK_CODE_MAP.put("토스뱅크", "092");
-        BANK_CODE_MAP.put("씨티은행", "027");
-        BANK_CODE_MAP.put("대구은행", "031");
-        BANK_CODE_MAP.put("부산은행", "032");
-        BANK_CODE_MAP.put("경남은행", "039");
-        BANK_CODE_MAP.put("광주은행", "034");
-        BANK_CODE_MAP.put("전북은행", "037");
-        BANK_CODE_MAP.put("제주은행", "035");
-        BANK_CODE_MAP.put("수협은행", "007");
-        BANK_CODE_MAP.put("우체국", "071");
-        BANK_CODE_MAP.put("산업은행", "002");
-    }
 
-    @Value("${toss.secret-key}")
-    private String tossSecretKey;
-
-    private final WebClient webClient = WebClient.builder().build();
     private final SettlementRepository settlementRepository;
     private final SettlementConfigRepository configRepository;
     private final TeamRepository teamRepository;
@@ -88,13 +54,13 @@ public class SettlementService {
                 .orElse(SettlementConfig.builder()
                         .id(CONFIG_ID)
                         .settlementDays(DEFAULT_SETTLEMENT_DAYS)
-                        .useTossPayout(false)
-                        .autoSettleDay(1)
+                        .autoSettleEnabled(false)
+                        .autoSettleDay(DEFAULT_AUTO_SETTLE_DAY)
                         .description("")
                         .build());
         return SettlementDto.ConfigResponse.builder()
                 .settlementDays(config.getSettlementDays())
-                .useTossPayout(config.getUseTossPayout())
+                .autoSettleEnabled(config.getAutoSettleEnabled())
                 .autoSettleDay(config.getAutoSettleDay())
                 .description(config.getDescription())
                 .build();
@@ -105,13 +71,13 @@ public class SettlementService {
         SettlementConfig config = configRepository.findById(CONFIG_ID)
                 .orElse(SettlementConfig.builder().id(CONFIG_ID).build());
         if (request.getSettlementDays() != null) config.setSettlementDays(request.getSettlementDays());
-        if (request.getUseTossPayout() != null) config.setUseTossPayout(request.getUseTossPayout());
+        if (request.getAutoSettleEnabled() != null) config.setAutoSettleEnabled(request.getAutoSettleEnabled());
         if (request.getAutoSettleDay() != null) config.setAutoSettleDay(request.getAutoSettleDay());
         if (request.getDescription() != null) config.setDescription(request.getDescription());
         config = configRepository.save(config);
         return SettlementDto.ConfigResponse.builder()
                 .settlementDays(config.getSettlementDays())
-                .useTossPayout(config.getUseTossPayout())
+                .autoSettleEnabled(config.getAutoSettleEnabled())
                 .autoSettleDay(config.getAutoSettleDay())
                 .description(config.getDescription())
                 .build();
@@ -182,7 +148,7 @@ public class SettlementService {
     }
 
     // ─────────────────────────────────────────────
-    // 정산 완료 처리 (Toss 페이아웃)
+    // 정산 완료 처리 (관리자가 은행에서 직접 이체 후 기록)
     // ─────────────────────────────────────────────
 
     @Transactional
@@ -217,18 +183,14 @@ public class SettlementService {
         Settlement settlement = settlementRepository.findById(uid)
                 .orElseThrow(() -> new IllegalArgumentException("정산 내역을 찾을 수 없습니다."));
 
-        // Toss 자동이체 설정 확인
-        boolean useToss = configRepository.findById(CONFIG_ID)
-                .map(c -> Boolean.TRUE.equals(c.getUseTossPayout()))
-                .orElse(false);
-
-        if (useToss) {
-            String holderName = resolveHolderName(settlement.getOwnerUid());
-            executeTossPayout(settlement, holderName);
-        } else {
-            log.info("[Settlement] 수동 정산 처리 — uid={}, amount={}",
-                    settlement.getUid(), settlement.getTotalAmount());
+        // 지급은 관리자가 은행에서 직접 이체한다 — 이 호출은 "이체를 마쳤다"는 기록일 뿐 돈을 보내지 않는다.
+        // (2026-09 이전에는 Toss 페이아웃 API로 실제 이체까지 했으나 제거함 — settlement/CLAUDE.md 참고)
+        if (settlement.getBankAccount() == null || settlement.getBankAccount().isEmpty()) {
+            throw new IllegalArgumentException("정산 계좌 정보가 없습니다. 팀 운영자가 환불 계좌를 등록해야 합니다.");
         }
+        log.info("[Settlement] 정산 완료 처리 — uid={}, team={}, amount={}, 계좌={} {}",
+                settlement.getUid(), settlement.getTeamName(), settlement.getTotalAmount(),
+                settlement.getBankName(), settlement.getBankAccount());
 
         settlement.setStatus(Settlement.SettlementStatus.COMPLETED);
         settlement.setSettledAt(LocalDateTime.now());
@@ -260,7 +222,7 @@ public class SettlementService {
     }
 
     // ─────────────────────────────────────────────
-    // 월별 자동 정산 스케줄러 (매일 오전 2시 실행)
+    // 월별 정산서 자동 생성 스케줄러 (매일 오전 2시 실행) — 생성만 하고 지급/완료는 수동
     // ─────────────────────────────────────────────
 
     @Scheduled(cron = "0 0 2 * * ?")
@@ -268,7 +230,7 @@ public class SettlementService {
     public void runAutoMonthlySettle() {
         SettlementConfig config = configRepository.findById(CONFIG_ID).orElse(null);
         if (config == null
-                || !Boolean.TRUE.equals(config.getUseTossPayout())
+                || !Boolean.TRUE.equals(config.getAutoSettleEnabled())
                 || config.getAutoSettleDay() == null) {
             return;
         }
@@ -280,7 +242,7 @@ public class SettlementService {
         String period = LocalDate.now().minusMonths(1)
                 .format(DateTimeFormatter.ofPattern("yyyy-MM"));
 
-        log.info("[AutoSettle] 월별 자동 정산 시작 — period={}", period);
+        log.info("[AutoSettle] 월별 정산서 생성 시작 — period={}", period);
 
         int days = config.getSettlementDays() != null ? config.getSettlementDays() : DEFAULT_SETTLEMENT_DAYS;
         List<Object[]> rows = settlementRepository.getMonthlyRawSummary(period, days);
@@ -311,38 +273,18 @@ public class SettlementService {
                             return settlementRepository.save(s);
                         });
 
-                // Toss 자동이체 설정 시 실제 이체
-                if (Boolean.TRUE.equals(config.getUseTossPayout())) {
-                    String holderName = resolveHolderName(settlement.getOwnerUid());
-                    executeTossPayout(settlement, holderName);
-                }
-
-                settlement.setStatus(Settlement.SettlementStatus.COMPLETED);
-                settlement.setSettledAt(LocalDateTime.now());
-                settlement.setAdminNote("월별 자동 정산");
-                settlementRepository.save(settlement);
-
-                // 팀 운영자 알림
-                if (settlement.getOwnerUid() != null) {
-                    notificationService.createNotification(
-                            settlement.getOwnerUid(),
-                            Notification.NotificationType.SYSTEM,
-                            "정산이 완료되었습니다",
-                            settlement.getTeamName() + " 팀의 " + period + " 정산이 완료되었습니다. "
-                                    + "금액: " + String.format("%,d", settlement.getTotalAmount()) + "원",
-                            settlement.getUid(),
-                            "SETTLEMENT",
-                            "/mypage"
-                    );
-                }
-
-                log.info("[AutoSettle] 완료 — teamUid={}, amount={}", teamUid, settlement.getTotalAmount());
+                // ⚠️ 여기서 COMPLETED로 찍으면 안 된다 — 지급은 관리자가 은행에서 직접 하므로,
+                // 자동으로 완료 처리하면 **돈을 보내지 않은 정산이 완료로 남는다.**
+                // 이 배치는 관리자가 처리할 정산서를 PENDING으로 만들어 두는 것까지만 한다.
+                // (팀 운영자 알림도 실제 이체가 끝난 completeSettlement에서만 발송)
+                log.info("[AutoSettle] 정산서 생성 — teamUid={}, amount={} (관리자 이체 대기)",
+                        teamUid, settlement.getTotalAmount());
             } catch (Exception e) {
-                log.error("[AutoSettle] 팀 정산 실패 — teamUid={}, error={}", teamUid, e.getMessage());
+                log.error("[AutoSettle] 정산서 생성 실패 — teamUid={}, error={}", teamUid, e.getMessage());
             }
         }
 
-        log.info("[AutoSettle] 월별 자동 정산 종료 — period={}, 처리팀수={}", period, rows.size());
+        log.info("[AutoSettle] 월별 정산서 생성 종료 — period={}, 처리팀수={}", period, rows.size());
     }
 
     // ─────────────────────────────────────────────
@@ -353,48 +295,6 @@ public class SettlementService {
         return configRepository.findById(CONFIG_ID)
                 .map(SettlementConfig::getSettlementDays)
                 .orElse(DEFAULT_SETTLEMENT_DAYS);
-    }
-
-    private String resolveHolderName(String ownerUid) {
-        if (ownerUid == null) return "팀 운영자";
-        return userRepository.findByUid(ownerUid)
-                .map(User::getActualName)
-                .filter(n -> n != null && !n.isEmpty())
-                .orElse("팀 운영자");
-    }
-
-    private void executeTossPayout(Settlement settlement, String holderName) {
-        if (settlement.getBankAccount() == null || settlement.getBankAccount().isEmpty()) {
-            throw new IllegalArgumentException("정산 계좌 정보가 없습니다. 팀 운영자가 환불 계좌를 등록해야 합니다.");
-        }
-
-        String bankCode = BANK_CODE_MAP.getOrDefault(settlement.getBankName(), settlement.getBankName());
-        String encodedKey = Base64.getEncoder().encodeToString((tossSecretKey + ":").getBytes());
-
-        Map<String, Object> body = new HashMap<>();
-        body.put("amount", settlement.getTotalAmount());
-        body.put("bankCode", bankCode);
-        body.put("accountNumber", settlement.getBankAccount().replaceAll("-", ""));
-        body.put("holderName", holderName);
-        body.put("payoutKey", "settlement-" + settlement.getUid()); // 멱등성 키
-
-        try {
-            webClient.post()
-                    .uri(TOSS_PAYOUT_URL)
-                    .header("Authorization", "Basic " + encodedKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .bodyValue(body)
-                    .retrieve()
-                    .bodyToMono(Map.class)
-                    .block();
-
-            log.info("[Settlement] Toss 페이아웃 성공 — uid={}, amount={}, bank={}",
-                    settlement.getUid(), settlement.getTotalAmount(), settlement.getBankName());
-
-        } catch (WebClientResponseException e) {
-            log.error("[Settlement] Toss 페이아웃 실패: {}", e.getResponseBodyAsString());
-            throw new IllegalStateException("Toss 계좌이체 실패: " + e.getResponseBodyAsString());
-        }
     }
 
     private SettlementDto.ItemResponse toItemResponse(Object[] row) {

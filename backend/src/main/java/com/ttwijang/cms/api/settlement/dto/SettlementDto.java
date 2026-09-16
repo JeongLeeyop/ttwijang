@@ -70,7 +70,7 @@ public class SettlementDto {
     @Schema(description = "정산 설정")
     public static class ConfigResponse {
         private Integer settlementDays;
-        private Boolean useTossPayout;
+        private Boolean autoSettleEnabled;
         private Integer autoSettleDay;
         private String description;
     }
@@ -82,7 +82,7 @@ public class SettlementDto {
     @Schema(description = "정산 설정 수정 요청")
     public static class ConfigUpdateRequest {
         private Integer settlementDays;
-        private Boolean useTossPayout;
+        private Boolean autoSettleEnabled;
         private Integer autoSettleDay;
         private String description;
     }

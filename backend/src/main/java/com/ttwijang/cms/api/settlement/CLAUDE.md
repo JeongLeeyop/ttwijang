@@ -35,14 +35,33 @@
 ⚠️ 가입비·월 회비는 유예가 없는데 **환불 정책은 7일 청약철회**를 고지하고 있다(`refundPolicy.vue`).
 자동 정산이 먼저 나가면 환불 시 회수가 번거로워진다. 유예를 두려면 **두 항목을 같이** 바꿀 것.
 
+## 지급은 수동 이체다 (2026-09)
+
+**이 시스템은 돈을 보내지 않는다.** 관리자가 은행에서 직접 이체한 뒤 "정산 완료 처리"를 눌러
+기록만 남긴다.
+
+2026-09 이전에는 Toss 페이아웃 API(`/v1/payouts`)로 자동 이체까지 했으나 제거함:
+- **KG이니시스는 수납 PG라 지급대행(페이아웃)을 제공하지 않는다.** PG를 이니시스로 옮겼다고
+  자동이체 수단이 생기는 게 아님.
+- Toss 페이아웃은 Enterprise 계약이 필요했고, `toss.secret-key`가 테스트 키라 실제로 동작한 적도 없음.
+
+`settlement_config.auto_settle_enabled`(옛 `use_toss_payout`)는 이제 **정산서 자동 생성** 플래그다 —
+ON이면 매월 `auto_settle_day`일 02:00에 전월 정산서를 `PENDING`으로 만들어 관리자 작업 목록을
+준비한다. ⚠️ **배치가 COMPLETED로 찍으면 안 된다** — 돈을 보내지도 않고 완료로 찍으면 지급된 적
+없는 정산이 완료로 남는다. 팀 운영자 알림도 실제 이체가 끝난 `completeSettlement`에서만 발송한다.
+
+`auto_settle_day` 기본값은 **10일** — 이니시스 가맹점 정산금 입금일이 매월 8일이라, 그 전에 팀 지급
+작업이 뜨면 본사 계좌에 이체할 재원이 없다.
+
 ## 주요 서비스 메서드 (`SettlementService`)
 
 | 메서드 | 설명 |
 |--------|------|
 | `getMonthlySummary` | 월별 팀별 집계 (정산 대상 3종 합산) |
 | `getModalItemsRaw` / `getDetailItemsRaw` | 건별 내역. 매치가 아닌 항목은 `stadiumName` 자리에 항목명('월 회비'/'가입비')을 넣어 구분 |
-| `createSettlement` / `completeSettlement` | 정산 생성·완료(Toss 페이아웃 또는 수동) |
-| `runAutoMonthlySettle` | 매일 02:00 월별 자동 정산 |
+| `createSettlement` | 정산서 생성(PENDING) |
+| `completeSettlement` | 관리자가 이체를 마친 뒤 완료로 기록 + 팀 운영자 알림 |
+| `runAutoMonthlySettle` | 매일 02:00 — 전월 정산서를 PENDING으로 생성만 함(이체·완료 안 함) |
 
 ## 쿼리 수정 시 검증 방법 (2026-09 실제로 쓴 방법)
 
@@ -58,7 +77,6 @@
 
 ## 미완성 기능 (TODO)
 
-- [ ] `settlement_config.auto_settle_day` 기본값이 1일인데 이니시스 정산금 입금은 8일 — 본사 계좌에
-  돈이 들어오기 전에 팀 지급이 나갈 수 있음. 8일 이후로 옮기는 것을 검토할 것.
+- [x] `auto_settle_day` 기본값을 1일 → 10일로 조정(이니시스 입금일 8일 이후). 2026-09 완료.
 - [ ] 게스트 참가비(`GUEST`)가 정산에서 빠져 있음 — 게스트는 팀 모집에 참여하며 돈을 내는데 그 돈이
   팀에 가지 않는다. 매치 참가비는 팀에 가므로 **의도한 차이인지 확인 필요**.
