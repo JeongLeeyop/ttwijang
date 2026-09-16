@@ -5,10 +5,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import javax.annotation.PostConstruct;
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -192,27 +196,59 @@ public class InicisBillingClient {
     }
 
     /**
-     * 빌키 발급 결과의 billkey를 실제 저장할 형태로 변환.
+     * 빌키 발급 결과의 billkey를 실제 저장할 형태로 변환 — URL 디코드 후 AES 복호화.
      *
-     * ⚠️ 검증 필요(2026-09): 문서에는 "AES256 암호화 후 UTF-8 URL Encode된 값, 복호화 하여 사용 필요"라고
-     * 적혀 있지만, 정작 공식 데모(demo/정기결제/INIbill_mo_return_new.jsp)는 billkey를 복호화 없이 그대로
-     * 출력함. 복호화가 필요하다면 어떤 키/IV/모드인지도 문서에 없고 "복호화샘플" 파일도 아직 못 받았음
-     * (추측하면 잘못된 빌키를 저장해 이후 청구가 전부 실패하므로 추측하지 않음).
+     * 문서: "billkey(40) — 발급된 빌링키(AES256 암호화+URL Encode), 복호화 하여 사용 필요".
+     * 복호화 방식은 문서에도 공식 데모(INIbill_mo_return_new.jsp는 복호화 없이 그대로 출력)에도
+     * 없어서, 2026-09-16에 실제 발급받은 암호문으로 후보를 대입해 확정했다:
      *
-     * 그래서 지금은 URL 디코드만 하고 그대로 저장함. 테스트 MID(INIBillTst)로
-     * "빌키 발급 → 청구"까지 한 번 돌려보면 판별됨:
-     *   - 청구 성공  → 복호화 불필요. 이 메서드 그대로 두면 됨.
-     *   - 빌키 오류  → 복호화 필요. 이니시스에 복호화샘플 요청 후 이 메서드에만 로직 추가.
+     *   AES/CBC/PKCS5Padding, key = INILite Key 원문 32바이트(=AES-256), IV = 16바이트 0
+     *
+     * 근거: (1) 결과가 정확히 40자 hex — 문서의 billkey 길이와 일치. (2) INILite 키를 쓴 후보들이
+     * 뒤 24자를 공유했는데, CBC에서 IV는 첫 블록에만 영향을 주므로 키가 맞다는 뜻이고, 0 IV일 때만
+     * 첫 블록까지 깨끗한 hex가 됨. (3) 키 길이 32바이트가 문서의 "AES256"과 맞아떨어짐.
+     *
+     * 복호화 전에는 청구가 [1195] "빌링 미등록 거래"로 실패했다(암호문을 빌키로 보냈으니 당연).
      */
     public String normalizeBillKey(String rawBillKey) {
         if (rawBillKey == null || rawBillKey.isBlank()) {
             throw new IllegalStateException("이니시스 응답에 빌키가 없습니다.");
         }
+
+        String decoded;
         try {
-            return URLDecoder.decode(rawBillKey, StandardCharsets.UTF_8);
+            decoded = URLDecoder.decode(rawBillKey, StandardCharsets.UTF_8);
         } catch (Exception e) {
-            // 이미 디코드된 값이면 그대로 사용
-            return rawBillKey;
+            decoded = rawBillKey; // 이미 디코드된 값
+        }
+
+        // 이니시스가 정책을 바꿔 평문을 그대로 주는 경우 대비 — 이미 빌키 형태면 복호화하지 않음
+        if (decoded.matches("[0-9a-fA-F]{40}")) {
+            return decoded;
+        }
+
+        return decryptBillKey(decoded);
+    }
+
+    private String decryptBillKey(String encrypted) {
+        String iniliteKey = testMode ? testIniliteKey : realIniliteKey;
+        try {
+            Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+            cipher.init(Cipher.DECRYPT_MODE,
+                    new SecretKeySpec(iniliteKey.getBytes(StandardCharsets.UTF_8), "AES"),
+                    new IvParameterSpec(new byte[16]));
+            String billKey = new String(
+                    cipher.doFinal(Base64.getDecoder().decode(encrypted)), StandardCharsets.UTF_8);
+
+            // 복호화가 조용히 실패해 쓰레기 값을 저장하면 이후 청구가 전부 [1195]로 죽는다.
+            // 형태가 어긋나면 저장 전에 여기서 막는 게 낫다.
+            if (!billKey.matches("[0-9a-fA-F]{40}")) {
+                throw new IllegalStateException("복호화 결과가 빌키 형식이 아닙니다(길이=" + billKey.length() + ")");
+            }
+            return billKey;
+        } catch (Exception e) {
+            log.error("[TeamFee] 빌키 복호화 실패 — testMode={}, 원인={}", testMode, e.getMessage());
+            throw new IllegalStateException("빌키 복호화에 실패했습니다.", e);
         }
     }
 

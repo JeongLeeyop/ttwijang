@@ -480,21 +480,28 @@ public class TeamFeeBillingService {
         String buyerEmail = user != null && user.getEmail() != null ? user.getEmail() : "noemail@ttwijang.kr";
         String buyerTel = user != null && user.getConcatNumber() != null ? user.getConcatNumber() : "01000000000";
 
+        // 같은 달에 두 번 청구를 시도하면(실패 후 재시도) row를 새로 만들면 안 된다 —
+        // findBySubscriptionUidAndPeriod가 단건 조회라 중복 row가 생기는 순간 이후 조회가 전부 터진다.
+        TeamFeePayment payment = paymentRepository
+                .findBySubscriptionUidAndPeriod(subscription.getUid(), period)
+                .orElseGet(() -> TeamFeePayment.builder()
+                        .subscriptionUid(subscription.getUid())
+                        .teamUid(subscription.getTeamUid())
+                        .userUid(subscription.getUserUid())
+                        .period(period)
+                        .build());
+        payment.setAmount(team.getMonthlyFee());
+
         try {
             String tid = inicisBillingClient.chargeBillingKey(
                     subscription.getBillingKey(), moid, team.getMonthlyFee(),
                     buyerName, buyerEmail, buyerTel, team.getName() + " 월 회비");
 
-            paymentRepository.save(TeamFeePayment.builder()
-                    .subscriptionUid(subscription.getUid())
-                    .teamUid(subscription.getTeamUid())
-                    .userUid(subscription.getUserUid())
-                    .amount(team.getMonthlyFee())
-                    .period(period)
-                    .status(TeamFeePayment.PaymentStatus.PAID)
-                    .tossPaymentKey(tid)
-                    .paidDate(LocalDateTime.now())
-                    .build());
+            payment.setStatus(TeamFeePayment.PaymentStatus.PAID);
+            payment.setTossPaymentKey(tid);
+            payment.setPaidDate(LocalDateTime.now());
+            payment.setFailReason(null);
+            paymentRepository.save(payment);
 
             cashService.recordTeamFeePayment(subscription.getUserUid(), team.getMonthlyFee(),
                     CashTransaction.TransactionType.TEAM_FEE,
@@ -505,15 +512,9 @@ public class TeamFeeBillingService {
         } catch (Exception e) {
             log.error("[TeamFee] 청구 실패 — subscriptionUid={}, error={}", subscription.getUid(), e.getMessage());
 
-            paymentRepository.save(TeamFeePayment.builder()
-                    .subscriptionUid(subscription.getUid())
-                    .teamUid(subscription.getTeamUid())
-                    .userUid(subscription.getUserUid())
-                    .amount(team.getMonthlyFee())
-                    .period(period)
-                    .status(TeamFeePayment.PaymentStatus.FAILED)
-                    .failReason(e.getMessage())
-                    .build());
+            payment.setStatus(TeamFeePayment.PaymentStatus.FAILED);
+            payment.setFailReason(e.getMessage());
+            paymentRepository.save(payment);
 
             cashService.recordTeamFeePayment(subscription.getUserUid(), team.getMonthlyFee(),
                     CashTransaction.TransactionType.TEAM_FEE,

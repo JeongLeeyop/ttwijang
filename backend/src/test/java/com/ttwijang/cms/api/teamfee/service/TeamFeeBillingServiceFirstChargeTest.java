@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -129,6 +130,28 @@ class TeamFeeBillingServiceFirstChargeTest {
 
         verify(inicisBillingClient, times(1))
                 .chargeBillingKey(anyString(), anyString(), anyInt(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("실패 후 재시도해도 같은 달 결제 이력 row를 새로 만들지 않는다")
+    void reusesPaymentRowOnRetryWithinSamePeriod() {
+        // findBySubscriptionUidAndPeriod가 단건(Optional) 조회라, 같은 달에 row가 둘 생기면
+        // 그 다음 조회부터 전부 터진다. 실패 후 재시도가 가능해졌으므로 반드시 갱신이어야 함.
+        TeamFeePayment existingFailure = TeamFeePayment.builder()
+                .subscriptionUid("sub-1").period(currentPeriod())
+                .status(TeamFeePayment.PaymentStatus.FAILED).failReason("카드 한도 초과").build();
+        when(paymentRepository.findBySubscriptionUidAndPeriod("sub-1", currentPeriod()))
+                .thenReturn(Optional.of(existingFailure));
+        when(inicisBillingClient.chargeBillingKey(anyString(), anyString(), anyInt(), any(), any(), any(), any()))
+                .thenReturn("tid-1");
+
+        service.chargeFirstMonth(USER_UID);
+
+        ArgumentCaptor<TeamFeePayment> saved = ArgumentCaptor.forClass(TeamFeePayment.class);
+        verify(paymentRepository).save(saved.capture());
+        assertThat(saved.getValue()).isSameAs(existingFailure);
+        assertThat(saved.getValue().getStatus()).isEqualTo(TeamFeePayment.PaymentStatus.PAID);
+        assertThat(saved.getValue().getFailReason()).isNull();
     }
 
     @Test
