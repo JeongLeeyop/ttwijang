@@ -52,6 +52,29 @@ class InicisBillingClientBillKeyTest {
         assertThat(client.normalizeBillKey(urlEncoded)).isEqualTo(EXPECTED);
     }
 
+    /**
+     * 암호문에 '+'가 들어있는 경우. 서블릿이 이미 디코드해 준 값을 또 URL 디코드하면 '+'가 공백이
+     * 되어 `Illegal base64 character 20`으로 죽는다 — 2026-09-16에 실제로 터진 버그.
+     * '+'가 없는 빌키에서는 재현되지 않아서 눈에 잘 안 띈다.
+     */
+    private static final String ENCRYPTED_WITH_PLUS =
+            "VZ5rYqpj8XncQk4TvlpbUoI3pVZnRTdHVR73LsE5HowUy9wV0gEf+IIeCi9GFIeu";
+    private static final String EXPECTED_FOR_PLUS = "8f8c1f1846340817aa51eb3d01faf489d55eadb2";
+
+    @Test
+    @DisplayName("'+'가 들어간 암호문을 이중 디코딩으로 깨뜨리지 않는다")
+    void doesNotCorruptPlusInBase64() {
+        assertThat(ENCRYPTED_WITH_PLUS).contains("+");
+        assertThat(client.normalizeBillKey(ENCRYPTED_WITH_PLUS)).isEqualTo(EXPECTED_FOR_PLUS);
+    }
+
+    @Test
+    @DisplayName("'+'가 이미 공백으로 깨진 채 와도 복구한다")
+    void repairsPlusAlreadyMangledToSpace() {
+        String mangled = ENCRYPTED_WITH_PLUS.replace('+', ' ');
+        assertThat(client.normalizeBillKey(mangled)).isEqualTo(EXPECTED_FOR_PLUS);
+    }
+
     @Test
     @DisplayName("이미 평문 빌키면 복호화하지 않고 그대로 쓴다")
     void passesThroughPlainBillKey() {

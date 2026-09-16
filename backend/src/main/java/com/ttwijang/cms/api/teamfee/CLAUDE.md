@@ -181,6 +181,12 @@
   회귀 방지 테스트: `InicisBillingClientBillKeyTest` (실제 암호문/기대값 그대로 고정).
   복호화 결과가 40자 hex가 아니면 **저장하지 않고 예외를 던짐** — 쓰레기 값을 저장하면 이후
   청구가 전부 [1195]로 죽어서 원인 찾기가 어려워지기 때문.
+
+  ⚠️ **빌키를 무조건 URL 디코드하면 안 됨.** returnUrl은 폼 POST라 서블릿 컨테이너가 이미 본문을
+  디코드해서 넘겨준다. 여기서 또 디코드하면 **base64의 `+`가 공백으로 바뀌어** 깨진다
+  (`Illegal base64 character 20`). 2026-09-16에 실제로 터졌고, **`+`가 없는 빌키에서는 재현되지 않아**
+  그 전 테스트는 멀쩡히 통과했었다. 그래서 `%`가 있을 때만 디코드하고(base64엔 `%`가 올 수 없음),
+  이미 공백으로 깨진 값은 `+`로 되돌린다.
 - [x] **빌키발급 hashData 인코딩 = HEX 확정(2026-09 실측)** — 테스트 MID(`INIBillTst`)와 실계약 MID
   양쪽으로 `inilitepay.inicis.com/pay/card/billing`에 직접 POST해서 확인함. hex는 정상 카드등록
   페이지(HTTP 200, `resultCode=SUCCESS`)가 뜨고, base64는 returnUrl로 즉시 되돌려보냄. 현재 구현(hex)이 맞음.

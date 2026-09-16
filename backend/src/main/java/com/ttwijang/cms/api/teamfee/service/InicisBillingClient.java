@@ -215,12 +215,7 @@ public class InicisBillingClient {
             throw new IllegalStateException("이니시스 응답에 빌키가 없습니다.");
         }
 
-        String decoded;
-        try {
-            decoded = URLDecoder.decode(rawBillKey, StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            decoded = rawBillKey; // 이미 디코드된 값
-        }
+        String decoded = urlDecodeIfNeeded(rawBillKey.trim());
 
         // 이니시스가 정책을 바꿔 평문을 그대로 주는 경우 대비 — 이미 빌키 형태면 복호화하지 않음
         if (decoded.matches("[0-9a-fA-F]{40}")) {
@@ -228,6 +223,27 @@ public class InicisBillingClient {
         }
 
         return decryptBillKey(decoded);
+    }
+
+    /**
+     * ⚠️ 무조건 URL 디코드하면 안 된다. returnUrl은 폼 POST라 서블릿 컨테이너가 이미 본문을
+     * 디코드해서 넘겨주는데, 여기서 또 디코드하면 **base64의 '+'가 공백으로 바뀌어** 빌키가 깨진다
+     * (`Illegal base64 character 20`). 2026-09-16에 실제로 터졌고, 그 전 빌키는 우연히 '+'가 없어서
+     * 통과했던 것 — '+'가 들어간 빌키에서만 재현되니 눈에 잘 안 띈다.
+     *
+     * base64에는 '%'가 절대 나오지 않으므로, '%'가 있으면 아직 인코딩된 상태로 보고 그때만 디코드한다.
+     */
+    private String urlDecodeIfNeeded(String value) {
+        if (value.indexOf('%') >= 0) {
+            try {
+                return URLDecoder.decode(value, StandardCharsets.UTF_8);
+            } catch (Exception e) {
+                return value;
+            }
+        }
+        // 어딘가에서 이미 '+'가 공백으로 바뀐 채 넘어온 경우의 복구.
+        // base64에 공백은 올 수 없으므로 여기 있는 공백은 '+'가 망가진 것뿐이다.
+        return value.indexOf(' ') >= 0 ? value.replace(' ', '+') : value;
     }
 
     private String decryptBillKey(String encrypted) {
