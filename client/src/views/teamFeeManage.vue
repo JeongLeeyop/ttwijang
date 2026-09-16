@@ -1,7 +1,7 @@
 <template>
   <div class="content team-fee-manage-page">
     <div class="header">
-      <button class="back-button" @click="$router.go(-1)">
+      <button class="back-button" @click="goBack">
         <i class="el-icon-arrow-left"></i>
       </button>
       <h1 class="header-title">정기결제 관리</h1>
@@ -183,6 +183,12 @@ export default class TeamFeeManage extends Vue {
 
   private formatCurrency(value: number | null): string {
     return (value || 0).toLocaleString('ko-KR');
+  }
+
+  // go(-1)을 쓰면 안 됨 — 이 화면은 결제 결과 페이지나 카드 등록 화면에서 넘어오는 경우가 많아
+  // 히스토리를 되돌리면 결제 흐름 안으로 다시 들어간다. 진입 경로와 무관하게 마이페이지로 보낸다.
+  private goBack(): void {
+    this.$router.push({ name: 'MyPage' });
   }
 
   private goRegister(teamUid: string | null): void {
