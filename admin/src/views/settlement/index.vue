@@ -168,7 +168,7 @@
       </el-tab-pane>
 
       <!-- 정산 설정 탭 -->
-      <el-tab-pane label="정산 설정" name="config">
+      <!-- <el-tab-pane label="정산 설정" name="config">
         <div style="max-width:520px;padding:8px 0">
           <el-form :model="configForm" label-width="180px" size="small">
             <el-form-item label="정산 대기 일수 (N일)">
@@ -229,7 +229,7 @@
             </el-form-item>
           </el-form>
         </div>
-      </el-tab-pane>
+      </el-tab-pane> -->
     </el-tabs>
 
     <!-- 건별 상세 모달 -->

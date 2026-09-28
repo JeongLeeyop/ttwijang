@@ -47,7 +47,10 @@
             class="transaction-item"
           >
             <div class="transaction-info">
-              <span class="transaction-desc">{{ item.description || getTypeLabel(item.transactionType) }}</span>
+              <span class="transaction-desc">
+                {{ item.description || getTypeLabel(item.transactionType) }}
+                <span v-if="isFailed(item)" class="transaction-failed-tag">결제 실패</span>
+              </span>
               <span class="transaction-date">{{ formatDate(item.createdDate) }}</span>
             </div>
             <div :class="['transaction-amount', getAmountClass(item)]">
@@ -102,24 +105,27 @@ export default class CashHistory extends Vue {
 
   private hasMore = false;
 
+  /**
+   * 잔액 변동 방향으로 나눈다 — 거래 타입으로 나누면 새 타입이 생길 때마다 어느 탭에도 안 잡히는
+   * 항목이 생긴다. 실제로 REFUND(환불)·EXPIRE(소멸)·TEAM_FEE(월회비)가 '전체'에만 보이고
+   * 나머지 탭 어디에도 없는 상태였음(2026-09 수정). 아래 세 갈래가 모든 거래를 빠짐없이 덮는다.
+   */
   private filterTabs: FilterTab[] = [
     { label: '전체', value: 'ALL' },
-    { label: '충전/적립', value: 'CHARGE_EARN' },
-    { label: '사용/취소', value: 'USE_CANCEL' },
+    { label: '충전·적립', value: 'INCREASE' },
+    { label: '사용·소멸', value: 'DECREASE' },
+    { label: '팀 회비', value: 'NEUTRAL' },
   ];
 
   get filteredTransactions(): Transaction[] {
-    if (this.activeFilter === 'ALL') {
-      return this.transactions;
+    if (this.activeFilter === 'NEUTRAL') {
+      return this.transactions.filter((t) => this.isNeutral(t));
     }
-    if (this.activeFilter === 'REFUND') {
-      return this.transactions.filter((t) => t.transactionType === 'REFUND');
+    if (this.activeFilter === 'DECREASE') {
+      return this.transactions.filter((t) => !this.isNeutral(t) && this.isDecrease(t));
     }
-    if (this.activeFilter === 'CHARGE_EARN') {
-      return this.transactions.filter((t) => t.transactionType === 'CHARGE' || t.transactionType === 'EARN');
-    }
-    if (this.activeFilter === 'USE_CANCEL') {
-      return this.transactions.filter((t) => t.transactionType === 'USE' || t.transactionType === 'CANCEL');
+    if (this.activeFilter === 'INCREASE') {
+      return this.transactions.filter((t) => !this.isNeutral(t) && !this.isDecrease(t));
     }
     return this.transactions;
   }
@@ -255,13 +261,23 @@ export default class CashHistory extends Vue {
     return false;
   }
 
+  /**
+   * 실패한 거래 — 월 회비 자동결제 실패처럼 실제로 돈이 나가지 않은 건도 기록으로 남는다.
+   * 표시를 구분하지 않으면 청구되지 않은 금액이 그대로 보여 오해를 준다.
+   */
+  private isFailed(item: Transaction): boolean {
+    return item.status === 'FAILED';
+  }
+
   private getAmountClass(item: Transaction): string {
+    if (this.isFailed(item)) return 'failed';
     if (this.isNeutral(item)) return 'neutral';
     return this.isDecrease(item) ? 'negative' : 'positive';
   }
 
   private getAmountPrefix(item: Transaction): string {
-    if (this.isNeutral(item)) return '';
+    // 실패 건은 잔액이 변하지 않았으므로 +/- 를 붙이지 않는다
+    if (this.isFailed(item) || this.isNeutral(item)) return '';
     return this.isDecrease(item) ? '-' : '+';
   }
 

@@ -136,6 +136,8 @@ export interface Transaction {
    * 'CHARGE_REFUND'는 캐시 충전 환불(잔액 감소), 그 외(MATCH/GUEST 등)는 취소 환급(잔액 증가).
    */
   referenceType?: string
+  /** 실패한 거래(월 회비 자동결제 실패 등)도 기록으로 남으므로 성공 건과 구분해 표시해야 함 */
+  status?: 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
   amount: number
   balanceAfter: number
   description?: string

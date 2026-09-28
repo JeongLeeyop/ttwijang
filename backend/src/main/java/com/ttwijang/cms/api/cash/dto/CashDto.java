@@ -118,6 +118,11 @@ public class CashDto {
         @Schema(description = "관련 타입 (MATCH, GUEST, CHARGE_REFUND, TEAM_FEE 등)")
         private String referenceType;
 
+        // 실패한 거래(예: 월 회비 자동결제 실패)도 기록으로 남기므로, 화면에서 성공 건과
+        // 구분해 보여주려면 이 값이 필요함. 없으면 결제되지 않은 금액이 그대로 표시돼 오해를 준다.
+        @Schema(description = "거래 상태 (PENDING, COMPLETED, FAILED, CANCELLED)")
+        private CashTransaction.TransactionStatus status;
+
         @Schema(description = "금액")
         private Integer amount;
 

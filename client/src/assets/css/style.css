@@ -4643,6 +4643,17 @@
 /* ==========================
    Cash History Page Styles
    ========================== */
+
+/* authLayout이 height:100vh + overflow:hidden 이라 자식 페이지가 스스로 스크롤 컨테이너가 돼야 함.
+   이게 없으면 내용이 넘치는 만큼 잘려나가고 스크롤도 안 돼 아래쪽에 접근할 수 없다.
+   2026-08에 같은 증상으로 10개 페이지를 고쳤는데(커밋 0569760) 이 페이지가 누락돼 있었음. */
+.auth-layout .content.cash-history-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .auth-layout .cash-history-page .history-container {
   padding: 20px;
   width: 100%;
@@ -4816,6 +4827,25 @@
    +/- 없이 중립 색으로 표시해 잔액이 변한 것처럼 보이지 않게 함. */
 .cash-history-page .transaction-amount.neutral {
   color: #6b7699;
+}
+
+/* 실패한 거래(월 회비 자동결제 실패 등) — 돈이 나가지 않았으므로 금액을 흐리게 처리하고
+   설명 옆에 태그를 붙여 성공 건과 구분한다. */
+.cash-history-page .transaction-amount.failed {
+  color: #b0b4c0;
+  text-decoration: line-through;
+}
+
+.cash-history-page .transaction-failed-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffeaea;
+  color: #d9363e;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
 }
 
 .cash-history-page .loading-state,
@@ -5123,6 +5153,25 @@
    +/- 없이 중립 색으로 표시해 잔액이 변한 것처럼 보이지 않게 함. */
 .cash-history-page .transaction-amount.neutral {
   color: #6b7699;
+}
+
+/* 실패한 거래(월 회비 자동결제 실패 등) — 돈이 나가지 않았으므로 금액을 흐리게 처리하고
+   설명 옆에 태그를 붙여 성공 건과 구분한다. */
+.cash-history-page .transaction-amount.failed {
+  color: #b0b4c0;
+  text-decoration: line-through;
+}
+
+.cash-history-page .transaction-failed-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffeaea;
+  color: #d9363e;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
 }
 
 .cash-history-page .loading-state,
