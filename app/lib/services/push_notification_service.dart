@@ -67,7 +67,15 @@ class PushNotificationService {
     }
   }
 
-  Future<String?> getToken() => _messaging.getToken();
+  /// iOS는 APNs 토큰이 없으면(Push Notifications capability 미설정, 시뮬레이터 등) 예외를 던지므로
+  /// null로 처리 — 토큰을 못 받아도 웹뷰 로딩 흐름은 계속되어야 함.
+  Future<String?> getToken() async {
+    try {
+      return await _messaging.getToken();
+    } catch (_) {
+      return null;
+    }
+  }
 
   void listenTokenRefresh(void Function(String token) onToken) {
     _messaging.onTokenRefresh.listen(onToken);
