@@ -214,9 +214,14 @@
             <span class="menu-text">로그아웃</span>
             <i class="el-icon-arrow-right"></i>
           </div>
-        </div>
-        <div class="withdraw-link-wrap">
-          <button type="button" class="withdraw-link" @click="openWithdrawDialog">회원 탈퇴</button>
+          <!-- 남색 배경 위 링크로 두면 보이지 않아 메뉴 항목으로 둠 — App Store 심사 5.1.1(v): 탈퇴 메뉴는 찾기 쉬워야 함 -->
+          <div class="menu-item withdraw-item" @click="openWithdrawDialog">
+            <div class="menu-icon">
+              <i class="el-icon-user"></i>
+            </div>
+            <span class="menu-text">회원 탈퇴</span>
+            <i class="el-icon-arrow-right"></i>
+          </div>
         </div>
       </section>
 
@@ -628,18 +633,8 @@ export default class MyPage extends Vue {
 
 <style scoped>
 /* Styles are in style.css */
-.withdraw-link-wrap {
-  text-align: center;
-  padding: 16px 0 4px;
-}
-
-.withdraw-link {
-  background: none;
-  border: none;
+.withdraw-item .menu-text {
   color: #999;
-  font-size: 12px;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .withdraw-notice {
