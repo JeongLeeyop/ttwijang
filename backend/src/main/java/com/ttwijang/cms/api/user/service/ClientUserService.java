@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import javax.transaction.Transactional;
@@ -39,8 +40,10 @@ import com.ttwijang.cms.entity.User;
 import com.ttwijang.cms.entity.UserRole;
 import com.ttwijang.cms.entity.WithdrawHistory;
 import com.ttwijang.cms.oauth.SinghaUser;
+import com.ttwijang.cms.oauth.soical.SocialType;
 
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 public interface ClientUserService {
 void join(ClientUserDto.join dto);
@@ -50,6 +53,10 @@ void join(ClientUserDto.join dto);
     void updateInfo(ClientUserDto.update updateDto, SinghaUser authUser);
     
 	void withdraw(ClientUserDto.withdraw dto, SinghaUser authUser);
+
+	void withdrawByAppleAccountDelete(String appleSub);
+
+	void logoutByAppleConsentRevoked(String appleSub);
 
 	Map<String, String> findLatLon(String address);
 
@@ -64,6 +71,7 @@ void join(ClientUserDto.join dto);
 	void completeSocialProfile(ClientUserDto.completeSocialProfile dto, SinghaUser authUser);
 }
 
+@Slf4j
 @Service
 @AllArgsConstructor
 class ClientUserServiceImpl implements ClientUserService {
@@ -212,6 +220,47 @@ class ClientUserServiceImpl implements ClientUserService {
 	@Override
 	public void withdraw(ClientUserDto.withdraw dto, SinghaUser authUser) {
 		User user = userRepository.findById(authUser.getUser().getUid()).orElseThrow(() -> new NotFoundException(NotFound.USER));
+		withdrawUser(user, dto.getReason());
+	}
+
+	/**
+	 * Apple 서버 알림(account-delete) — 사용자가 Apple 계정을 영구 삭제하면 자동 탈퇴.
+	 * 팀 운영자는 자동 탈퇴 불가(운영자 없는 팀 방지) → 로그만 남기고 건너뜀. 관리자가 수동 처리.
+	 */
+	@Transactional
+	@Override
+	public void withdrawByAppleAccountDelete(String appleSub) {
+		Optional<User> optional = userRepository.findByProviderAndProviderId(SocialType.APPLE, appleSub);
+		if (!optional.isPresent() || optional.get().isWithdrawStatus()) return;
+		User user = optional.get();
+		try {
+			teamService.assertCanWithdraw(user.getUid());
+		} catch (IllegalArgumentException e) {
+			log.warn("[Apple account-delete] 팀 운영자라 자동 탈퇴 건너뜀 — 관리자 확인 필요. userUid={}", user.getUid());
+			revokeTokens(user.getUserId());
+			return;
+		}
+		withdrawUser(user, "Apple 계정 삭제");
+	}
+
+	/** Apple 서버 알림(consent-revoked) — 앱 연결 해제는 로그아웃으로 처리(재로그인 시 같은 계정으로 복귀) */
+	@Override
+	public void logoutByAppleConsentRevoked(String appleSub) {
+		userRepository.findByProviderAndProviderId(SocialType.APPLE, appleSub)
+			.ifPresent(user -> revokeTokens(user.getUserId()));
+	}
+
+	private void revokeTokens(String userId) {
+		Collection<OAuth2AccessToken> tokens = tokenStore.findTokensByClientIdAndUserName("singha_oauth", userId);
+		for (OAuth2AccessToken token : tokens) {
+			if (token.getRefreshToken() != null) {
+				tokenStore.removeRefreshToken(token.getRefreshToken());
+			}
+			tokenStore.removeAccessToken(token);
+		}
+	}
+
+	private void withdrawUser(User user, String reason) {
 		String userUid = user.getUid();
 		String originalUserId = user.getUserId();
 
@@ -228,16 +277,10 @@ class ClientUserServiceImpl implements ClientUserService {
 		// 이름·아이디 등 개인정보는 남기지 않음(탈퇴 후 개인정보 파기) — uid와 사유만 기록
 		WithdrawHistory withdrawHistory = new WithdrawHistory();
 		withdrawHistory.setUserUid(userUid);
-		withdrawHistory.setReason(dto.getReason());
+		withdrawHistory.setReason(reason);
 		withdrawHistoryRepository.save(withdrawHistory);
 
-		Collection<OAuth2AccessToken> tokens = tokenStore.findTokensByClientIdAndUserName("singha_oauth", originalUserId);
-		for (OAuth2AccessToken token : tokens) {
-			if (token.getRefreshToken() != null) {
-				tokenStore.removeRefreshToken(token.getRefreshToken());
-			}
-			tokenStore.removeAccessToken(token);
-		}
+		revokeTokens(originalUserId);
 
 		// provider/providerId를 비워 같은 소셜 계정으로 다시 로그인하면 새 회원으로 가입되게 함
 		user.setActualName("탈퇴한 회원");

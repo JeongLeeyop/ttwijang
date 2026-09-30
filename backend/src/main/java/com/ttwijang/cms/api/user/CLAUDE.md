@@ -44,6 +44,28 @@ user 행은 **삭제하지 않고 개인정보만 지운다.** user를 참조하
 알림은 보내지 않음(FCM 토큰 삭제로 수신 불가). 프론트: `myPage.vue` 하단 "회원 탈퇴" 모달,
 공개 안내 페이지 `/account-delete`(Google Play 계정 삭제 URL) — 정책 바꾸면 두 곳 문구도 같이 수정.
 
+## Apple 로그인 (2026-09-30)
+
+- **iOS 앱**: `window.__TTWIJANG_NATIVE_APPLE__`(webview_screen.dart가 iOS에서만 주입) → `callHandler('appleSignIn')`으로 네이티브 창
+  → `{idToken, code}` → `/oauth/apple/login`. aud = 번들 ID `kr.ttwijang.app`
+- **웹·안드로이드**: `appleid.apple.com/auth/authorize`(response_mode=fragment, scope 없음) → `/login#code&id_token` → 같은 API.
+  aud = Services ID `VUE_APP_APPLE_CLIENT_ID`(`kr.ttwijang.web`)
+- 허용 aud 목록: `AppleTokenVerifier.AUDIENCES`. **Services ID는 반드시 iOS 앱과 같은 팀(782736C298)·같은 그룹** — 팀이 다르면 같은 사람의 sub가 달라져 계정이 둘로 갈림
+
+## Apple 서버 알림 (`AppleNotificationController`, 2026-09-30)
+
+`POST /api/client/apple/notifications` — Apple Developer의 Sign in with Apple "Server-to-Server Notification Endpoint"에
+`https://ttwijang.kr/api/client/apple/notifications`로 등록. 본문 `{"payload": JWT}`를 `AppleTokenVerifier`(Apple JWKS로
+RS256 서명 + iss + aud(`unids.ttwijang` / `kr.ttwijang.app`) 검증)로 확인 후 `events.type`별 처리:
+
+| type | 처리 |
+|------|------|
+| `account-delete` | `withdrawByAppleAccountDelete` — 위 탈퇴 흐름 그대로(사유 "Apple 계정 삭제"). **팀 운영자면 탈퇴 건너뛰고 로그아웃만 + WARN 로그** |
+| `consent-revoked` | `logoutByAppleConsentRevoked` — OAuth 토큰만 삭제(재로그인 시 같은 계정) |
+| `email-disabled/enabled` | 처리 없음 |
+
+서명 실패만 400, 나머지는 200(2xx 아니면 Apple이 재시도).
+
 ## 비밀번호 재설정 플로우
 
 ```
@@ -59,6 +81,8 @@ user 행은 **삭제하지 않고 개인정보만 지운다.** user를 참조하
 - [x] 탈퇴 시 `WithdrawHistory` 저장
 - [x] 소프트 삭제(익명화) 적용 — 미션/챌린지 삭제 코드는 이 프로젝트에 없는 기능이라 제거
 - [ ] 관리자 유저 목록에서 탈퇴 회원(`withdrawStatus=true`) 구분 표시/필터
+- [x] Apple 로그인 id_token 서명 검증 — `CustomAuthenticationProvider`가 `AppleTokenVerifier.verify`로 서명·iss·aud·exp 확인(이전엔 Base64 디코드만 해서 위조 토큰으로 타인 로그인 가능했음). `AppleApi.token`의 aud/exp 체크는 사전 체크일 뿐, 실제 검증은 Provider에서
+- [ ] 앱 내 탈퇴 시 Apple `/auth/revoke` 호출(App Store 심사 5.1.1(v)) — 현재 Apple refresh token을 저장하지 않아 불가, 로그인 시 code→token 교환부터 필요
 
 ## 외부 연동
 
