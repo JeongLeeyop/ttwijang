@@ -30,7 +30,7 @@ public class SettlementConfig {
      * 지급된 적 없는 정산이 완료로 남기 때문. 관리자가 은행에서 이체한 뒤 직접 완료 처리한다.
      *
      * (2026-09 이전에는 Toss 페이아웃 API로 자동 이체까지 했으나, PG를 KG이니시스로 옮기면서 제거함
-     *  — 이니시스는 수납 PG라 지급대행을 제공하지 않고, Toss 페이아웃은 Enterprise 계약이 필요했다.
+     *  — 이니시스 지급대행(AML)은 별도 부가서비스 계약이 필요하고, Toss 페이아웃은 Enterprise 계약이 필요했다.
      *  DB 컬럼명은 use_toss_payout → auto_settle_enabled 로 변경됨, DB_MIGRATIONS.md 참고)
      */
     @Column(nullable = false)

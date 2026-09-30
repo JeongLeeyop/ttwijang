@@ -41,8 +41,10 @@
 기록만 남긴다.
 
 2026-09 이전에는 Toss 페이아웃 API(`/v1/payouts`)로 자동 이체까지 했으나 제거함:
-- **KG이니시스는 수납 PG라 지급대행(페이아웃)을 제공하지 않는다.** PG를 이니시스로 옮겼다고
-  자동이체 수단이 생기는 게 아님.
+- ~~KG이니시스는 지급대행을 제공하지 않는다~~ → **정정(2026-09-30): 이니시스도 "지급대행(AML)"
+  부가서비스가 있다** (manual.inicis.com/iniweb/opmall_aml.html). 다만 **기본 PG 계약에 포함되지 않는
+  별도 신청 서비스**(1588-4954 또는 영업담당자)이고, 가맹점관리자에서 X-API-KEY를 발급받아야 함.
+  구버전(opmall.html)은 신규 신청 종료. 아래 TODO 참고.
 - Toss 페이아웃은 Enterprise 계약이 필요했고, `toss.secret-key`가 테스트 키라 실제로 동작한 적도 없음.
 
 `settlement_config.auto_settle_enabled`(옛 `use_toss_payout`)는 이제 **정산서 자동 생성** 플래그다 —
@@ -80,3 +82,16 @@ ON이면 매월 `auto_settle_day`일 02:00에 전월 정산서를 `PENDING`으�
 - [x] `auto_settle_day` 기본값을 1일 → 10일로 조정(이니시스 입금일 8일 이후). 2026-09 완료.
 - [ ] 게스트 참가비(`GUEST`)가 정산에서 빠져 있음 — 게스트는 팀 모집에 참여하며 돈을 내는데 그 돈이
   팀에 가지 않는다. 매치 참가비는 팀에 가므로 **의도한 차이인지 확인 필요**.
+
+## 미완성 기능 (TODO) — 이니시스 지급대행(AML) 연동
+
+- [ ] 이니시스 지급대행 부가서비스 계약 여부 확인 — 가맹점관리자 ▶ 상점정보 ▶ 계약정보 ▶ KEY 정보 ▶
+      부가서비스 연동 KEY 정보 ▶ 지급대행 서비스 ▶ [조회] 버튼이 없으면 미계약(계약담당자 문의)
+- [ ] 계약 후 연동 순서 (base: `https://apiwi.inicis.com/rest/api/openmall/`, 헤더 `X-API-KEY`, `X-Request-ID`)
+  1. `upsert` — 팀(서브몰) 정보·계좌 등록. 예금주명/계좌/전화/이메일/생년월일은 암호화 대상,
+     `userHash` = SHA-256(오늘날짜 + MID + 계좌번호 + API KEY)
+  2. `payreq` — 지급 요청(지급일자/금액/차수) → `completeSettlement` 수동 이체 대체
+  3. 송금결과·잔액대사 조회로 실제 지급 성공 확인 후 COMPLETED 처리
+- [ ] 승인/정산대사(manual.inicis.com/iniweb/urlsvc.html) — 이니시스 승인·정산 데이터와 `CashTransaction`
+      대조용. 이것도 별도 신청 + 공인 IP 등록 필요. 대사는 "돈을 보내는" 기능이 아니라 검증용.
+
