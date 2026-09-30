@@ -3,7 +3,6 @@ package com.ttwijang.cms.oauth;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +11,6 @@ import java.util.Optional;
 import javax.servlet.http.HttpServletRequest;
 import javax.transaction.Transactional;
 
-import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -38,12 +36,14 @@ import com.ttwijang.cms.entity.UserRole;
 import com.ttwijang.cms.oauth.soical.OAuth2UserInfo;
 import com.ttwijang.cms.oauth.soical.SocialType;
 import com.ttwijang.cms.oauth.soical.apple.AppleApi;
+import com.ttwijang.cms.oauth.soical.apple.AppleTokenVerifier;
 import com.ttwijang.cms.oauth.soical.apple.AppleUser;
 import com.ttwijang.cms.oauth.soical.kakao.KakaoApi;
 import com.ttwijang.cms.oauth.soical.kakao.KakaoUser;
 import com.ttwijang.cms.oauth.soical.naver.NaverApi;
 import com.ttwijang.cms.oauth.soical.naver.NaverUser;
 
+import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -60,6 +60,9 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
 
     @Autowired
     private AppleApi appleApi;
+
+    @Autowired
+    private AppleTokenVerifier appleTokenVerifier;
     
     // @Autowired
     // private NiceService niceService;
@@ -173,18 +176,12 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
             }
             
             if (type == SocialType.APPLE) {
-                String[] check = access_token.split("\\.");
-                Base64.Decoder decoder = Base64.getDecoder();
-                String payload = new String(decoder.decode(check[1]));
-                JSONObject jsonObject = new JSONObject(payload);
-
-                Map<String, Object> map = null;
+                // Apple 공개키로 서명·iss·aud·exp 검증 — 디코드만 하면 위조 토큰으로 타인 계정 로그인 가능
                 try {
-                    map = objectMapper.readValue(jsonObject.toString(), Map.class);
-                } catch (Exception e) {
+                    return new AppleUser(new HashMap<>(appleTokenVerifier.verify(access_token)));
+                } catch (JwtException | IllegalArgumentException e) {
                     throw new BadRequestException(BadRequest.NOT_VALID_ID_TOKEN);
                 }
-                return new AppleUser(map);
             }
 
             if (xHeader[0].equalsIgnoreCase(SocialType.NICE.toString())) {

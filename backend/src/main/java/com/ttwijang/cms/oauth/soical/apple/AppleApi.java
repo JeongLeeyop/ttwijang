@@ -64,7 +64,7 @@ public class AppleApi {
         String aud = jsonObject.getString("aud");
         long exp = jsonObject.getLong("exp");
 
-        if (!aud.equals(CLIENT_ID)) throw new BadRequestException(BadRequest.NOT_VALID_ID_TOKEN);
+        if (!AppleTokenVerifier.AUDIENCES.contains(aud)) throw new BadRequestException(BadRequest.NOT_VALID_ID_TOKEN);
         if (currentTime > exp) throw new BadRequestException(BadRequest.EXPIRED_ID_TOKEN);
         /*
         PrivateKey privateKey = null;
