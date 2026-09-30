@@ -197,7 +197,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
                     _pullToRefreshController?.endRefreshing();
                   },
                   shouldOverrideUrlLoading: (controller, action) =>
-                      handleNonHttpUrlScheme(action.request.url),
+                      handleNonHttpUrlScheme(controller, action.request.url),
                   onCreateWindow: (controller, createWindowAction) async {
                     // window.open으로 뜨는 창을 새 라우트의 웹뷰로 띄움(windowId로 바인딩되어
                     // window.opener가 이 메인 웹뷰를 가리키게 됨).

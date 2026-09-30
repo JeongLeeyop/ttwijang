@@ -55,7 +55,7 @@ class _PaymentPopupScreenState extends State<PaymentPopupScreen> {
                   setState(() => _progress = progress / 100);
                 },
                 shouldOverrideUrlLoading: (controller, action) =>
-                    handleNonHttpUrlScheme(action.request.url),
+                    handleNonHttpUrlScheme(controller, action.request.url),
                 onCloseWindow: (controller) {
                   if (mounted) Navigator.of(context).maybePop();
                 },
