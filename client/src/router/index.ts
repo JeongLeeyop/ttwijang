@@ -387,6 +387,13 @@ export const constantRoutes: Array<RouteConfig> = [
 				component: () => import('@/views/serviceInfo.vue'),
 			},
 			{
+				// Google Play 계정 삭제 URL로 등록 — 비로그인 공개 페이지여야 함(requiresAuth 금지)
+				path: '/account-delete',
+				name: 'AccountDelete',
+				meta: { title: '계정 삭제 안내' },
+				component: () => import('@/views/accountDelete.vue'),
+			},
+			{
 				path: '/team-settings',
 				name: 'TeamSettings',
 				meta: {

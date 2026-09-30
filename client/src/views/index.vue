@@ -35,6 +35,8 @@
         <router-link to="/refund-policy">환불정책</router-link>
         <span class="dot">·</span>
         <router-link to="/service-info">서비스 제공안내</router-link>
+        <span class="dot">·</span>
+        <router-link to="/account-delete">계정 삭제</router-link>
       </div>
     </div>
   </div>
