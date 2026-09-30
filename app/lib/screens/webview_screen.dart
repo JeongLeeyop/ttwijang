@@ -1,10 +1,12 @@
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../config/app_config.dart';
 import '../services/push_notification_service.dart';
@@ -63,9 +65,14 @@ class _WebViewScreenState extends State<WebViewScreen> {
   // 카드사 ACS 페이지가 User-Agent를 검증하므로 UA는 절대 건드리지 않고(문서 경고 사항), 대신
   // 이 스크립트로 "네이티브 앱 웹뷰 안에서 실행 중"임을 웹(client/src/utils/nativeApp.ts)에 알림 —
   // iOS 결제 시 P_RESERVED에 app_scheme을 실어 보낼지 판단하는 데 사용됨.
+  //
+  // iOS는 __TTWIJANG_NATIVE_APPLE__도 주입 — 웹(index.vue)이 이 값을 보고 Apple 로그인을
+  // 웹 리다이렉트 대신 네이티브 창(_handleAppleSignIn)으로 띄움(App Store 심사 4.8 대응).
   static final List<UserScript> _initialUserScripts = [
     UserScript(
-      source: "window.__TTWIJANG_APP__ = true;",
+      source: Platform.isIOS
+          ? "window.__TTWIJANG_APP__ = true; window.__TTWIJANG_NATIVE_APPLE__ = true;"
+          : "window.__TTWIJANG_APP__ = true;",
       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
     ),
   ];
@@ -111,6 +118,24 @@ class _WebViewScreenState extends State<WebViewScreen> {
     );
     if (uri == null) return;
     _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(uri.toString())));
+  }
+
+  /// 웹에서 `flutter_inappwebview.callHandler('appleSignIn')`으로 호출.
+  /// 성공 시 {idToken, code}를 돌려주고, 웹이 그대로 /oauth/apple/login에 넘김(웹 로그인과 같은 경로).
+  /// 사용자가 취소하면 {canceled: true}, 그 밖의 실패는 {error}.
+  Future<Map<String, dynamic>> _handleAppleSignIn() async {
+    try {
+      final credential = await SignInWithApple.getAppleIDCredential(scopes: []);
+      return {
+        'idToken': credential.identityToken,
+        'code': credential.authorizationCode,
+      };
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code == AuthorizationErrorCode.canceled) return {'canceled': true};
+      return {'error': e.message};
+    } catch (e) {
+      return {'error': e.toString()};
+    }
   }
 
   Future<bool> _handleBackPress() async {
@@ -169,7 +194,13 @@ class _WebViewScreenState extends State<WebViewScreen> {
                   initialSettings: _settings,
                   initialUserScripts: UnmodifiableListView(_initialUserScripts),
                   pullToRefreshController: _pullToRefreshController,
-                  onWebViewCreated: (controller) => _controller = controller,
+                  onWebViewCreated: (controller) {
+                    _controller = controller;
+                    controller.addJavaScriptHandler(
+                      handlerName: 'appleSignIn',
+                      callback: (_) => _handleAppleSignIn(),
+                    );
+                  },
                   onLoadStart: (controller, uri) {
                     setState(() {
                       _hasError = false;
