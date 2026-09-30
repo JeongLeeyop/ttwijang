@@ -190,3 +190,24 @@ UPDATE ttwijang.settlement_config
 
 > 컬럼명을 안 바꾸고 두면 코드(`autoSettleEnabled`)와 스키마(`use_toss_payout`)가 어긋나 매핑
 > 오류가 난다. **이 ALTER는 반드시 실행해야 함**(앞선 항목들과 달리 선택 사항이 아님).
+
+---
+
+## 2026-09-30 — 회원 탈퇴 사유 기록 테이블 (`withdraw_history`) 확인
+
+회원 탈퇴를 익명화 방식으로 바꾸면서 `WithdrawHistory` 엔티티를 실제로 저장하기 시작했다.
+로컬 DB에는 테이블이 이미 있으나 운영 DB에 있는지 확인되지 않아 `IF NOT EXISTS`로 기록한다.
+`user` 테이블은 변경 없음(기존 `withdraw_status` 컬럼 사용).
+
+```sql
+CREATE TABLE IF NOT EXISTS ttwijang.withdraw_history (
+  idx INT NOT NULL AUTO_INCREMENT,
+  create_date DATETIME NULL,
+  reason VARCHAR(255) NULL,
+  user_id VARCHAR(255) NULL,
+  user_name VARCHAR(255) NULL,
+  user_uid VARCHAR(255) NULL,
+  PRIMARY KEY (idx)
+);
+```
+

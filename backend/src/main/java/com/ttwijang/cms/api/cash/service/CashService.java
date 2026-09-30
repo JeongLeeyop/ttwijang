@@ -391,6 +391,43 @@ public class CashService {
     }
 
     /**
+     * 회원 탈퇴 시 잔여 캐시 소멸(환불 없음, 탈퇴 화면에서 사용자 동의를 받음).
+     * 소멸 배치와 같은 EXPIRE 타입으로 남겨 관리자 "캐시 소멸 내역"에서 함께 조회되게 하고,
+     * referenceType=WITHDRAW로 유효기간 만료 소멸과 구분함.
+     *
+     * @return 소멸된 금액 (잔액이 없으면 0, 거래 기록도 남기지 않음)
+     */
+    @Transactional
+    public int forfeitOnWithdraw(String userUid) {
+        CashWallet wallet = walletRepository.findByUserUid(userUid).orElse(null);
+        if (wallet == null) return 0;
+
+        for (CashTransaction lot : transactionRepository.findByWalletUidAndRemainingAmountGreaterThan(wallet.getUid(), 0)) {
+            lot.setRemainingAmount(0);
+            transactionRepository.save(lot);
+        }
+
+        int forfeited = wallet.getBalance();
+        if (forfeited <= 0) return 0;
+
+        wallet.setBalance(0);
+        walletRepository.save(wallet);
+
+        transactionRepository.save(CashTransaction.builder()
+                .walletUid(wallet.getUid())
+                .userUid(userUid)
+                .type(CashTransaction.TransactionType.EXPIRE)
+                .amount(forfeited)
+                .balanceAfter(0)
+                .description("회원 탈퇴로 소멸")
+                .referenceUid(userUid)
+                .referenceType("WITHDRAW")
+                .status(CashTransaction.TransactionStatus.COMPLETED)
+                .build());
+        return forfeited;
+    }
+
+    /**
      * 거래 내역 조회
      */
     @Transactional(readOnly = true)

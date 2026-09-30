@@ -569,6 +569,47 @@ public class TeamService {
     }
 
     /**
+     * 회원 탈퇴 전 검증 — 운영 중인 팀(삭제 완료 제외)이 있으면 탈퇴 불가.
+     * 팀 탈퇴(requestLeaveTeam)와 같은 규칙: 운영자를 위임한 뒤에만 나갈 수 있음.
+     */
+    @Transactional(readOnly = true)
+    public void assertCanWithdraw(String userUid) {
+        boolean ownsTeam = teamRepository.findByOwnerUid(userUid).stream()
+                .anyMatch(team -> team.getStatus() != Team.TeamStatus.DELETED);
+        if (ownsTeam) {
+            throw new IllegalArgumentException("팀 운영자는 탈퇴할 수 없습니다. 운영자를 위임한 후 탈퇴하세요.");
+        }
+    }
+
+    /**
+     * 회원 탈퇴 시 모든 팀 소속 정리 — 가입 신청 중인 건까지 전부 삭제하고,
+     * 인원수에 포함된 상태(APPROVED/LEAVE_PENDING)였던 팀만 memberCount를 줄임.
+     * 활성 정기결제도 함께 해지(탈퇴 후 자동청구 방지). 알림은 보내지 않음(탈퇴자는 수신 불가).
+     */
+    @Transactional
+    public void removeAllMembershipsOnWithdraw(String userUid) {
+        for (TeamMember member : teamMemberRepository.findByUserUid(userUid)) {
+            boolean counted = member.getStatus() == TeamMember.MemberStatus.APPROVED
+                    || member.getStatus() == TeamMember.MemberStatus.LEAVE_PENDING;
+            if (counted) {
+                teamRepository.findByUid(member.getTeamUid()).ifPresent(team -> {
+                    if (team.getMemberCount() > 0) {
+                        team.setMemberCount(team.getMemberCount() - 1);
+                        teamRepository.save(team);
+                    }
+                });
+            }
+            teamMemberRepository.delete(member);
+        }
+
+        for (TeamFeeSubscription sub : teamFeeSubscriptionRepository.findByUserUidAndStatus(
+                userUid, TeamFeeSubscription.SubscriptionStatus.ACTIVE)) {
+            sub.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
+            teamFeeSubscriptionRepository.save(sub);
+        }
+    }
+
+    /**
      * 탈퇴 신청 처리 (OWNER만)
      * approved=true: 탈퇴 완료 → TeamMember 삭제, memberCount -1
      * approved=false: 탈퇴 거절 → APPROVED 복원

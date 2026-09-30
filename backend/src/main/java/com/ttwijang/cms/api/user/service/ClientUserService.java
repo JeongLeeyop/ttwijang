@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import javax.transaction.Transactional;
 
@@ -21,12 +22,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import com.ttwijang.cms.api.cash.service.CashService;
 import com.ttwijang.cms.api.post.repository.PostRepository;
+import com.ttwijang.cms.api.team.service.TeamService;
 import com.ttwijang.cms.api.user.dto.ClientUserDto;
 import com.ttwijang.cms.api.user.dto.mapper.ClientUserMapper;
 import com.ttwijang.cms.api.user.repository.UserFcmTokenRepository;
 import com.ttwijang.cms.api.user.repository.UserRepository;
 import com.ttwijang.cms.api.user.repository.UserRoleRepository;
+import com.ttwijang.cms.api.user.repository.WithdrawHistoryRepository;
 import com.ttwijang.cms.common.exception.BadRequestException;
 import com.ttwijang.cms.common.exception.NotFoundException;
 import com.ttwijang.cms.common.exception.code.BadRequest;
@@ -72,6 +76,12 @@ class ClientUserServiceImpl implements ClientUserService {
 	private final PostRepository postRepository;
 	
 	private final UserFcmTokenRepository userFcmTokenRepository;
+
+	private final WithdrawHistoryRepository withdrawHistoryRepository;
+
+	private final TeamService teamService;
+
+	private final CashService cashService;
 
 	// 임시 비밀번호 재설정 토큰 저장소 (실제 운영환경에서는 Redis 등 사용 권장)
 	private final Map<String, PasswordResetToken> resetTokenStore = new HashMap<>();
@@ -192,41 +202,64 @@ class ClientUserServiceImpl implements ClientUserService {
 		userRepository.save(user);
 	}
 
+	/**
+	 * 회원 탈퇴 — user 행은 남기고 개인정보만 지우는 익명화 방식.
+	 * user를 참조하는 테이블(캐시·매치·결제·정산 등)이 많아 실제 삭제하면 FK 오류/고아 데이터가 생기고,
+	 * 결제 기록 5년 보관 의무(전자상거래법)와도 충돌하기 때문. 다른 테이블의 기록은 그대로 두고
+	 * 화면에는 익명화된 이름("탈퇴한 회원")으로 표시된다.
+	 */
 	@Transactional
 	@Override
 	public void withdraw(ClientUserDto.withdraw dto, SinghaUser authUser) {
 		User user = userRepository.findById(authUser.getUser().getUid()).orElseThrow(() -> new NotFoundException(NotFound.USER));
-		
-		userRoleRepository.deleteByUserUid(user.getUid());
-		userFcmTokenRepository.deleteByUserUid(user.getUid());
-		
-		// 미션 관련 데이터 삭제 (순서 중요: 자식 -> 부모 순)
-		// missionFileRepository.deleteByUserUid(user.getUid());       // 미션 파일
-		// missionRepository.deleteByUserUid(user.getUid());           // 미션
+		String userUid = user.getUid();
+		String originalUserId = user.getUserId();
 
-		// 챌린지 관련 데이터 삭제 (순서 중요: 파일 -> 기록 -> 참여정보)
-			// challengeRecordFileRepository.deleteByUserUid(user.getUid());
-			// challengeRecordRepository.deleteByUserUid(user.getUid());
-			// challengeUserRepository.deleteByUserUid(user.getUid());
-		
+		// 팀 운영자는 위임 후에만 탈퇴 가능 — 운영자 없는 팀이 남지 않도록
+		teamService.assertCanWithdraw(userUid);
+
+		teamService.removeAllMembershipsOnWithdraw(userUid);
+		cashService.forfeitOnWithdraw(userUid);
+
+		userRoleRepository.deleteByUserUid(userUid);
+		userFcmTokenRepository.deleteByUserUid(userUid);
+		postRepository.deleteWithdrawUser(userUid);
+
+		// 이름·아이디 등 개인정보는 남기지 않음(탈퇴 후 개인정보 파기) — uid와 사유만 기록
 		WithdrawHistory withdrawHistory = new WithdrawHistory();
+		withdrawHistory.setUserUid(userUid);
 		withdrawHistory.setReason(dto.getReason());
-		withdrawHistory.setUserName(user.getActualName());
-		withdrawHistory.setUserUid(user.getUid());
-		withdrawHistory.setUserId(user.getUserId());
-		// withdrawHistoryRepository.save(withdrawHistory);
-		
-		postRepository.deleteWithdrawUser(user.getUid());
-		// tfseRepository.deleteByUserUid(user.getUid());
-		// selfFeedbackRepository.deleteByUserUid(user.getUid());
-		
-		Collection<OAuth2AccessToken> tokens = tokenStore.findTokensByClientIdAndUserName("singha_oauth", user.getUserId());
+		withdrawHistoryRepository.save(withdrawHistory);
+
+		Collection<OAuth2AccessToken> tokens = tokenStore.findTokensByClientIdAndUserName("singha_oauth", originalUserId);
 		for (OAuth2AccessToken token : tokens) {
+			if (token.getRefreshToken() != null) {
+				tokenStore.removeRefreshToken(token.getRefreshToken());
+			}
 			tokenStore.removeAccessToken(token);
 		}
-		
-		// productOrderGroupRepository.withdrawUser(user.getUid());
-		userRepository.delete(user);
+
+		// provider/providerId를 비워 같은 소셜 계정으로 다시 로그인하면 새 회원으로 가입되게 함
+		user.setActualName("탈퇴한 회원");
+		user.setUserId("withdrawn_" + userUid);
+		user.setUserPassword("WITHDRAWN-" + UUID.randomUUID());
+		// user.email은 NOT NULL + UNIQUE라 null 불가 — 실제 메일이 아닌 고유 자리표시 값으로 대체
+		user.setEmail("withdrawn_" + userUid + "@withdrawn.invalid");
+		user.setConcatNumber(null);
+		user.setProvider(null);
+		user.setProviderId(null);
+		user.setBirth(null);
+		user.setGender(null);
+		user.setPostCode(null);
+		user.setAddress(null);
+		user.setAddressDetail(null);
+		user.setLat(null);
+		user.setLon(null);
+		user.setProfileImageUrl(null);
+		user.setMarketingStatus(false);
+		user.setEnabled(false);
+		user.setWithdrawStatus(true);
+		userRepository.save(user);
 	}
 
     @Override

@@ -8,7 +8,7 @@
 
     <p class="guide">
       충전/지급일로부터 1년이 지난 캐시는 매일 04:00 배치가 소멸 처리합니다(환불 없음, 30일 전 사전 알림).
-      소멸된 금액과 원래 충전 건은 삭제되지 않고 아래와 같이 기록으로 남습니다.
+      회원 탈퇴 시 남은 캐시도 소멸되며(탈퇴 화면에서 동의), 소멸된 금액은 삭제되지 않고 아래와 같이 기록으로 남습니다.
     </p>
 
     <div class="filter-row">
@@ -47,6 +47,13 @@
         </el-table-column>
         <el-table-column label="소멸 후 잔액" width="130" align="right">
           <template slot-scope="{ row }">{{ row.balanceAfter.toLocaleString() }}원</template>
+        </el-table-column>
+        <el-table-column label="사유" width="110" align="center">
+          <template slot-scope="{ row }">
+            <el-tag :type="row.reason === 'WITHDRAW' ? 'danger' : 'info'" size="small">
+              {{ row.reason === 'WITHDRAW' ? '회원 탈퇴' : '유효기간 만료' }}
+            </el-tag>
+          </template>
         </el-table-column>
         <el-table-column label="원 거래" width="90" align="center">
           <template slot-scope="{ row }">{{ lotTypeLabel(row.lotType) }}</template>

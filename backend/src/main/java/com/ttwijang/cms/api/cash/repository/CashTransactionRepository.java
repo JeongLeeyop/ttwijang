@@ -67,6 +67,9 @@ public interface CashTransactionRepository extends JpaRepository<CashTransaction
             + "AND ct.expireDate IS NOT NULL AND ct.expireDate <= :now")
     List<CashTransaction> findLotsToExpire(@Param("now") LocalDateTime now);
 
+    /** 회원 탈퇴 시 소멸 대상 — 소멸일과 무관하게 잔여가 남은 모든 lot */
+    List<CashTransaction> findByWalletUidAndRemainingAmountGreaterThan(String walletUid, Integer remainingAmount);
+
     /** 소멸 예정 사전 알림 대상 */
     @Query("SELECT ct FROM CashTransaction ct WHERE ct.remainingAmount > 0 AND ct.expireNoticeSent = false "
             + "AND ct.expireDate IS NOT NULL AND ct.expireDate <= :noticeThreshold AND ct.expireDate > :now")

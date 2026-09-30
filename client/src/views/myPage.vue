@@ -215,11 +215,60 @@
             <i class="el-icon-arrow-right"></i>
           </div>
         </div>
+        <div class="withdraw-link-wrap">
+          <button type="button" class="withdraw-link" @click="openWithdrawDialog">회원 탈퇴</button>
+        </div>
       </section>
 
       <!-- Footer Spacing -->
       <div class="footer-spacing"></div>
     </div>
+
+    <!-- 회원 탈퇴 — 백엔드는 익명화 방식(ClientUserService.withdraw), 안내 문구는 accountDelete.vue와 맞출 것 -->
+    <el-dialog
+      title="회원 탈퇴"
+      :visible.sync="withdrawDialogVisible"
+      width="90%"
+      custom-class="withdraw-dialog"
+      append-to-body
+    >
+      <div v-if="isTeamOwner" class="withdraw-blocked">
+        팀 운영자는 탈퇴할 수 없습니다.<br>
+        팀 설정에서 운영자를 다른 멤버에게 위임한 뒤 탈퇴해 주세요.
+      </div>
+      <template v-else>
+        <ul class="withdraw-notice">
+          <li>
+            보유 캐시 <strong>{{ userWallet.points.toLocaleString() }}원</strong>은 탈퇴 즉시 소멸되며 환불되지 않습니다.
+          </li>
+          <li>이용 중인 팀 월 회비 정기결제는 자동으로 해지되고, 소속 팀에서도 탈퇴됩니다.</li>
+          <li>이름·연락처 등 개인정보는 삭제되며, 결제 기록은 관계 법령에 따라 5년간 보관됩니다.</li>
+          <li>탈퇴한 계정은 복구할 수 없습니다.</li>
+        </ul>
+        <el-input
+          v-model="withdrawReason"
+          type="textarea"
+          :rows="3"
+          maxlength="200"
+          placeholder="탈퇴 사유를 알려주세요 (선택)"
+        />
+        <el-checkbox v-model="withdrawAgreed" class="withdraw-agree">
+          위 내용을 확인했으며 탈퇴에 동의합니다.
+        </el-checkbox>
+      </template>
+      <span slot="footer">
+        <el-button @click="withdrawDialogVisible = false">취소</el-button>
+        <el-button
+          v-if="!isTeamOwner"
+          type="danger"
+          :disabled="!withdrawAgreed"
+          :loading="isWithdrawing"
+          @click="submitWithdraw"
+        >
+          탈퇴하기
+        </el-button>
+      </span>
+    </el-dialog>
   </div>
 </template>
 
@@ -230,7 +279,7 @@ import { getWallet } from '@/api/cash';
 import { getMyTeams, checkMembershipStatus, requestLeaveTeam } from '@/api/team';
 import { getMyFeeStatus, TeamFeeStatusResponse } from '@/api/teamFee';
 import { getTeamMannerScore } from '@/api/mannerRating';
-import { getUserInfo } from '@/api/user';
+import { getUserInfo, withdrawUser } from '@/api/user';
 import { getMyMatchApplications } from '@/api/match';
 import { getMyLeagueMatchApplications } from '@/api/league';
 import { getToken, getTokenInfo } from '@/utils/cookies';
@@ -267,6 +316,14 @@ export default class MyPage extends Vue {
   private myTeamUid = ''
 
   private isTeamOwner = false
+
+  private withdrawDialogVisible = false;
+
+  private withdrawReason = '';
+
+  private withdrawAgreed = false;
+
+  private isWithdrawing = false;
 
   private isLeavePending = false;
 
@@ -522,6 +579,28 @@ export default class MyPage extends Vue {
     }).catch(() => { /* 취소 */ });
   }
 
+  private openWithdrawDialog(): void {
+    this.withdrawReason = '';
+    this.withdrawAgreed = false;
+    this.withdrawDialogVisible = true;
+  }
+
+  private async submitWithdraw(): Promise<void> {
+    this.isWithdrawing = true;
+    try {
+      await withdrawUser({ reason: this.withdrawReason.trim() });
+      this.withdrawDialogVisible = false;
+      // 서버에서 토큰·FCM 토큰을 이미 삭제했으므로 로컬 세션만 정리
+      await this.userModule.LogOut();
+      this.$message.success('회원 탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.');
+      this.$router.push({ name: 'Login' });
+    } catch (error: any) {
+      this.$message.error(error?.response?.data?.message || '회원 탈퇴에 실패했습니다.');
+    } finally {
+      this.isWithdrawing = false;
+    }
+  }
+
   private logout(): void {
     this.$confirm('로그아웃하시겠습니까?', '확인', {
       confirmButtonText: '로그아웃',
@@ -549,4 +628,40 @@ export default class MyPage extends Vue {
 
 <style scoped>
 /* Styles are in style.css */
+.withdraw-link-wrap {
+  text-align: center;
+  padding: 16px 0 4px;
+}
+
+.withdraw-link {
+  background: none;
+  border: none;
+  color: #999;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.withdraw-notice {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #555;
+}
+
+.withdraw-notice strong {
+  color: #f56c6c;
+}
+
+.withdraw-agree {
+  margin-top: 12px;
+  white-space: normal;
+}
+
+.withdraw-blocked {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #555;
+}
 </style>

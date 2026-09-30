@@ -169,6 +169,7 @@ public class CashExpiryService {
                     .userUid(tx.getUserUid())
                     .userId(user != null ? user.getUserId() : null)
                     .userName(user != null ? user.getActualName() : null)
+                    .reason(tx.getReferenceType())
                     .amount(tx.getAmount())
                     .balanceAfter(tx.getBalanceAfter())
                     .lotUid(tx.getReferenceUid())

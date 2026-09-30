@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -94,6 +95,8 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
             } else {
                 user = optional.get();
             }
+            // 탈퇴 시 providerId를 비우므로 정상적으론 조회되지 않음 — 익명화 누락 대비 이중 방어
+            if (user.isWithdrawStatus()) throw new DisabledException("탈퇴한 계정입니다.");
             
             List<GrantedAuthority> authorities = AuthorityUtils.createAuthorityList("ROLE_USER");
             return new UsernamePasswordAuthenticationToken(new SinghaUser(user, authorities), provider.toString() + providerId, authorities);
@@ -109,6 +112,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
         String password = (String) authentication.getCredentials();
 
         User user = userRepository.findByUserId(username).orElseThrow(() -> new UsernameNotFoundException(username));
+        if (user.isWithdrawStatus()) throw new DisabledException("탈퇴한 계정입니다.");
 
         if (StringUtils.hasText(user.getProviderId()) && StringUtils.hasText(user.getProvider().toString())) {
             throw new BadCredentialsException("잘못된 접근입니다.");

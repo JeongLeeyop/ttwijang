@@ -154,6 +154,9 @@ public class CashDto {
         @Schema(description = "사용자 이름")
         private String userName;
 
+        @Schema(description = "소멸 사유 (EXPIRE: 유효기간 만료, WITHDRAW: 회원 탈퇴)")
+        private String reason;
+
         @Schema(description = "소멸 금액")
         private Integer amount;
 
