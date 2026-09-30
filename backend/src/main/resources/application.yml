@@ -153,14 +153,10 @@ inicis:
 
 # 기능 on/off 플래그 (com.ttwijang.cms.config.FeatureFlags)
 features:
-  # 팀 가입비(1회성) 노출 여부.
-  # ⚠️ 끄는 이유가 2026-09에 바뀜 — **더 이상 일반결제 계약을 기다릴 필요 없음.**
-  # 원래는 "일반결제와 포인트충전 계약 동시 진행 불가"라는 이니시스 안내 때문에 미계약 결제수단이
-  # 노출되는 걸 막으려고 꺼뒀는데, 가입비를 보유 캐시 차감으로 바꾸면서 그 의존이 사라짐
-  # (이미 계약된 포인트충전 범위 안이라 새 계약·별도 MID 불필요).
-  # 지금 false인 이유는 정기결제 PG 심사 중이라 심사자가 보는 화면에 결제 항목을 늘리지 않기 위함.
-  # 심사 완료 후 client/src/config/features.ts의 JOIN_FEE_ENABLED와 함께 true로 바꾸면 됨.
-  join-fee-enabled: false
+  # 팀 가입비(1회성) 노출 여부 — 가입비는 보유 캐시(포인트) 차감으로 결제(TeamJoinFeeService).
+  # 이미 계약된 포인트충전 범위 안이라 일반결제 계약·별도 MID 불필요. 2026-09-30 활성화.
+  # 끄려면 client/src/config/features.ts의 JOIN_FEE_ENABLED와 함께 false로.
+  join-fee-enabled: true
 
 # 캐시(포인트) 유효기간 — 무기한 보유가 PG 입점 조건에 걸려 유효기간을 둠.
 # 소멸 단위는 지갑이 아니라 **충전 건(lot)** — 각 충전/적립 건의 소멸일 = 그 건의 충전일 + validity-months로
