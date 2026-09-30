@@ -140,6 +140,46 @@ public class CashDto {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @Schema(description = "관리자 캐시 소멸 내역")
+    public static class ExpiredLogResponse {
+        @Schema(description = "소멸 거래 UID (EXPIRE)")
+        private String uid;
+
+        @Schema(description = "사용자 UID")
+        private String userUid;
+
+        @Schema(description = "사용자 아이디")
+        private String userId;
+
+        @Schema(description = "사용자 이름")
+        private String userName;
+
+        @Schema(description = "소멸 금액")
+        private Integer amount;
+
+        @Schema(description = "소멸 후 잔액")
+        private Integer balanceAfter;
+
+        @Schema(description = "소멸된 원 충전/적립 건 UID")
+        private String lotUid;
+
+        @Schema(description = "원 충전/적립 유형 (CHARGE/EARN)")
+        private CashTransaction.TransactionType lotType;
+
+        @Schema(description = "원 충전/적립 일시")
+        private LocalDateTime lotCreatedDate;
+
+        @Schema(description = "소멸 기준일")
+        private LocalDateTime expireDate;
+
+        @Schema(description = "소멸 처리 일시")
+        private LocalDateTime createdDate;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     @Schema(description = "관리자 포인트 조정 요청")
     public static class AdminAdjustRequest {
         @NotNull(message = "대상 사용자 UID는 필수입니다")

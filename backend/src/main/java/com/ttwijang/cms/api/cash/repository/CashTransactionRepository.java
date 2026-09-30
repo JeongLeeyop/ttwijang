@@ -43,6 +43,10 @@ public interface CashTransactionRepository extends JpaRepository<CashTransaction
 
     Page<CashTransaction> findByUserUid(String userUid, Pageable pageable);
 
+    /** 관리자 소멸 내역 조회 — 기간 필터(소멸 처리 일시 기준) */
+    Page<CashTransaction> findByTypeAndCreatedDateBetween(CashTransaction.TransactionType type,
+            LocalDateTime startDate, LocalDateTime endDate, Pageable pageable);
+
     // ── 소멸 관리(lot) 관련 ──
     // 캐시가 적립되는 건(CHARGE/EARN)은 각각 자기 소멸일을 가진 "lot"이며, 사용 시 소멸이 임박한
     // 것부터 차감함. 자세한 배경은 CashTransaction 엔티티 주석과 cash/CLAUDE.md 참고.

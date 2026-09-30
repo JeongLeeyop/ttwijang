@@ -34,6 +34,7 @@
         <el-option label="사용(차감)" value="USE" />
         <el-option label="환불" value="REFUND" />
         <el-option label="취소" value="CANCEL" />
+        <el-option label="소멸" value="EXPIRE" />
       </el-select>
     </div>
 
@@ -52,8 +53,8 @@
         </el-table-column>
         <el-table-column label="금액" width="130" align="right">
           <template slot-scope="{ row }">
-            <span :class="row.transactionType === 'USE' ? 'amount-neg' : 'amount-pos'">
-              {{ row.transactionType === 'USE' ? '-' : '+' }}{{ row.amount.toLocaleString() }}원
+            <span :class="isDeduct(row) ? 'amount-neg' : 'amount-pos'">
+              {{ isDeduct(row) ? '-' : '+' }}{{ row.amount.toLocaleString() }}원
             </span>
           </template>
         </el-table-column>
@@ -147,16 +148,22 @@ export default class extends Vue {
     this.fetchTransactions();
   }
 
+  // 소멸·충전환불도 잔액이 줄어드는 거래라 '-'로 표시
+  isDeduct(row: any): boolean {
+    return row.transactionType === 'USE' || row.transactionType === 'EXPIRE'
+      || (row.transactionType === 'REFUND' && row.referenceType === 'CHARGE_REFUND');
+  }
+
   typeLabel(type: string): string {
     const map: Record<string, string> = {
-      CHARGE: '충전', USE: '차감', REFUND: '환불', EARN: '지급', CANCEL: '취소',
+      CHARGE: '충전', USE: '차감', REFUND: '환불', EARN: '지급', CANCEL: '취소', EXPIRE: '소멸',
     };
     return map[type] || type;
   }
 
   typeTagType(type: string): string {
     const map: Record<string, string> = {
-      CHARGE: 'primary', EARN: 'success', USE: 'danger', REFUND: 'warning', CANCEL: 'info',
+      CHARGE: 'primary', EARN: 'success', USE: 'danger', REFUND: 'warning', CANCEL: 'info', EXPIRE: 'info',
     };
     return map[type] || '';
   }

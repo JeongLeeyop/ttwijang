@@ -59,6 +59,10 @@ PG 입점 조건: **"포인트충전 소진기한은 결제한 시점부터 1년
   제공기간), `refundPolicy.vue`(1. 캐시 충전 환불)에 "결제일로부터 1년"이 명시돼 있음. 코드와 고지 내용이
   어긋나면 허위표시가 됨.
 
+- 관리자 조회: `GET /api/admin/cash/expired`(`CashExpiryService.getExpiredLogs`) → 어드민 "유저 관리 >
+  캐시 소멸 내역" 화면(`admin/src/views/user/cashExpired.vue`). 원 충전 건은 삭제하지 않고
+  `remainingAmount=0`으로만 만들어 두므로, EXPIRE row의 `referenceUid`로 원 건을 역추적할 수 있음.
+
 ### 불변식
 
 `wallet.balance` == 활성 lot들의 `remainingAmount` 합계. 잔액을 건드리는 코드를 추가할 때 lot도 같이

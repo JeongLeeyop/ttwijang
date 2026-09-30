@@ -3,18 +3,25 @@ package com.ttwijang.cms.api.cash.service;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ttwijang.cms.api.cash.dto.CashDto;
 import com.ttwijang.cms.api.cash.repository.CashTransactionRepository;
 import com.ttwijang.cms.api.cash.repository.CashWalletRepository;
 import com.ttwijang.cms.api.notification.service.NotificationService;
 import com.ttwijang.cms.entity.CashTransaction;
 import com.ttwijang.cms.entity.CashWallet;
 import com.ttwijang.cms.entity.Notification;
+import com.ttwijang.cms.entity.User;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -136,5 +143,40 @@ public class CashExpiryService {
                         lot.getUid(), e.getMessage());
             }
         }
+    }
+
+    /**
+     * 관리자용 소멸 내역 — 배치가 남긴 EXPIRE 거래를 원 충전/적립 건(referenceUid)과 함께 보여줌.
+     * 소멸은 잔액만 0으로 만들고 원 건은 지우지 않으므로 언제든 역추적 가능.
+     */
+    @Transactional(readOnly = true)
+    public Page<CashDto.ExpiredLogResponse> getExpiredLogs(LocalDateTime startDate, LocalDateTime endDate,
+            Pageable pageable) {
+        Page<CashTransaction> page = transactionRepository.findByTypeAndCreatedDateBetween(
+                CashTransaction.TransactionType.EXPIRE, startDate, endDate, pageable);
+
+        List<String> lotUids = page.getContent().stream()
+                .map(CashTransaction::getReferenceUid)
+                .collect(Collectors.toList());
+        Map<String, CashTransaction> lots = transactionRepository.findAllById(lotUids).stream()
+                .collect(Collectors.toMap(CashTransaction::getUid, Function.identity()));
+
+        return page.map(tx -> {
+            CashTransaction lot = lots.get(tx.getReferenceUid());
+            User user = tx.getUser();
+            return CashDto.ExpiredLogResponse.builder()
+                    .uid(tx.getUid())
+                    .userUid(tx.getUserUid())
+                    .userId(user != null ? user.getUserId() : null)
+                    .userName(user != null ? user.getActualName() : null)
+                    .amount(tx.getAmount())
+                    .balanceAfter(tx.getBalanceAfter())
+                    .lotUid(tx.getReferenceUid())
+                    .lotType(lot != null ? lot.getType() : null)
+                    .lotCreatedDate(lot != null ? lot.getCreatedDate() : null)
+                    .expireDate(lot != null ? lot.getExpireDate() : null)
+                    .createdDate(tx.getCreatedDate())
+                    .build();
+        });
     }
 }

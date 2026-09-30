@@ -103,6 +103,12 @@ export const asyncRoutes: RouteConfig[] = [
         component: () => import('@/views/user/pointHistory.vue'),
         meta: { title: '포인트 내역', roles: ['ROLE_ADMIN'], hidden: true },
       },
+      {
+        path: 'cash-expired',
+        name: 'CashExpiredLog',
+        component: () => import('@/views/user/cashExpired.vue'),
+        meta: { title: '캐시 소멸 내역', roles: ['ROLE_ADMIN'] },
+      },
     ],
   },
 
