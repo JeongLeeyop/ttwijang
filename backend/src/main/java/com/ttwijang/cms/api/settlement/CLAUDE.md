@@ -62,7 +62,12 @@ ON이면 매월 `auto_settle_day`일 02:00에 전월 정산서를 `PENDING`으�
 | 메서드 | 설명 |
 |--------|------|
 | `getMonthlySummary` | 월별 팀별 집계 (정산 대상 3종 합산) |
-| `getModalItemsRaw` / `getDetailItemsRaw` | 건별 내역. 매치가 아닌 항목은 `stadiumName` 자리에 항목명('월 회비'/'가입비')을 넣어 구분 |
+| `getModalItemsRaw` / `getDetailItemsRaw` | 건별 내역. 각 행에 구분 `itemType`(MATCH/MONTHLY_FEE/JOIN_FEE). 건별 탭은 구분 필터 + `orderBy`(DATE_DESC/DATE_ASC/AMOUNT_DESC/AMOUNT_ASC) |
+| `getItemStats` | 건별 탭 상단 구분별 건수·금액 통계 (`GET /admin/settlement/items/stats`) |
+
+정산 대상 UNION은 `SettlementRepository.SETTLEMENT_ITEMS` 한 곳에만 있다(2026-10 통합) — 새 정산 항목은
+여기에 `itemType`과 함께 추가하고, 월별 집계의 구분별 SUM 컬럼과 admin 화면 `ITEM_TYPES`도 같이 맞출 것.
+⚠️ 정렬을 Pageable `sort`로 받지 말 것 — 네이티브 쿼리에 엔티티 속성명 ORDER BY가 붙어 SQL이 깨진다.
 | `createSettlement` | 정산서 생성(PENDING) |
 | `completeSettlement` | 관리자가 이체를 마친 뒤 완료로 기록 + 팀 운영자 알림 |
 | `runAutoMonthlySettle` | 매일 02:00 — 전월 정산서를 PENDING으로 생성만 함(이체·완료 안 함) |

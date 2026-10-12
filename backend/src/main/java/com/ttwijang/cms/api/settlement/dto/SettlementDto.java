@@ -25,6 +25,13 @@ public class SettlementDto {
         private String bankAccount;
         private Long totalAmount;
         private Long itemCount;
+        // 구분별 금액/건수
+        private Long matchAmount;
+        private Long matchCount;
+        private Long monthlyFeeAmount;
+        private Long monthlyFeeCount;
+        private Long joinFeeAmount;
+        private Long joinFeeCount;
         private String period;
         private Boolean alreadySettled;
         private String settlementUid;
@@ -42,6 +49,19 @@ public class SettlementDto {
         private String userName;
         private Integer amount;
         private LocalDateTime createdDate;
+        /** 구분 — MATCH(매치 참가비) | MONTHLY_FEE(월 회비) | JOIN_FEE(가입비). SettlementRepository 참고 */
+        private String itemType;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "건별 내역 구분별 통계")
+    public static class ItemStat {
+        private String itemType;
+        private Long itemCount;
+        private Long totalAmount;
     }
 
     @Data

@@ -58,13 +58,27 @@ public class SettlementController {
     // ─── 건별 내역 탭 ────────────────────────────────
 
     @GetMapping("/items")
-    @Operation(summary = "건별 거래 내역 조회 (탭)")
+    @Operation(summary = "건별 거래 내역 조회 (탭)",
+            description = "itemType: MATCH | MONTHLY_FEE | JOIN_FEE (생략 시 전체), "
+                    + "orderBy: DATE_DESC(기본) | DATE_ASC | AMOUNT_DESC | AMOUNT_ASC")
     public ResponseEntity<Page<SettlementDto.ItemResponse>> getDetailItems(
             @RequestParam(required = false) String teamName,
             @RequestParam String startDate,
             @RequestParam String endDate,
+            @RequestParam(required = false) String itemType,
+            @RequestParam(required = false) String orderBy,
             @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(settlementService.getDetailItems(teamName, startDate, endDate, pageable));
+        return ResponseEntity.ok(settlementService.getDetailItems(
+                teamName, startDate, endDate, itemType, orderBy, pageable));
+    }
+
+    @GetMapping("/items/stats")
+    @Operation(summary = "건별 내역 구분별 통계 (매치 참가비 · 월 회비 · 가입비)")
+    public ResponseEntity<List<SettlementDto.ItemStat>> getItemStats(
+            @RequestParam(required = false) String teamName,
+            @RequestParam String startDate,
+            @RequestParam String endDate) {
+        return ResponseEntity.ok(settlementService.getItemStats(teamName, startDate, endDate));
     }
 
     // ─── 정산 생성 / 완료 ────────────────────────────

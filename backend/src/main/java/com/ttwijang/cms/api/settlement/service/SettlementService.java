@@ -3,7 +3,9 @@ package com.ttwijang.cms.api.settlement.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
@@ -36,6 +38,8 @@ public class SettlementService {
     private static final int DEFAULT_SETTLEMENT_DAYS = 3;
     // 이니시스 가맹점 정산금 입금일(매월 8일) 이후로 잡아야 이체할 재원이 있다
     private static final int DEFAULT_AUTO_SETTLE_DAY = 10;
+    // SettlementRepository.SETTLEMENT_ITEMS의 itemType 값 — 통계 표시 순서
+    private static final List<String> ITEM_TYPES = Arrays.asList("MATCH", "MONTHLY_FEE", "JOIN_FEE");
 
 
     private final SettlementRepository settlementRepository;
@@ -111,6 +115,12 @@ public class SettlementService {
                     .bankAccount(bankAcct)
                     .totalAmount(totalAmount)
                     .itemCount(itemCount)
+                    .matchAmount(toLong(row[7]))
+                    .matchCount(toLong(row[8]))
+                    .monthlyFeeAmount(toLong(row[9]))
+                    .monthlyFeeCount(toLong(row[10]))
+                    .joinFeeAmount(toLong(row[11]))
+                    .joinFeeCount(toLong(row[12]))
                     .period(period)
                     .alreadySettled(existing != null && existing.getStatus() == Settlement.SettlementStatus.COMPLETED)
                     .settlementUid(existing != null ? existing.getUid() : null)
@@ -136,15 +146,36 @@ public class SettlementService {
     // ─────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    public Page<SettlementDto.ItemResponse> getDetailItems(
-            String teamName, String startDate, String endDate, Pageable pageable) {
+    public Page<SettlementDto.ItemResponse> getDetailItems(String teamName, String startDate, String endDate,
+            String itemType, String orderBy, Pageable pageable) {
         int days = getSettlementDays();
         String start = startDate + " 00:00:00";
         String end   = endDate   + " 23:59:59";
-        String name  = (teamName != null && !teamName.isEmpty()) ? teamName : null;
 
-        return settlementRepository.getDetailItemsRaw(name, start, end, days, pageable)
+        return settlementRepository.getDetailItemsRaw(blankToNull(teamName), start, end, days,
+                        blankToNull(itemType), orderBy != null ? orderBy : "DATE_DESC", pageable)
                 .map(this::toItemResponse);
+    }
+
+    /** 건별 내역 탭 상단 통계 — 구분 필터와 무관하게 3종 모두(없는 구분은 0건으로) 돌려준다. */
+    @Transactional(readOnly = true)
+    public List<SettlementDto.ItemStat> getItemStats(String teamName, String startDate, String endDate) {
+        int days = getSettlementDays();
+        Map<String, Object[]> byType = settlementRepository
+                .getItemStatsRaw(blankToNull(teamName), startDate + " 00:00:00", endDate + " 23:59:59", days)
+                .stream()
+                .collect(Collectors.toMap(r -> (String) r[0], r -> r));
+
+        return ITEM_TYPES.stream()
+                .map(type -> {
+                    Object[] row = byType.get(type);
+                    return SettlementDto.ItemStat.builder()
+                            .itemType(type)
+                            .itemCount(row != null ? toLong(row[1]) : 0L)
+                            .totalAmount(row != null ? toLong(row[2]) : 0L)
+                            .build();
+                })
+                .collect(Collectors.toList());
     }
 
     // ─────────────────────────────────────────────
@@ -305,7 +336,16 @@ public class SettlementService {
                 .userName((String) row[3])
                 .amount(((Number) row[4]).intValue())
                 .createdDate(row[5] != null ? ((java.sql.Timestamp) row[5]).toLocalDateTime() : null)
+                .itemType((String) row[6])
                 .build();
+    }
+
+    private static Long toLong(Object value) {
+        return value != null ? ((Number) value).longValue() : 0L;
+    }
+
+    private static String blankToNull(String value) {
+        return (value != null && !value.isEmpty()) ? value : null;
     }
 
     private SettlementDto.HistoryResponse toHistoryResponse(Settlement s) {

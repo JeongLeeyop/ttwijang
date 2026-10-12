@@ -16,14 +16,22 @@ export function getModalItems(teamUid: string, period: string) {
   return request({ url: `/admin/settlement/monthly/${teamUid}/items`, method: 'get', params: { period } });
 }
 
+// itemType: MATCH | MONTHLY_FEE | JOIN_FEE (생략 시 전체)
+// orderBy: DATE_DESC(기본) | DATE_ASC | AMOUNT_DESC | AMOUNT_ASC
 export function getDetailItems(params: {
   teamName?: string
   startDate: string
   endDate: string
+  itemType?: string
+  orderBy?: string
   page?: number
   size?: number
 }) {
   return request({ url: '/admin/settlement/items', method: 'get', params });
+}
+
+export function getItemStats(params: { teamName?: string, startDate: string, endDate: string }) {
+  return request({ url: '/admin/settlement/items/stats', method: 'get', params });
 }
 
 export function getSettlementHistory(params: { page?: number, size?: number }) {
