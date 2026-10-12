@@ -19,6 +19,8 @@
 
 `team_fee_payment`(월 회비)는 `CashTransaction`이 아니라 **자체 테이블 기준**으로 집계된다
 (카드 정기결제라 캐시를 거치지 않음). 정산 대상이며 팀에 귀속.
+단, **이니시스 테스트 MID(`INIBillTst`) 거래는 제외**(`SettlementRepository.EXCLUDE_TEST_BILLING`, 2026-10) —
+테스트 모드 승인 건은 당일 자정 자동 취소돼 입금이 없는데 DB엔 PAID로 남아 정산액에 잡혔다.
 
 > **리그는 팀에 정산되지 않는 게 맞다**(2026-09 확인). 리그 참여비는 `referenceType='LEAGUE'`로
 > 기록되고 집계 쿼리는 `MATCH`만 보므로 자동으로 뛰장에 남는다. `LeagueMatch` 엔티티에는 fee 필드가

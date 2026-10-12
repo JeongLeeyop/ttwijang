@@ -13,6 +13,14 @@ import com.ttwijang.cms.entity.Settlement;
 
 public interface SettlementRepository extends JpaRepository<Settlement, String> {
 
+    /**
+     * 월 회비 중 이니시스 테스트 MID(INIBillTst) 거래 제외 — 테스트 모드(inicis.billing-test-mode)로 승인된
+     * 건은 당일 자정 자동 취소돼 실제 입금이 없는데, 우리 DB엔 PAID로 남아 팀 정산액에 잡혔다(2026-10).
+     * 이니시스 tid가 "INIAPICARD" + MID + 시각 형식이라 tid에 MID가 들어있다.
+     */
+    String EXCLUDE_TEST_BILLING =
+        "(tfp.toss_payment_key IS NULL OR tfp.toss_payment_key NOT LIKE '%INIBillTst%')";
+
     Optional<Settlement> findByTeamUidAndPeriod(String teamUid, String period);
 
     Page<Settlement> findAllByOrderByCreatedDateDesc(Pageable pageable);
@@ -37,7 +45,7 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
         "  UNION ALL " +
         "  SELECT tfp.team_uid AS teamUid, tfp.amount AS amount, tfp.paid_date AS createdDate " +
         "  FROM team_fee_payment tfp " +
-        "  WHERE tfp.status = 'PAID'" +
+        "  WHERE tfp.status = 'PAID' AND " + EXCLUDE_TEST_BILLING +
         "  UNION ALL " +
         // 가입비는 캐시 차감이라 reference_uid에 teamUid가 그대로 들어있음(매치처럼 중간 조인 불필요)
         "  SELECT ct.reference_uid AS teamUid, ct.amount AS amount, ct.created_date AS createdDate " +
@@ -75,7 +83,7 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
         "FROM team_fee_payment tfp " +
         "JOIN team t ON tfp.team_uid = t.uid " +
         "LEFT JOIN user u ON tfp.user_uid = u.uid " +
-        "WHERE tfp.status = 'PAID' " +
+        "WHERE tfp.status = 'PAID' AND " + EXCLUDE_TEST_BILLING + " " +
         "  AND tfp.team_uid = :teamUid " +
         "  AND DATE_FORMAT(tfp.paid_date, '%Y-%m') = :period " +
         "UNION ALL " +
@@ -119,7 +127,7 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
         "  FROM team_fee_payment tfp " +
         "  JOIN team t ON tfp.team_uid = t.uid " +
         "  LEFT JOIN user u ON tfp.user_uid = u.uid " +
-        "  WHERE tfp.status = 'PAID' " +
+        "  WHERE tfp.status = 'PAID' AND " + EXCLUDE_TEST_BILLING + " " +
         "    AND (:teamName IS NULL OR t.name LIKE CONCAT('%', :teamName, '%')) " +
         "    AND tfp.paid_date BETWEEN :startDate AND :endDate " +
         "  UNION ALL " +
@@ -149,7 +157,7 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
         "  SELECT tfp.uid AS uid " +
         "  FROM team_fee_payment tfp " +
         "  JOIN team t ON tfp.team_uid = t.uid " +
-        "  WHERE tfp.status = 'PAID' " +
+        "  WHERE tfp.status = 'PAID' AND " + EXCLUDE_TEST_BILLING + " " +
         "    AND (:teamName IS NULL OR t.name LIKE CONCAT('%', :teamName, '%')) " +
         "    AND tfp.paid_date BETWEEN :startDate AND :endDate " +
         "  UNION ALL " +
