@@ -260,6 +260,8 @@ export const constantRoutes: Array<RouteConfig> = [
 				name: 'BillingResult',
 				meta: {
 					title: '카드 등록 결과',
+					// 직전 히스토리가 이니시스 결제창이라 헤더 뒤로가기 시 결제를 다시 타게 됨 → 홈으로
+					backToHome: true,
 				},
 				component: () => import('@/views/billingResult.vue'),
 			},
