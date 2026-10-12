@@ -115,6 +115,25 @@
   하루 뒤 배치에서 한 번 시도하고, 실패하면 `CANCELLED` + 알림.
 - 회귀 방지 테스트: `TeamFeeBillingServiceFirstChargeTest` (가드를 빼면 실제로 실패함을 확인함)
 
+### 동시 요청 이중 청구 방지 (2026-10-12 실서버 사고 후 보강)
+
+실서버(테스트 MID)에서 **같은 구독에 1초 간격으로 2번 청구**된 건이 2건, 해지 후 재등록으로
+**같은 달 3번 청구**된 건이 나왔다. "이번 달 PAID 있나?" 확인만 있고 잠금이 없어 동시 요청이 둘 다
+통과했고, 확인 단위가 구독이라 재등록(새 구독 row)이면 같은 달을 또 청구했다. 현재 규칙:
+
+- 모든 청구는 `inChargeTransaction`(REQUIRES_NEW + **READ_COMMITTED**) 안에서
+  `lockMember`(team_member row `FOR UPDATE`)를 먼저 잡고 `chargeOncePerPeriod`를 거친다.
+  RC인 이유: MySQL 기본 REPEATABLE READ면 잠금을 기다린 뒤에도 옛 스냅샷을 읽어 방금 커밋된 PAID를 못 본다.
+- 납부 여부는 **팀+회원+월** 단위(`existsByTeamUidAndUserUidAndPeriodAndStatus`). 같은 달 재등록 시 청구 생략.
+- 청구 트랜잭션과 후속 처리(활성화·가입 확정·알림) 트랜잭션을 분리 — 후속 처리 예외로 PAID 기록이 롤백되면 재시도 시 재청구됨.
+- 이니시스 승인 이후 사용내역(CashTransaction) 기록 실패는 로그만 남김 — 예전엔 이걸 FAILED로 처리해 재청구 위험이 있었다.
+- 일일 배치는 구독별 개별 트랜잭션 — 한 건 예외로 앞선 승인 건들의 PAID 기록이 롤백되지 않게.
+- 가입비(`TeamJoinFeeService.payJoinFee`)도 같은 방식(회원 row 잠금 + RC)으로 연타 이중 차감 방지.
+- `team_fee_payment`에 (subscription_uid, period) 중복 row가 실데이터로 존재 → 단건 조회는
+  `findFirstBySubscriptionUidAndPeriodOrderByCreatedDateDesc` 사용(유니크 인덱스는 데이터 정리 후 검토).
+- 남은 위험(TODO): 이니시스 응답 타임아웃 시 실제로는 승인됐는데 FAILED로 기록될 수 있음 → 재시도 시 재청구 가능.
+  이니시스 거래조회 API로 moid 승인 여부를 확인한 뒤 재청구하는 보강이 필요.
+
 ### customData(제공기간)
 
 공식 데모는 `customData={"period":"yyyyMMdd"}`를 항상 같이 보낸다. 안 보내면 이니시스 응답의

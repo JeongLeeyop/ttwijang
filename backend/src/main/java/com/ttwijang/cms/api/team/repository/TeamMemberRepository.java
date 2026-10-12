@@ -3,8 +3,11 @@ package com.ttwijang.cms.api.team.repository;
 import java.util.List;
 import java.util.Optional;
 
+import javax.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.querydsl.QuerydslPredicateExecutor;
 import org.springframework.data.repository.query.Param;
@@ -16,6 +19,17 @@ import com.ttwijang.cms.entity.TeamMember;
 public interface TeamMemberRepository extends JpaRepository<TeamMember, String>, QuerydslPredicateExecutor<TeamMember> {
 
     Optional<TeamMember> findByTeamUidAndUserUid(String teamUid, String userUid);
+
+    /**
+     * 결제(월 회비 청구·가입비 차감) 직렬화용 행 잠금(SELECT ... FOR UPDATE).
+     * (team_uid, user_uid) 유니크 인덱스라 해당 회원 row 하나만 잠긴다.
+     * 같은 회원의 결제 요청이 동시에 들어와도(결과 페이지 재진입, 연타, 배치와 겹침) 하나씩 처리되게 해서
+     * "이번 달 결제 이력 없음"을 둘 다 보고 이중 청구하는 경쟁 상태를 막는다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT tm FROM TeamMember tm WHERE tm.teamUid = :teamUid AND tm.userUid = :userUid")
+    Optional<TeamMember> findByTeamUidAndUserUidForUpdate(
+            @Param("teamUid") String teamUid, @Param("userUid") String userUid);
 
     List<TeamMember> findByTeamUid(String teamUid);
 
