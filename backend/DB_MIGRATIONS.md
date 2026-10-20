@@ -211,3 +211,40 @@ CREATE TABLE IF NOT EXISTS ttwijang.withdraw_history (
 );
 ```
 
+
+---
+
+## 2026-10-20 — 게시글/댓글 신고(`content_report`)·사용자 차단(`user_block`) 테이블 추가
+
+App Store 심사 1.2(사용자 생성 콘텐츠) 대응으로 팀 게시글·댓글 신고와 사용자 차단 기능을 추가했다.
+`PostQuery`(팀 게시글 목록)가 두 테이블을 조회하므로 **배포 전에 반드시 실행해야 함** — 없으면 팀
+게시글 목록 조회가 SQL 오류로 실패한다.
+
+```sql
+CREATE TABLE IF NOT EXISTS ttwijang.content_report (
+  uid VARCHAR(255) NOT NULL,
+  target_type VARCHAR(20) NOT NULL,
+  target_uid VARCHAR(255) NOT NULL,
+  target_user_uid VARCHAR(255) NULL,
+  target_content TEXT NULL,
+  reporter_uid VARCHAR(255) NOT NULL,
+  reason VARCHAR(50) NULL,
+  reason_detail VARCHAR(500) NULL,
+  status VARCHAR(20) NOT NULL,
+  create_date DATETIME NULL,
+  process_date DATETIME NULL,
+  PRIMARY KEY (uid),
+  KEY idx_content_report_reporter (reporter_uid, target_type),
+  KEY idx_content_report_target (target_type, target_uid),
+  KEY idx_content_report_status (status)
+);
+
+CREATE TABLE IF NOT EXISTS ttwijang.user_block (
+  uid VARCHAR(255) NOT NULL,
+  blocker_uid VARCHAR(255) NOT NULL,
+  blocked_uid VARCHAR(255) NOT NULL,
+  create_date DATETIME NULL,
+  PRIMARY KEY (uid),
+  UNIQUE KEY uk_user_block (blocker_uid, blocked_uid)
+);
+```
