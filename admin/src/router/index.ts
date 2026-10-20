@@ -193,6 +193,21 @@ export const asyncRoutes: RouteConfig[] = [
     ],
   },
 
+  /* 신고 관리 — 팀 게시글/댓글 신고 (App Store 심사 1.2) */
+  {
+    path: '/report',
+    component: () => import('@/layout/default.vue'),
+    meta: { title: '신고 관리', roles: ['ROLE_ADMIN'] },
+    children: [
+      {
+        path: '',
+        name: 'ReportManage',
+        component: () => import('@/views/report/index.vue'),
+        meta: { title: '신고 관리', roles: ['ROLE_ADMIN'] },
+      },
+    ],
+  },
+
   /* 정산 관리 */
   {
     path: '/settlement',
