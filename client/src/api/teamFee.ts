@@ -106,3 +106,56 @@ export function cancelSubscription() {
     method: 'post',
   });
 }
+
+// ── 운영자: 회비·회원 관리 (팀 설정) ──
+
+export interface MemberFeeStatus {
+  userUid: string
+  userName: string | null
+  profileImageUrl: string | null
+  role: string
+  status: string
+  joinedDate: string | null
+  /** 팀에 가입비가 없으면 null */
+  joinFeePaid: boolean | null
+  /** ACTIVE | PENDING | CANCELLED | NONE, 팀에 월 회비가 없으면 null */
+  subscriptionStatus: string | null
+  currentMonthPaid: boolean | null
+  lastPaidDate: string | null
+  lastPaidAmount: number | null
+}
+
+export interface MonthlyReportItem {
+  stadiumName: string
+  matchDate: string
+  userName: string | null
+  amount: number
+  createdDate: string
+  itemType: 'MATCH' | 'MONTHLY_FEE' | 'JOIN_FEE'
+}
+
+export interface MonthlyReport {
+  period: string
+  totalAmount: number
+  joinFeeAmount: number
+  joinFeeCount: number
+  monthlyFeeAmount: number
+  monthlyFeeCount: number
+  matchAmount: number
+  matchCount: number
+  settlementDays: number
+  /** NONE | PENDING | COMPLETED */
+  settlementStatus: string
+  items: MonthlyReportItem[]
+}
+
+export const getMemberFeeStatus = (teamUid: string) => request({
+  url: `/team-fee/${teamUid}/members`,
+  method: 'get',
+});
+
+export const getMonthlyReport = (teamUid: string, period: string) => request({
+  url: `/team-fee/${teamUid}/monthly`,
+  method: 'get',
+  params: { period },
+});

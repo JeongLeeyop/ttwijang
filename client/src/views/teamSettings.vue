@@ -46,6 +46,14 @@
             </div>
           </div>
 
+          <!-- 회비·회원 관리 -->
+          <div class="settings-menu-item" @click="goToMemberFee">
+            <div class="menu-label-row">
+              <span class="menu-label">회비·회원 관리</span>
+              <i class="el-icon-arrow-right menu-arrow"></i>
+            </div>
+          </div>
+
           <!-- 환불 계좌 -->
           <div class="settings-menu-item" @click="openBankDialog">
             <div class="menu-label-row">
@@ -298,6 +306,13 @@ export default class TeamSettings extends Vue {
   private goToPendingManage(): void {
     this.$router.push({
       path: '/pending-manage',
+      query: { teamUid: this.teamUid },
+    });
+  }
+
+  private goToMemberFee(): void {
+    this.$router.push({
+      path: '/team-member-fee',
       query: { teamUid: this.teamUid },
     });
   }

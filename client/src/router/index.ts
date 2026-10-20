@@ -420,6 +420,14 @@ export const constantRoutes: Array<RouteConfig> = [
 				component: () => import('@/views/pendingApproval.vue'),
 			},
 			{
+				path: '/team-member-fee',
+				name: 'TeamMemberFee',
+				meta: {
+					title: '회비·회원 관리',
+				},
+				component: () => import('@/views/teamMemberFee.vue'),
+			},
+			{
 				path: '/pending-manage',
 				name: 'PendingManage',
 				meta: {

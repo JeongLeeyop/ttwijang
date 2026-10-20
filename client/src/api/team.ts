@@ -402,3 +402,11 @@ export function processLeaveRequest(data: { memberUid: string, approved: boolean
     data,
   });
 }
+
+// 팀원 강제 탈퇴 (운영자) — 정기결제도 함께 해지됨
+export function kickMember(teamUid: string, userUid: string) {
+  return request({
+    url: `/team/${teamUid}/members/${userUid}`,
+    method: 'delete',
+  });
+}
