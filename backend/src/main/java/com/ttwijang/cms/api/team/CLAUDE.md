@@ -23,6 +23,7 @@ BR-01은 **신청 시, 승인 시** 두 번 모두 검증해야 합니다 (`proc
 가입 신청 → PENDING
 운영자 승인 → APPROVED (무료 팀) / PAYMENT_PENDING (회비 있는 팀, 2026-08)
 운영자 거절 → REJECTED
+운영자 강제 탈퇴 → TeamMember 삭제 (kickMember, 정기결제 해지 + 알림)
 초대 코드로 가입 → 즉시 APPROVED (joinTeamByCode, 회비 여부 무관)
 PAYMENT_PENDING → APPROVED (정기결제 등록 완료 시 — TeamFeeBillingService.handleBillingReturn)
 ```
@@ -89,4 +90,5 @@ if (!team.getOwnerUid().equals(userUid)) {
 | `deleteTeam` | 소프트 삭제 (status = DELETED) |
 | `checkMembershipStatus` | 가입 가능 여부 종합 체크 (BR-01, BR-02) |
 | `getMyApplicationStatus` | 신청내역 '팀' 탭용 — PENDING/PAYMENT_PENDING/APPROVED/LEAVE_PENDING/NONE 통합 현황 (`getMyPendingInfo`와 달리 REJECTED만 남은 경우도 NONE으로 처리하고, PAYMENT_PENDING이면 남은 결제 정보도 포함) |
+| `kickMember` | 운영자의 팀원 강제 탈퇴(2026-10) — APPROVED/LEAVE_PENDING/PAYMENT_PENDING 대상, 운영자 본인 불가. 탈퇴 승인과 같은 `removeMember`(삭제 + memberCount -1 + 구독 해지) 후 "팀 강제 탈퇴" 알림. 팀 설정 > 회비·회원 관리 화면에서 호출 |
 | `processLeaveRequest` | 탈퇴 승인 시 `TeamMember` 삭제 + `TeamFeeSubscription`(ACTIVE)도 함께 해지(2026-08, 탈퇴 후 계속 청구되던 버그 수정) |

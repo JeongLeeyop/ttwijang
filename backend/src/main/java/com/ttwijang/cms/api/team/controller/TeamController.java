@@ -271,6 +271,16 @@ public class TeamController {
         return ResponseEntity.ok().build();
     }
 
+    @Operation(summary = "팀원 강제 탈퇴 (운영자)", security = @SecurityRequirement(name = "bearerAuth"))
+    @DeleteMapping("/{teamUid}/members/{userUid}")
+    public ResponseEntity<Void> kickMember(
+            @PathVariable String teamUid,
+            @PathVariable String userUid,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        teamService.kickMember(teamUid, userUid, userDetails.getUser().getUid());
+        return ResponseEntity.ok().build();
+    }
+
     @Operation(summary = "회원 모집 설정 저장", security = @SecurityRequirement(name = "bearerAuth"))
     @PostMapping("/{teamUid}/recruitment")
     public ResponseEntity<TeamDto.DetailResponse> saveRecruitment(

@@ -1,6 +1,7 @@
 package com.ttwijang.cms.api.teamfee.controller;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 import javax.validation.Valid;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.ttwijang.cms.api.teamfee.dto.TeamFeeDto;
 import com.ttwijang.cms.api.teamfee.service.TeamFeeBillingService;
+import com.ttwijang.cms.api.teamfee.service.TeamFeeReportService;
 import com.ttwijang.cms.api.teamfee.service.TeamJoinFeeService;
 import com.ttwijang.cms.oauth.SinghaUser;
 
@@ -30,6 +32,7 @@ public class TeamFeeController {
 
     private final TeamFeeBillingService teamFeeBillingService;
     private final TeamJoinFeeService teamJoinFeeService;
+    private final TeamFeeReportService teamFeeReportService;
 
     @Value("${inicis.billing-result-url}")
     private String billingResultUrl;
@@ -105,6 +108,24 @@ public class TeamFeeController {
     public ResponseEntity<Void> cancelSubscription(@AuthenticationPrincipal SinghaUser userDetails) {
         teamFeeBillingService.cancelSubscription(userDetails.getUser().getUid());
         return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "팀원별 회비 납부 현황 (운영자)", security = @SecurityRequirement(name = "bearerAuth"))
+    @GetMapping("/{teamUid}/members")
+    public ResponseEntity<List<TeamFeeDto.MemberFeeStatus>> getMemberFeeStatus(
+            @PathVariable String teamUid,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(teamFeeReportService.getMemberFeeStatus(teamUid, userDetails.getUser().getUid()));
+    }
+
+    @Operation(summary = "팀 월별 수입 조회 — 가입비·월 회비·매치 참가비, 정산 기준 (운영자)",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @GetMapping("/{teamUid}/monthly")
+    public ResponseEntity<TeamFeeDto.MonthlyReport> getMonthlyReport(
+            @PathVariable String teamUid,
+            @RequestParam String period,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(teamFeeReportService.getMonthlyReport(teamUid, period, userDetails.getUser().getUid()));
     }
 
     private String uriEncode(String value) {

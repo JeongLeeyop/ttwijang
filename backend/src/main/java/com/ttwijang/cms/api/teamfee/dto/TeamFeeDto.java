@@ -116,4 +116,47 @@ public class TeamFeeDto {
         private Integer amount;
         private String teamName;
     }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "팀원별 회비 납부 현황 (운영자 팀 설정 화면)")
+    public static class MemberFeeStatus {
+        private String userUid;
+        private String userName;
+        private String profileImageUrl;
+        private String role;      // OWNER, MANAGER, MEMBER
+        private String status;    // APPROVED, LEAVE_PENDING, PAYMENT_PENDING
+        private LocalDateTime joinedDate;
+        /** 가입비 납부 여부 — 팀에 가입비가 없거나 가입비 기능이 꺼져 있으면 null */
+        private Boolean joinFeePaid;
+        /** 월 회비 정기결제 상태 — ACTIVE | PENDING | CANCELLED | NONE(등록 안 함). 팀에 월 회비가 없으면 null */
+        private String subscriptionStatus;
+        /** 이번 달 월 회비 납부 여부 — 팀에 월 회비가 없으면 null */
+        private Boolean currentMonthPaid;
+        private LocalDateTime lastPaidDate;
+        private Integer lastPaidAmount;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "팀 월별 수입 조회 — 정산 기준(SettlementRepository.SETTLEMENT_ITEMS)과 동일한 집계")
+    public static class MonthlyReport {
+        private String period;
+        private Long totalAmount;
+        private Long joinFeeAmount;
+        private Long joinFeeCount;
+        private Long monthlyFeeAmount;
+        private Long monthlyFeeCount;
+        private Long matchAmount;
+        private Long matchCount;
+        /** 매치 참가비는 경기 완료 후 이 일수가 지나야 집계됨 */
+        private Integer settlementDays;
+        /** 정산 상태 — NONE(정산서 없음) | PENDING | COMPLETED */
+        private String settlementStatus;
+        private List<com.ttwijang.cms.api.settlement.dto.SettlementDto.ItemResponse> items;
+    }
 }

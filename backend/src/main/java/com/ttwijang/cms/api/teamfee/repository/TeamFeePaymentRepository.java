@@ -24,4 +24,8 @@ public interface TeamFeePaymentRepository extends JpaRepository<TeamFeePayment, 
             String teamUid, String userUid, String period, TeamFeePayment.PaymentStatus status);
 
     List<TeamFeePayment> findTop12BySubscriptionUidOrderByCreatedDateDesc(String subscriptionUid);
+
+    /** 팀원 회비 현황의 마지막 납부 — 재구독으로 구독 row가 여러 개일 수 있어 팀+회원 단위로 조회 */
+    Optional<TeamFeePayment> findTopByTeamUidAndUserUidAndStatusOrderByPaidDateDesc(
+            String teamUid, String userUid, TeamFeePayment.PaymentStatus status);
 }

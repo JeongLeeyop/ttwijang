@@ -263,6 +263,19 @@
 | `payJoinFee` | 보유 캐시에서 차감 + 가입 완료 판정. 금액은 서버가 `Team.joinFee`로 확정. 잔액 부족 시 `CashService`가 막음 |
 | `isJoinFeePaid` | CashTransaction(USE/TEAM_JOIN_FEE) 기준 납부 여부 확인 |
 
+### `TeamFeeReportService` (운영자 회비·수입 조회, 2026-10)
+
+팀 설정 > **회비·회원 관리** 화면(`client/src/views/teamMemberFee.vue`)용. 운영자(`team.ownerUid`)만 조회 가능.
+
+| 메서드 | 설명 |
+|--------|------|
+| `getMemberFeeStatus` | `GET /api/team-fee/{teamUid}/members` — 팀원별 가입비 납부(`isJoinFeePaid`)·정기결제 상태(최근 구독)·이번 달 납부·마지막 납부. 팀에 해당 회비가 없으면 그 필드는 null. 결제 대기(PAYMENT_PENDING) 회원 포함 |
+| `getMonthlyReport` | `GET /api/team-fee/{teamUid}/monthly?period=YYYY-MM` — **정산 기준**(`SettlementService.getModalItems` 재사용)이라 관리자 정산 화면과 숫자가 같다. 매치 참가비는 경기 완료 + 유예일 경과분만, 테스트 MID 회비는 제외 |
+
+⚠️ 회원 현황의 "마지막 납부"는 `team_fee_payment` 원본이라 테스트 MID(`INIBillTst`) 건도 보인다 — 월별 수입(정산 기준)에는 안 잡히므로 테스트 데이터에선 두 화면 숫자가 다를 수 있다.
+
+강제 탈퇴는 `TeamService.kickMember`(team 도메인) — 탈퇴 승인과 같은 공통 처리로 구독도 해지된다(BR-04와 동일, PENDING 구독 포함).
+
 ### `TeamMembershipCompletionService` (공통 가입 확정 판정)
 
 가입비/월회비 완료 시점이 서로 달라서, 양쪽이 공통으로 호출하는 판정 로직을 분리해 둠.

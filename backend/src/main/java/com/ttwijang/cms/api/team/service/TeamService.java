@@ -633,19 +633,7 @@ public class TeamService {
         String memberUserUid = member.getUserUid();
 
         if (approved) {
-            teamMemberRepository.delete(member);
-            if (team.getMemberCount() > 0) {
-                team.setMemberCount(team.getMemberCount() - 1);
-            }
-            teamRepository.save(team);
-
-            // 탈퇴 후에도 정기결제 구독이 남아있으면 계속 청구되는 버그 방지 — 탈퇴 완료 시 구독도 해지
-            teamFeeSubscriptionRepository.findTopByTeamUidAndUserUidOrderByCreatedDateDesc(team.getUid(), memberUserUid)
-                    .filter(sub -> sub.getStatus() == TeamFeeSubscription.SubscriptionStatus.ACTIVE)
-                    .ifPresent(sub -> {
-                        sub.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
-                        teamFeeSubscriptionRepository.save(sub);
-                    });
+            removeMember(team, member);
 
             notificationService.createNotification(
                     memberUserUid,
@@ -670,6 +658,58 @@ public class TeamService {
                     "/team/" + team.getTeamCode()
             );
         }
+    }
+
+    /**
+     * 팀원 강제 탈퇴 (운영자) — 탈퇴 승인과 동일하게 팀원 삭제 + 인원수 감소 + 정기결제 해지 후 알림.
+     * 운영자 본인은 내보낼 수 없음(위임 후 탈퇴). 결제 대기(PAYMENT_PENDING) 회원은 인원수에 안 잡혀 있으므로 감소하지 않음.
+     */
+    @Transactional
+    public void kickMember(String teamUid, String targetUserUid, String ownerUid) {
+        Team team = teamRepository.findByUid(teamUid)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
+        if (!team.getOwnerUid().equals(ownerUid)) {
+            throw new IllegalArgumentException("권한이 없습니다.");
+        }
+        if (team.getOwnerUid().equals(targetUserUid)) {
+            throw new IllegalArgumentException("운영자는 내보낼 수 없습니다.");
+        }
+        TeamMember member = teamMemberRepository.findByTeamUidAndUserUid(teamUid, targetUserUid)
+                .filter(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED
+                        || m.getStatus() == TeamMember.MemberStatus.LEAVE_PENDING
+                        || m.getStatus() == TeamMember.MemberStatus.PAYMENT_PENDING)
+                .orElseThrow(() -> new IllegalArgumentException("팀원이 아닙니다."));
+
+        removeMember(team, member);
+
+        notificationService.createNotification(
+                targetUserUid,
+                Notification.NotificationType.TEAM,
+                "팀 강제 탈퇴",
+                team.getName() + " 팀 운영자에 의해 팀에서 탈퇴 처리되었습니다.",
+                team.getUid(),
+                "TEAM",
+                "/"
+        );
+    }
+
+    /** 팀원 제거 공통 — 탈퇴 승인·강제 탈퇴 */
+    private void removeMember(Team team, TeamMember member) {
+        boolean counted = member.getStatus() != TeamMember.MemberStatus.PAYMENT_PENDING;
+        teamMemberRepository.delete(member);
+        if (counted && team.getMemberCount() > 0) {
+            team.setMemberCount(team.getMemberCount() - 1);
+        }
+        teamRepository.save(team);
+
+        // 탈퇴 후에도 정기결제 구독이 남아있으면 계속 청구되는 버그 방지 — 탈퇴 완료 시 구독도 해지
+        // (결제 대기 회원의 첫 청구 전 PENDING 구독도 같이 해지 — 남겨두면 배치가 첫 달을 청구함)
+        teamFeeSubscriptionRepository.findTopByTeamUidAndUserUidOrderByCreatedDateDesc(team.getUid(), member.getUserUid())
+                .filter(sub -> sub.getStatus() != TeamFeeSubscription.SubscriptionStatus.CANCELLED)
+                .ifPresent(sub -> {
+                    sub.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
+                    teamFeeSubscriptionRepository.save(sub);
+                });
     }
 
     /**
