@@ -148,8 +148,10 @@ export default class CashCharge extends Vue {
 
       // iOS 앱카드 결제 후 우리 앱으로 복귀시키기 위한 콜백 스킴 — 네이티브 앱(웹뷰) 안에서 iOS로
       // 결제할 때만 필요(manual.inicis.com/pay/pro.html 웹뷰 연동 참고사항, iOS 전용 요구사항).
+      // 문서 iOS 섹션은 `app_scheme=...://` 형태로 적혀 있지만 PRO 결제창은 P_RESERVED를 JSON으로
+      // 받는다 — raw 형태로 보냈더니 "P_RESERVED 데이터 세팅이 잘못되었습니다"로 결제창이 막혔음.
       if (isIOS() && isNativeApp()) {
-        (obj as any).P_RESERVED = `app_scheme=${APP_SCHEME}://`;
+        (obj as any).P_RESERVED = JSON.stringify({ app_scheme: `${APP_SCHEME}://` });
       }
 
       (window as any).INIPayPro.requestPayment(obj);

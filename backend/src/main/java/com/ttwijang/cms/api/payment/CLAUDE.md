@@ -55,9 +55,7 @@ SDK에 맡기면 보내는 값과 분기 기준이 구조적으로 항상 일치
 - `window.open`을 가로채 팝업 위치를 잡던 예전 코드(`openCenteredPopup`)는 제거함. SDK에서
   `window.open`은 `directPay`(간편결제 다이렉트 호출) 경로에서만 쓰는데 우리는 안 씀.
 - ⚠️ SDK는 `P_DEVICE_TYPE`이 `'WEB'`으로 정해지고 `P_RESERVED` 필드가 존재하면 `JSON.parse(P_RESERVED)`
-  를 한다. 우리 `P_RESERVED`(iOS 앱 복귀용 `app_scheme=...`)는 JSON이 아니라 **PC에서 이 조합이 되면
-  결제창 호출 자체가 터진다.** 지금은 `isIOS() && isNativeApp()`일 때만 P_RESERVED를 붙이므로
-  PC(=WEB)와 겹치지 않아 안전하지만, **P_RESERVED를 다른 용도로 추가할 때는 반드시 이 제약을 확인할 것.**
+  를 한다. **P_RESERVED는 항상 JSON 문자열로 보낼 것** — 옵션을 여러 개 쓰면 한 객체에 합쳐서 보냄.
 
 ## 앱(웹뷰) 환경 대응 (2026-08, manual.inicis.com/pay/pro.html "(WebView) 앱 연동 참고사항" 기준)
 
@@ -75,7 +73,7 @@ SDK에 맡기면 보내는 값과 분기 기준이 구조적으로 항상 일치
   전체 목록 반영 완료.
 - **iOS 앱 전환/복귀**: `Info.plist`에 `LSApplicationQueriesSchemes`(카드/은행/간편결제 앱 스킴
   전체)와 자체 스킴(`ttwijang`, `CFBundleURLTypes`) 등록. 신용카드 결제 시
-  `P_RESERVED = app_scheme=ttwijang://`를 실어 보내야 앱카드/계좌이체 앱이 결제 후 우리 앱으로
+  `P_RESERVED = {"app_scheme":"ttwijang://"}`를 실어 보내야 앱카드/계좌이체 앱이 결제 후 우리 앱으로
   돌아옴(iOS 전용 요구사항, Android는 해당 없음) — `client/src/utils/nativeApp.ts`의
   `isNativeApp()+isIOS()`가 참일 때만 `cashCharge.vue`/`teamFeeManage.vue`에서 붙임(일반 모바일
   브라우저 사용자에게 실재하지 않는 스킴을 보내면 오히려 복귀가 깨질 수 있어서 조건부로만 전송).
@@ -83,10 +81,10 @@ SDK에 맡기면 보내는 값과 분기 기준이 구조적으로 항상 일치
   발생. 네이티브 앱 감지는 UA 대신 `initialUserScripts`로 문서 시작 시점에
   `window.__TTWIJANG_APP__ = true`를 주입하는 방식을 씀.
 
-⚠️ **미검증**: `P_RESERVED`가 다른 곳에선 JSON(`'{"email":"...","phonenum":"..."}'`)으로 문서화돼
-있는데 `app_scheme` 예시만 raw key=value(`app_scheme=가맹점스키마명://`)로 나와 있어서 형식이
-문서상 일관되지 않음 — 문서에 나온 그대로(raw) 구현했지만, 실제 iOS 실기기로 카드/앱카드 결제
-테스트해서 결제 후 앱 복귀가 정상 동작하는지 확인 필요.
+⚠️ **P_RESERVED 형식**: 문서 iOS 섹션엔 `app_scheme=가맹점스키마명://`(raw key=value)로 나와 있지만,
+PRO 결제창에 그대로 보냈더니 iOS 앱에서 **"P_RESERVED 데이터 세팅이 잘못되었습니다"**로 결제창이 막혔음
+(2026-10 TestFlight). 지금은 `{"app_scheme":"ttwijang://"}` JSON으로 보냄 — 결제 후 앱 복귀까지
+iOS 실기기에서 확인 필요.
 
 ## 결제 용도(PaymentRequest.purpose) — 결제창/콜백 공용
 
