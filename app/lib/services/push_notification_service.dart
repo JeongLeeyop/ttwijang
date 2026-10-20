@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -69,8 +71,19 @@ class PushNotificationService {
 
   /// iOS는 APNs 토큰이 없으면(Push Notifications capability 미설정, 시뮬레이터 등) 예외를 던지므로
   /// null로 처리 — 토큰을 못 받아도 웹뷰 로딩 흐름은 계속되어야 함.
+  ///
+  /// iOS는 APNs 등록이 비동기라 앱 시작 직후엔 APNs 토큰이 아직 없어서 getToken()이 바로 실패하고,
+  /// 이후 onTokenRefresh도 오지 않아 FCM 토큰이 영영 전달되지 않았음 — APNs 토큰이 잡힐 때까지 기다림.
   Future<String?> getToken() async {
     try {
+      if (Platform.isIOS) {
+        var apnsToken = await _messaging.getAPNSToken();
+        for (var i = 0; apnsToken == null && i < 20; i++) {
+          await Future.delayed(const Duration(milliseconds: 500));
+          apnsToken = await _messaging.getAPNSToken();
+        }
+        if (apnsToken == null) return null;
+      }
       return await _messaging.getToken();
     } catch (_) {
       return null;
