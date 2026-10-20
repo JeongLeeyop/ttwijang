@@ -56,6 +56,7 @@ import 'vue-slick-carousel/dist/vue-slick-carousel-theme.css';
 import { UserModule } from '@/store/modules/user';
 import { getUserInfo } from '@/api/user';
 import { storageKey } from '@/enums/localStorage';
+import { isNativeApp } from '@/utils/nativeApp';
 
 @Component({
   components: {
@@ -101,8 +102,12 @@ export default class extends Vue {
     const clientId = process.env.VUE_APP_KAKAO_CLIENT_ID;
     const redirectUri = process.env.VUE_APP_KAKAO_REDIRECT_URL;
     (window as any).Kakao.init(clientId);
+    // 앱(웹뷰)에서는 카카오톡 간편로그인을 끔 — 카톡 앱으로 넘어가면 인증 후 redirectUri가
+    // 카톡 인앱 브라우저에서 열려 뛰장 앱으로 돌아오지 않음(iOS·Android 공통. Android에서는 카톡
+    // 브라우저 안의 뛰장 화면이 확대돼 보여서 앱 화면이 깨진 것처럼 보였음). 웹뷰 안에서 카카오계정 로그인으로 처리.
     (window as any).Kakao.Auth.authorize({
       redirectUri,
+      throughTalk: !isNativeApp(),
     });
   }
 
