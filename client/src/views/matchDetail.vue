@@ -99,7 +99,7 @@
           <div class="versus-row">
             <div class="versus-team">
               <img
-                :src="homeTeamLogo"
+                :src="homeTeamLogo | thumb"
                 alt="홈팀"
                 class="versus-logo"
               >
@@ -148,7 +148,7 @@
             </div>
             <div class="versus-team">
               <img
-                :src="awayTeamLogo"
+                :src="awayTeamLogo | thumb"
                 alt="원정팀"
                 class="versus-logo"
               >
@@ -227,7 +227,7 @@
           <h3 class="section-title">매치 정보</h3>
           <div class="match-host-card">
             <img
-              :src="hostTeamLogo"
+              :src="hostTeamLogo | thumb"
               alt="주최팀"
               class="host-logo"
             >
@@ -272,7 +272,7 @@
           <div class="match-host-card">
             <div class="host-avatar-circle">
               <img
-                :src="hostTeamLogo"
+                :src="hostTeamLogo | thumb"
                 alt="주최자"
                 class="host-logo"
               >
@@ -309,7 +309,7 @@
           <h3 class="section-title">매치 정보</h3>
           <div class="match-host-card">
             <img
-              :src="hostTeamLogo"
+              :src="hostTeamLogo | thumb"
               alt="모집팀"
               class="host-logo"
             >
@@ -350,7 +350,7 @@
           <div class="team-participant-group">
             <div class="team-participant-header">
               <img
-                :src="homeTeamLogo"
+                :src="homeTeamLogo | thumb"
                 :alt="homeTeamName"
                 class="team-participant-logo"
               >
@@ -372,7 +372,7 @@
                 >
                   <img
                     v-if="p.profileImageUrl"
-                    :src="p.profileImageUrl"
+                    :src="p.profileImageUrl | thumb"
                     :alt="p.name"
                     class="participant-avatar-img"
                   />
@@ -396,7 +396,7 @@
           <div class="team-participant-group">
             <div class="team-participant-header">
               <img
-                :src="awayTeamLogo"
+                :src="awayTeamLogo | thumb"
                 :alt="awayTeamName"
                 class="team-participant-logo"
               >
@@ -418,7 +418,7 @@
                 >
                   <img
                     v-if="p.profileImageUrl"
-                    :src="p.profileImageUrl"
+                    :src="p.profileImageUrl | thumb"
                     :alt="p.name"
                     class="participant-avatar-img"
                   />
@@ -464,7 +464,7 @@
             >
               <img
                 v-if="p.profileImageUrl"
-                :src="p.profileImageUrl"
+                :src="p.profileImageUrl | thumb"
                 :alt="p.name"
                 class="participant-avatar-img"
               />
@@ -699,12 +699,12 @@
           <div class="result-modal-title">경기 결과를 입력해 주세요!</div>
           <div class="result-modal-versus">
             <div class="result-team">
-              <img :src="homeTeamLogo" :alt="homeTeamName" class="result-team-logo">
+              <img :src="homeTeamLogo | thumb" :alt="homeTeamName" class="result-team-logo">
               <span class="result-team-name">{{ homeTeamName }}</span>
             </div>
             <div class="result-vs">VS</div>
             <div class="result-team">
-              <img :src="awayTeamLogo" :alt="awayTeamName" class="result-team-logo">
+              <img :src="awayTeamLogo | thumb" :alt="awayTeamName" class="result-team-logo">
               <span class="result-team-name">{{ awayTeamName }}</span>
             </div>
           </div>
@@ -767,12 +767,12 @@
           <div class="result-modal-title">점수를 입력해 주세요!</div>
           <div class="result-modal-versus">
             <div class="result-team">
-              <img :src="homeTeamLogo" :alt="homeTeamName" class="result-team-logo">
+              <img :src="homeTeamLogo | thumb" :alt="homeTeamName" class="result-team-logo">
               <span class="result-team-name">{{ homeTeamName }}</span>
             </div>
             <div class="result-vs">VS</div>
             <div class="result-team">
-              <img :src="awayTeamLogo" :alt="awayTeamName" class="result-team-logo">
+              <img :src="awayTeamLogo | thumb" :alt="awayTeamName" class="result-team-logo">
               <span class="result-team-name">{{ awayTeamName }}</span>
             </div>
           </div>
@@ -842,7 +842,7 @@
           <div class="result-modal-date">{{ formattedDateTime }}</div>
           <div class="result-modal-stadium">{{ stadiumName }}</div>
           <div class="result-modal-team-single">
-            <img :src="hostTeamLogo" :alt="hostTeamName" class="result-team-logo">
+            <img :src="hostTeamLogo | thumb" :alt="hostTeamName" class="result-team-logo">
             <span class="result-team-name">{{ hostTeamName }}</span>
           </div>
           <div class="result-score-input">
@@ -906,7 +906,7 @@
             {{ mannerModalDescription }}
           </div>
           <div class="manner-modal-team">
-            <img :src="mannerRatedTeamLogo" :alt="mannerRatedTeamName" class="manner-team-logo">
+            <img :src="mannerRatedTeamLogo | thumb" :alt="mannerRatedTeamName" class="manner-team-logo">
             <span class="manner-team-name">{{ mannerRatedTeamName }}</span>
           </div>
           <div class="manner-stars">
@@ -950,6 +950,7 @@ import { UserModule } from '@/store/modules/user';
 import { getWallet } from '@/api/cash';
 import { getMyTeams } from '@/api/team';
 import { ElButton } from 'element-ui/types/button';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 type DetailType = 'league' | 'friendly' | 'free' | 'guest'
 
@@ -1135,7 +1136,7 @@ export default class MatchDetail extends Vue {
   get homeTeamLogo(): string {
     const url = this.detailData?.homeTeamLogoUrl;
     if (url) {
-      return (url.startsWith('http') || url.startsWith('/')) ? url : `/api/attached-file/${url}`;
+      return fileUrl(url, THUMB.SMALL);
     }
     return this.generateAvatar(this.homeTeamName);
   }
@@ -1147,7 +1148,7 @@ export default class MatchDetail extends Vue {
   get awayTeamLogo(): string {
     const url = this.detailData?.awayTeamLogoUrl;
     if (url) {
-      return (url.startsWith('http') || url.startsWith('/')) ? url : `/api/attached-file/${url}`;
+      return fileUrl(url, THUMB.SMALL);
     }
     return this.generateAvatar(this.awayTeamName);
   }
@@ -1176,7 +1177,7 @@ export default class MatchDetail extends Vue {
   get hostTeamLogo(): string {
     const url = this.detailData?.hostTeamLogoUrl || this.detailData?.teamLogoUrl;
     if (url) {
-      return (url.startsWith('http') || url.startsWith('/')) ? url : `/api/attached-file/${url}`;
+      return fileUrl(url, THUMB.SMALL);
     }
     return this.generateAvatar(this.hostTeamName);
   }
@@ -1190,7 +1191,7 @@ export default class MatchDetail extends Vue {
   get opponentTeamLogo(): string {
     const url = this.detailData?.guestTeamLogoUrl || this.detailData?.opponentTeamLogoUrl;
     if (url) {
-      return (url.startsWith('http') || url.startsWith('/')) ? url : `/api/attached-file/${url}`;
+      return fileUrl(url, THUMB.SMALL);
     }
     return this.generateAvatar(this.opponentTeamName);
   }

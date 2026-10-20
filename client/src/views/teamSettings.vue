@@ -14,7 +14,7 @@
         <div class="team-info-header">
           <div class="team-logo-wrap">
             <img
-              :src="teamInfo.logoUrl || defaultLogo"
+              :src="(teamInfo.logoUrl || defaultLogo) | thumb"
               :alt="teamInfo.name"
               class="team-logo-img"
             >

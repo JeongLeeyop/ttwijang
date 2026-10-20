@@ -110,7 +110,7 @@
                 @click="goToMatchDetail(match)"
               >
                 <div class="team-card-left">
-                  <img :src="match.logo" :alt="match.name" class="team-logo">
+                  <img :src="match.logo | thumb" :alt="match.name" class="team-logo">
                 </div>
                 <div class="team-card-right">
                   <div class="team-tags">
@@ -167,6 +167,7 @@ import {
 } from '@/api/team';
 import { getMyTeamMatches } from '@/api/match';
 import { getGuestRecruitmentsByDateRange } from '@/api/guest';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface MatchCard {
   uid: string
@@ -672,7 +673,7 @@ export default class extends Vue {
           logo: (() => {
             const raw = match.hostTeamLogoUrl;
             if (!raw) return this.getTeamLogo(match.hostTeamName || this.myTeamInfo!.name);
-            return (raw.startsWith('http') || raw.startsWith('/')) ? raw : `/api/attached-file/${raw}`;
+            return fileUrl(raw, THUMB.SMALL);
           })(),
           matchTypeLabel: this.formatMatchType(match.matchType),
           manner: match.hostTeamMannerScore || 0,

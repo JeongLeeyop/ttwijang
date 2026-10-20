@@ -20,7 +20,7 @@
       <div class="profile-hero">
         <div class="avatar-ring">
           <img
-            :src="memberInfo.profileImageUrl || defaultAvatar"
+            :src="(memberInfo.profileImageUrl || defaultAvatar) | thumb"
             :alt="memberInfo.userName"
             class="profile-avatar"
           >

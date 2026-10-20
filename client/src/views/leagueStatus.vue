@@ -54,7 +54,7 @@
               >
                 <td class="rank-cell">
                   <span class="rank-number">{{ index + 1 }}</span>
-                  <img :src="team.logo" :alt="team.name" class="team-mini-logo">
+                  <img :src="team.logo | thumb" :alt="team.name" class="team-mini-logo">
                 </td>
                 <td class="points">{{ team.points }}</td>
                 <td>{{ team.wins }}</td>
@@ -75,7 +75,7 @@
             <div class="past-match-teams">
               <div class="past-team">
                 <span class="past-team-name">{{ match.homeTeam }}</span>
-                <img :src="match.homeLogo" :alt="match.homeTeam" class="past-team-logo">
+                <img :src="match.homeLogo | thumb" :alt="match.homeTeam" class="past-team-logo">
               </div>
               <div class="past-match-score">
                 <span class="score-number">{{ match.homeScore }}</span>
@@ -83,7 +83,7 @@
                 <span class="score-number">{{ match.awayScore }}</span>
               </div>
               <div class="past-team">
-                <img :src="match.awayLogo" :alt="match.awayTeam" class="past-team-logo">
+                <img :src="match.awayLogo | thumb" :alt="match.awayTeam" class="past-team-logo">
                 <span class="past-team-name">{{ match.awayTeam }}</span>
               </div>
             </div>
@@ -104,6 +104,7 @@ import {
   getLeagueAllMatches, getLeagueList, getLeagueDetail,
 } from '@/api/league';
 import { getMyTeams } from '@/api/team';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface LeagueTeam {
   teamUid: string
@@ -178,8 +179,7 @@ export default class extends Vue {
     if (!logoUrl) {
       return `https://ui-avatars.com/api/?name=${encodeURIComponent(name.substring(0, 2))}&background=random&color=fff&size=40`;
     }
-    if (logoUrl.startsWith('http') || logoUrl.startsWith('/')) return logoUrl;
-    return `/api/attached-file/${logoUrl}`;
+    return fileUrl(logoUrl, THUMB.SMALL);
   }
 
   private async onLeagueSelect(): Promise<void> {

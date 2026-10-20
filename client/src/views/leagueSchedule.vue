@@ -36,11 +36,11 @@
             <div class="match-versus">
               <div class="match-team">
                 <span class="match-team-name">{{ match.homeTeam }}</span>
-                <img :src="match.homeLogo" :alt="match.homeTeam" class="match-team-logo">
+                <img :src="match.homeLogo | thumb" :alt="match.homeTeam" class="match-team-logo">
               </div>
               <span class="vs-text">VS</span>
               <div class="match-team">
-                <img :src="match.awayLogo" :alt="match.awayTeam" class="match-team-logo">
+                <img :src="match.awayLogo | thumb" :alt="match.awayTeam" class="match-team-logo">
                 <span class="match-team-name">{{ match.awayTeam }}</span>
               </div>
             </div>
@@ -61,6 +61,7 @@ import {
   Prop,
 } from 'vue-property-decorator';
 import { getLeagueList, getLeagueAllMatches } from '@/api/league';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface LeagueTeam {
   name: string
@@ -213,8 +214,7 @@ export default class extends Vue {
     if (!logoUrl) {
       return `https://ui-avatars.com/api/?name=${encodeURIComponent(name.substring(0, 2))}&background=random&color=fff&size=40`;
     }
-    if (logoUrl.startsWith('http') || logoUrl.startsWith('/')) return logoUrl;
-    return `/api/attached-file/${logoUrl}`;
+    return fileUrl(logoUrl, THUMB.SMALL);
   }
 
   private goBackToTeamPage(): void {

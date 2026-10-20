@@ -57,7 +57,7 @@
           <template slot="file" slot-scope="{file}">
             <img
               class="el-upload-list__item-thumbnail"
-              :src="`/api/attached-file/${file.file.uid}`" alt=""
+              :src="file.file.uid | thumb" alt=""
             >
             <span class="el-upload-list__item-actions">
               <span class="el-upload-list__item-delete" @click="handleRemoveImageFile(file)">

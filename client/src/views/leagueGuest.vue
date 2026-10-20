@@ -21,7 +21,7 @@
             @click="goToGuestDetail(guest)"
           >
             <div class="team-card-left">
-              <img :src="guest.logo" :alt="guest.name" class="team-logo">
+              <img :src="guest.logo | thumb" :alt="guest.name" class="team-logo">
             </div>
             <div class="team-card-right">
               <div class="team-tags">
@@ -34,7 +34,7 @@
               </div>
               <div class="guest-location-row">
                 <div class="guest-location">
-                  <img v-if="guest.teamLogo" :src="guest.teamLogo" :alt="guest.name" class="team-icon">
+                  <img v-if="guest.teamLogo" :src="guest.teamLogo | thumb" :alt="guest.name" class="team-icon">
                   <span>{{ guest.location }}</span>
                 </div>
                 <div class="guest-members">
@@ -107,7 +107,7 @@
                 @click="goToGuestDetail(guest)"
               >
                 <div class="team-card-left">
-                  <img :src="guest.logo" :alt="guest.name" class="team-logo">
+                  <img :src="guest.logo | thumb" :alt="guest.name" class="team-logo">
                 </div>
                 <div class="team-card-right">
                   <div class="team-tags">
@@ -121,7 +121,7 @@
                   </div>
                   <div class="guest-location-row">
                     <div class="guest-location">
-                      <img v-if="guest.teamLogo" :src="guest.teamLogo" :alt="guest.name" class="team-icon">
+                      <img v-if="guest.teamLogo" :src="guest.teamLogo | thumb" :alt="guest.name" class="team-icon">
                       <span>{{ guest.location }}</span>
                       <i class="el-icon-arrow-right"></i>
                     </div>
@@ -133,7 +133,7 @@
                 </div>
                 <div v-if="guest.isRecruitmentClosed" class="recruitment-overlay">
                   <div class="recruitment-status">모집완료</div>
-                  <img v-if="guest.teamLogo" :src="guest.teamLogo" :alt="guest.name" class="small-team-logo">
+                  <img v-if="guest.teamLogo" :src="guest.teamLogo | thumb" :alt="guest.name" class="small-team-logo">
                 </div>
               </div>
             </div>
@@ -159,6 +159,7 @@ import 'vue-slick-carousel/dist/vue-slick-carousel-theme.css';
 import {
   getGuestRecruitmentsByDateRange,
 } from '@/api/guest';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface GuestItem {
   uid: string
@@ -325,8 +326,7 @@ export default class extends Vue {
         const logoUrl = (() => {
           const url = guest.teamLogoUrl;
           if (!url) return this.getTeamLogo(guest.teamName);
-          if (url.startsWith('http') || url.startsWith('/')) return url;
-          return `/api/attached-file/${url}`;
+          return fileUrl(url, THUMB.SMALL);
         })();
 
         return {

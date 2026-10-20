@@ -5,7 +5,7 @@
       <div class="complete-container">
         <!-- Team Logo -->
         <div class="team-logo-large">
-          <img v-if="teamLogo" :src="teamLogo" :alt="teamName" class="logo-image">
+          <img v-if="teamLogo" :src="teamLogo | thumb" :alt="teamName" class="logo-image">
           <div v-else class="logo-placeholder">
             <i class="el-icon-picture"></i>
           </div>

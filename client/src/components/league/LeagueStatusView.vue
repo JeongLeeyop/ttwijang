@@ -59,7 +59,7 @@
             >
               <td class="rank-cell">
                 <span class="rank-number">{{ index + 1 }}</span>
-                <img :src="team.logo" :alt="team.name" class="team-mini-logo">
+                <img :src="team.logo | thumb" :alt="team.name" class="team-mini-logo">
                 <span class="team-name">{{ team.name }}</span>
               </td>
               <td class="points">{{ team.points }}</td>
@@ -84,7 +84,7 @@
           <div class="past-match-teams">
             <div class="past-team">
               <span class="past-team-name">{{ match.homeTeam }}</span>
-              <img :src="match.homeLogo" :alt="match.homeTeam" class="past-team-logo">
+              <img :src="match.homeLogo | thumb" :alt="match.homeTeam" class="past-team-logo">
             </div>
             <div class="past-match-score">
               <span class="score-number">{{ match.homeScore }}</span>
@@ -92,7 +92,7 @@
               <span class="score-number">{{ match.awayScore }}</span>
             </div>
             <div class="past-team">
-              <img :src="match.awayLogo" :alt="match.awayTeam" class="past-team-logo">
+              <img :src="match.awayLogo | thumb" :alt="match.awayTeam" class="past-team-logo">
               <span class="past-team-name">{{ match.awayTeam }}</span>
             </div>
           </div>
@@ -109,6 +109,7 @@ import {
 import {
   getLeagueList, getLeagueStandings, getLeagueStandingsByMonth, getLeagueSchedule, getLeagueAllMatches, getLeagueDetail,
 } from '@/api/league';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface LeagueTeam {
   teamCode?: string
@@ -278,8 +279,7 @@ export default class LeagueStatusView extends Vue {
       const initials = (name || '??').substring(0, 2);
       return `https://ui-avatars.com/api/?name=${encodeURIComponent(initials)}&background=random&color=fff&size=40`;
     }
-    if (raw.startsWith('http') || raw.startsWith('/')) return raw;
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private async loadStandingsData(): Promise<void> {

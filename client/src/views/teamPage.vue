@@ -7,7 +7,7 @@
       <div class="team-profile-section">
         <div class="team-profile-logo-wrap">
           <img
-            :src="teamInfo.logoUrl || defaultLogo"
+            :src="(teamInfo.logoUrl || defaultLogo) | thumb"
             :alt="teamInfo.name"
             class="team-profile-logo"
           >
@@ -110,7 +110,7 @@
                 <p class="post-content-text">{{ post.title }}</p>
                 <p v-if="post.content" class="post-content-desc">{{ post.content }}</p>
                 <div v-if="getPostImage(post)" class="post-image-wrap">
-                  <img :src="getPostImage(post)" alt="게시글 이미지" class="post-image">
+                  <img :src="getPostImage(post)" alt="게시글 이미지" class="post-image" loading="lazy">
                 </div>
               </div>
               <div class="post-footer">
@@ -428,7 +428,7 @@
                       <td class="rank-cell">{{ standing.ranking || (idx + 1) }}</td>
                       <td class="team-name-cell">
                         <img
-                          :src="resolveLogo(standing.teamLogoUrl)"
+                          :src="resolveLogo(standing.teamLogoUrl) | thumb"
                           class="standings-team-logo"
                           :alt="standing.teamName"
                         >
@@ -479,7 +479,7 @@
                 <div class="league-match-teams">
                   <div class="lm-team">
                     <img
-                      :src="resolveLogo(lm.homeTeamLogoUrl)"
+                      :src="resolveLogo(lm.homeTeamLogoUrl) | thumb"
                       class="lm-team-logo"
                       :alt="lm.homeTeamName"
                     >
@@ -493,7 +493,7 @@
                   </div>
                   <div class="lm-team">
                     <img
-                      :src="resolveLogo(lm.awayTeamLogoUrl)"
+                      :src="resolveLogo(lm.awayTeamLogoUrl) | thumb"
                       class="lm-team-logo"
                       :alt="lm.awayTeamName"
                     >
@@ -533,7 +533,7 @@
               @click="goToMemberDetail(member)"
             >
               <img
-                :src="member.profileImageUrl || defaultAvatar"
+                :src="(member.profileImageUrl || defaultAvatar) | thumb"
                 :alt="member.userName"
                 class="member-avatar"
               >
@@ -828,6 +828,7 @@ import {
 import { getUserInfo } from '@/api/user';
 import { reportContent, blockUser, ReportTargetType } from '@/api/report';
 import { uploadFile } from '@/api/attachedFile';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface TabItem {
   key: string
@@ -982,8 +983,7 @@ export default class TeamPage extends Vue {
 
   private resolveLogo(raw: string | null | undefined): string {
     if (!raw) return this.defaultLogo;
-    if (raw.startsWith('http') || raw.startsWith('/')) return raw;
-    return `${process.env.VUE_APP_COMMON_API || ''}/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   get defaultAvatar(): string {
@@ -1401,11 +1401,11 @@ export default class TeamPage extends Vue {
       const file = post.fileList[0];
       // fileList는 문자열(fileUid) 배열로 반환됨
       if (typeof file === 'string' && file) {
-        return `${process.env.VUE_APP_COMMON_API || ''}/attached-file/${file}`;
+        return fileUrl(file, THUMB.MEDIUM);
       }
-      if (file.fileUrl) return file.fileUrl;
+      if (file.fileUrl) return fileUrl(file.fileUrl, THUMB.MEDIUM);
       if (file.fileUid) {
-        return `${process.env.VUE_APP_COMMON_API || ''}/attached-file/${file.fileUid}`;
+        return fileUrl(file.fileUid, THUMB.MEDIUM);
       }
     }
     return '';

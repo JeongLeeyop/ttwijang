@@ -63,7 +63,7 @@
                 @click="goToMatchDetail(match)"
               >
                 <div class="team-card-left">
-                  <img :src="match.logo" :alt="match.name" class="team-logo">
+                  <img :src="match.logo | thumb" :alt="match.name" class="team-logo">
                 </div>
                 <div class="team-card-right">
                   <div class="team-tags">
@@ -97,7 +97,7 @@
                 @click="goToGuestDetail(guest)"
               >
                 <div class="team-card-left">
-                  <img :src="guest.logo" :alt="guest.name" class="team-logo">
+                  <img :src="guest.logo | thumb" :alt="guest.name" class="team-logo">
                 </div>
                 <div class="team-card-right">
                   <div class="team-tags">
@@ -109,7 +109,7 @@
                   </div>
                   <div class="guest-location-row">
                     <div class="guest-location">
-                      <img v-if="guest.teamLogo" :src="guest.teamLogo" :alt="guest.name" class="team-icon">
+                      <img v-if="guest.teamLogo" :src="guest.teamLogo | thumb" :alt="guest.name" class="team-icon">
                       <span>{{ guest.location }}</span>
                       <i class="el-icon-arrow-right"></i>
                     </div>
@@ -183,6 +183,7 @@ import { getMyTeamMatches } from '@/api/match';
 import { getGuestRecruitmentsByDateRange } from '@/api/guest';
 import { getMyTeams } from '@/api/team';
 import { getToken } from '@/utils/cookies';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface CalendarDay {
   day: number
@@ -365,8 +366,7 @@ export default class CalendarPage extends Vue {
 
   private resolveLogoUrl(raw: string | null | undefined, name: string): string {
     if (!raw) return this.getTeamLogo(name);
-    if (raw.startsWith('http') || raw.startsWith('/')) return raw;
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private getTeamLogo(teamName: string): string {

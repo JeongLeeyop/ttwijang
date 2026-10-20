@@ -42,11 +42,11 @@
         <div class="match-versus">
           <div class="match-team">
             <span class="match-team-name">{{ match.homeTeam }}</span>
-            <img :src="match.homeLogo" :alt="match.homeTeam" class="match-team-logo">
+            <img :src="match.homeLogo | thumb" :alt="match.homeTeam" class="match-team-logo">
           </div>
           <span class="vs-text">VS</span>
           <div class="match-team">
-            <img :src="match.awayLogo" :alt="match.awayTeam" class="match-team-logo">
+            <img :src="match.awayLogo | thumb" :alt="match.awayTeam" class="match-team-logo">
             <span class="match-team-name">{{ match.awayTeam }}</span>
           </div>
         </div>
@@ -60,6 +60,7 @@ import {
   Vue, Component, Watch, Prop,
 } from 'vue-property-decorator';
 import { getLeagueList, getLeagueSchedule } from '@/api/league';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface Match {
   uid: string
@@ -166,8 +167,7 @@ export default class LeagueScheduleView extends Vue {
       const initials = (name || '??').substring(0, 2);
       return `https://ui-avatars.com/api/?name=${encodeURIComponent(initials)}&background=random&color=fff&size=40`;
     }
-    if (raw.startsWith('http') || raw.startsWith('/')) return raw;
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private async loadScheduleData(): Promise<void> {

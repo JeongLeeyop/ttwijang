@@ -7,7 +7,7 @@
       <!-- Team Photo -->
       <div v-if="team.teamPhotoFileUid" class="team-photo-section">
         <img
-          :src="`/api/attached-file/${team.teamPhotoFileUid}`"
+          :src="team.teamPhotoFileUid | thumb(480)"
           alt="팀 사진"
           class="team-photo"
         >
@@ -18,7 +18,7 @@
         <div class="team-logo-wrap">
           <img
             v-if="team.logoUrl"
-            :src="team.logoUrl"
+            :src="team.logoUrl | thumb"
             alt="팀 로고"
             class="team-logo"
           >

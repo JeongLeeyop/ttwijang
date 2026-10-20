@@ -22,7 +22,7 @@
           <img
             v-for="(postFile, index) in post.fileList"
             :key="index"
-            :src="`${commonApiUrl}/attached-file/${postFile.fileUid}`"
+            :src="postFile.fileUid | thumb(960)"
             class="fa"
             alt=""
           >

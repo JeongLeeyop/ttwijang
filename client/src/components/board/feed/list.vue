@@ -20,7 +20,8 @@
           <div class="p4-6-4-img">
             <VueSlickCarousel :arrows="false" :dots="true">
               <div @dblclick="handleLikePost(post)" v-for="(fileUid, index) in post.fileList" :key="index">
-                <img :src="`${commonApiUrl}/attached-file/${fileUid}`" class="img464-1" alt="">
+                <img :src="fileUid | thumb(480)"
+                  loading="lazy" class="img464-1" alt="">
               </div>
             </VueSlickCarousel>
             <div class="like-button">

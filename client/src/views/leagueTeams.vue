@@ -118,7 +118,7 @@
       >
         <div class="card-logo">
           <img
-            :src="resolveLogoUrl(team.teamLogoUrl, team.teamName)"
+            :src="resolveLogoUrl(team.teamLogoUrl, team.teamName) | thumb"
             :alt="team.teamName"
             class="team-logo"
           >
@@ -165,6 +165,7 @@ import { Vue, Component } from 'vue-property-decorator';
 import { getAllLeagueTeams, getLeagueList } from '@/api/league';
 import { getSidoList, getSigunguList, getAllSigunguList } from '@/api/region';
 import { storageKey } from '@/enums/localStorage';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface LeagueOption {
   uid: string
@@ -312,10 +313,7 @@ export default class LeagueTeams extends Vue {
     if (!raw) {
       return `https://ui-avatars.com/api/?name=${encodeURIComponent((name || '??').substring(0, 2))}&background=061da1&color=fff&size=80`;
     }
-    if (raw.startsWith('http') || raw.startsWith('/')) {
-      return raw;
-    }
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private goToTeam(team: LeagueTeamItem): void {

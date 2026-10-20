@@ -45,7 +45,7 @@
         <div class="team-card-header">
           <div class="team-logo-wrap">
             <img
-              :src="pendingInfo.teamLogoUrl || defaultLogo"
+              :src="(pendingInfo.teamLogoUrl || defaultLogo) | thumb"
               :alt="pendingInfo.teamName"
               class="team-logo-img"
             >

@@ -22,7 +22,7 @@
           >
             <div class="team-card-left">
               <div class="match-vs">
-                <img :src="card.teamLogo" :alt="card.teamName" class="team-logo">
+                <img :src="card.teamLogo | thumb" :alt="card.teamName" class="team-logo">
               </div>
             </div>
             <div class="team-card-right">
@@ -64,7 +64,7 @@
             <div class="recruit-mini-logo">
               <img
                 v-if="rt.logoUrl"
-                :src="rt.logoUrl"
+                :src="rt.logoUrl | thumb"
                 alt="로고"
                 class="mini-logo-img"
               >
@@ -138,7 +138,7 @@
                 <tr v-for="(team, index) in leagueTable" :key="index">
                   <td class="rank-cell">
                     <span class="rank-number">{{ index + 1 }}</span>
-                    <img :src="team.logo" :alt="team.name" class="team-mini-logo">
+                    <img :src="team.logo | thumb" :alt="team.name" class="team-mini-logo">
                     <span class="team-name">{{ team.name }}</span>
                   </td>
                   <td class="points">{{ team.points }}</td>
@@ -160,7 +160,7 @@
               <div class="past-match-teams">
                 <div class="past-team">
                   <span class="past-team-name">{{ match.homeTeam }}</span>
-                  <img :src="match.homeLogo" :alt="match.homeTeam" class="past-team-logo">
+                  <img :src="match.homeLogo | thumb" :alt="match.homeTeam" class="past-team-logo">
                 </div>
                 <div class="past-match-score">
                   <span class="score-number">{{ match.homeScore }}</span>
@@ -168,7 +168,7 @@
                   <span class="score-number">{{ match.awayScore }}</span>
                 </div>
                 <div class="past-team">
-                  <img :src="match.awayLogo" :alt="match.awayTeam" class="past-team-logo">
+                  <img :src="match.awayLogo | thumb" :alt="match.awayTeam" class="past-team-logo">
                   <span class="past-team-name">{{ match.awayTeam }}</span>
                 </div>
               </div>
@@ -193,11 +193,11 @@
             <div class="match-versus">
               <div class="match-team">
                 <span class="match-team-name">{{ match.homeTeam }}</span>
-                <img :src="match.homeLogo" :alt="match.homeTeam" class="match-team-logo">
+                <img :src="match.homeLogo | thumb" :alt="match.homeTeam" class="match-team-logo">
               </div>
               <span class="vs-text">VS</span>
               <div class="match-team">
-                <img :src="match.awayLogo" :alt="match.awayTeam" class="match-team-logo">
+                <img :src="match.awayLogo | thumb" :alt="match.awayTeam" class="match-team-logo">
                 <span class="match-team-name">{{ match.awayTeam }}</span>
               </div>
             </div>
@@ -221,6 +221,7 @@ import { getMatchList } from '@/api/match';
 import { getGuestRecruitmentList } from '@/api/guest';
 import { getRecruitingTeams } from '@/api/team';
 import { storageKey } from '@/enums/localStorage';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface HomeCard {
   uid: string
@@ -433,7 +434,7 @@ export default class extends Vue {
           teamLogo: (() => {
             const raw = m.hostTeamLogoUrl;
             if (!raw) return this.getTeamLogo(m.hostTeamName || '');
-            return (raw.startsWith('http') || raw.startsWith('/')) ? raw : `/api/attached-file/${raw}`;
+            return fileUrl(raw, THUMB.SMALL);
           })(),
           matchDate: dateInfo.date,
           matchDay: dateInfo.day,
@@ -456,7 +457,7 @@ export default class extends Vue {
           teamLogo: (() => {
             const raw = g.teamLogoUrl;
             if (!raw) return this.getTeamLogo(g.teamName || '');
-            return (raw.startsWith('http') || raw.startsWith('/')) ? raw : `/api/attached-file/${raw}`;
+            return fileUrl(raw, THUMB.SMALL);
           })(),
           matchDate: dateInfo.date,
           matchDay: dateInfo.day,
@@ -570,8 +571,7 @@ export default class extends Vue {
 
   private resolveLogoUrl(raw: string | null | undefined, name: string): string {
     if (!raw) return this.getTeamLogo(name || '');
-    if (raw.startsWith('http') || raw.startsWith('/')) return raw;
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private formatDate(dateStr: string): string {

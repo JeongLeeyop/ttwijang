@@ -114,7 +114,7 @@
           <div class="team-logo-wrap">
             <img
               v-if="team.logoUrl"
-              :src="team.logoUrl"
+              :src="team.logoUrl | thumb"
               alt="팀 로고"
               class="team-logo"
             >

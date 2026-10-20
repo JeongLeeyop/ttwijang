@@ -29,7 +29,7 @@
           <div class="card-profile">
             <div class="profile-avatar">
               <img
-                :src="member.profileImageUrl || defaultAvatar(member.userName)"
+                :src="(member.profileImageUrl || defaultAvatar(member.userName)) | thumb"
                 :alt="member.userName"
                 class="avatar-img"
               >
@@ -98,7 +98,7 @@
           <div class="card-profile">
             <div class="profile-avatar">
               <img
-                :src="member.profileImageUrl || defaultAvatar(member.userName)"
+                :src="(member.profileImageUrl || defaultAvatar(member.userName)) | thumb"
                 :alt="member.userName"
                 class="avatar-img"
               >

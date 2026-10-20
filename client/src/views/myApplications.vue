@@ -154,7 +154,7 @@
         <div class="team-card-header">
           <div class="team-logo-wrap">
             <img
-              :src="teamStatus.teamLogoUrl || defaultTeamLogo"
+              :src="(teamStatus.teamLogoUrl || defaultTeamLogo) | thumb"
               :alt="teamStatus.teamName || ''"
               class="team-logo-img"
             >

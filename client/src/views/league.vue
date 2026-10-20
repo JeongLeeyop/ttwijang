@@ -78,7 +78,7 @@
                   <div class="team-badge-wrapper">
                     <span class="team-league-badge" :style="{ background: team.leagueColor }">{{ team.leagueName }}</span>
                     <div class="team-logo-container">
-                      <img :src="team.logo" :alt="team.name" class="join-team-logo">
+                      <img :src="team.logo | thumb" :alt="team.name" class="join-team-logo">
                     </div>
                   </div>
                   <div class="join-team-name">{{ team.name }}</div>
@@ -112,7 +112,7 @@
                   <div class="team-badge-wrapper">
                     <!-- <span class="team-league-badge" :style="{ background: team.leagueColor }">{{ team.leagueName }}</span> -->
                     <div class="team-logo-container">
-                      <img :src="team.logo" :alt="team.name" class="join-team-logo">
+                      <img :src="team.logo | thumb" :alt="team.name" class="join-team-logo">
                     </div>
                   </div>
                   <div class="join-team-name">{{ team.name }}</div>
@@ -174,6 +174,7 @@ import { getActiveBanners } from '@/api/banner';
 import { getRecruitingTeams } from '@/api/team';
 import LeagueScheduleView from '@/components/league/LeagueScheduleView.vue';
 import LeagueStatusView from '@/components/league/LeagueStatusView.vue';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface Banner {
   uid: string
@@ -598,10 +599,7 @@ export default class extends Vue {
     if (!raw) {
       return `https://ui-avatars.com/api/?name=${encodeURIComponent((name || '??').substring(0, 2))}&background=061da1&color=fff&size=80`;
     }
-    if (raw.startsWith('http') || raw.startsWith('/')) {
-      return raw;
-    }
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private handleBannerClick(banner: Banner): void {

@@ -1,5 +1,6 @@
 import moment from 'moment';
 import 'moment/locale/ko';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 export const parseDateAndAddDay = (stringDate: string, format: string, number: number) => {
   const parsingDate = moment(stringDate).add(number, 'day').format(format || 'YYYY.MM.DD');
@@ -88,3 +89,6 @@ export const filterDay = (dayNum: number) => {
   if (dayNum === 6) day = '토요일';
   return day;
 };
+
+/** 첨부 이미지 썸네일 URL — 템플릿에서 `:src="(user.profileImageUrl || defaultAvatar) | thumb"` (기본 200px) */
+export const thumb = (raw: string, width?: number) => fileUrl(raw, width || THUMB.SMALL);
