@@ -207,6 +207,13 @@
             </div>
             <span class="menu-text">탈퇴 신청 대기 중</span>
           </div>
+          <div class="menu-item" @click="openBlockedDialog">
+            <div class="menu-icon">
+              <i class="el-icon-circle-close"></i>
+            </div>
+            <span class="menu-text">차단한 사용자 관리</span>
+            <i class="el-icon-arrow-right"></i>
+          </div>
           <div class="menu-item logout-item" @click="logout">
             <div class="menu-icon">
               <i class="el-icon-switch-button"></i>
@@ -274,6 +281,26 @@
         </el-button>
       </span>
     </el-dialog>
+
+    <!-- 차단한 사용자 — 팀 페이지에서 차단한 사용자 목록·해제 (backend api/report) -->
+    <el-dialog
+      title="차단한 사용자"
+      :visible.sync="blockedDialogVisible"
+      width="90%"
+      append-to-body
+    >
+      <div v-loading="isBlockedLoading">
+        <p v-if="blockedUsers.length === 0" class="blocked-empty">차단한 사용자가 없습니다.</p>
+        <div
+          v-for="user in blockedUsers"
+          :key="user.userUid"
+          class="blocked-item"
+        >
+          <span class="blocked-name">{{ user.name }}</span>
+          <el-button size="mini" @click="handleUnblock(user)">차단 해제</el-button>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -285,6 +312,7 @@ import { getMyTeams, checkMembershipStatus, requestLeaveTeam } from '@/api/team'
 import { getMyFeeStatus, TeamFeeStatusResponse } from '@/api/teamFee';
 import { getTeamMannerScore } from '@/api/mannerRating';
 import { getUserInfo, withdrawUser } from '@/api/user';
+import { getBlockedUsers, unblockUser } from '@/api/report';
 import { getMyMatchApplications } from '@/api/match';
 import { getMyLeagueMatchApplications } from '@/api/league';
 import { getToken, getTokenInfo } from '@/utils/cookies';
@@ -323,6 +351,12 @@ export default class MyPage extends Vue {
   private isTeamOwner = false
 
   private withdrawDialogVisible = false;
+
+  private blockedDialogVisible = false;
+
+  private isBlockedLoading = false;
+
+  private blockedUsers: { userUid: string, name: string }[] = [];
 
   private withdrawReason = '';
 
@@ -584,6 +618,29 @@ export default class MyPage extends Vue {
     }).catch(() => { /* 취소 */ });
   }
 
+  private async openBlockedDialog(): Promise<void> {
+    this.blockedDialogVisible = true;
+    this.isBlockedLoading = true;
+    try {
+      const res = await getBlockedUsers();
+      this.blockedUsers = res.data || [];
+    } catch (e) {
+      this.blockedUsers = [];
+    } finally {
+      this.isBlockedLoading = false;
+    }
+  }
+
+  private async handleUnblock(user: { userUid: string, name: string }): Promise<void> {
+    try {
+      await unblockUser(user.userUid);
+      this.blockedUsers = this.blockedUsers.filter((u) => u.userUid !== user.userUid);
+      this.$message.success('차단을 해제했습니다.');
+    } catch (e) {
+      this.$message.error('차단 해제에 실패했습니다.');
+    }
+  }
+
   private openWithdrawDialog(): void {
     this.withdrawReason = '';
     this.withdrawAgreed = false;
@@ -632,6 +689,24 @@ export default class MyPage extends Vue {
 </script>
 
 <style scoped>
+.blocked-empty {
+  text-align: center;
+  color: #999;
+  padding: 20px 0;
+}
+
+.blocked-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.blocked-name {
+  font-size: 14px;
+}
+
 /* Styles are in style.css */
 .withdraw-item .menu-text {
   color: #999;

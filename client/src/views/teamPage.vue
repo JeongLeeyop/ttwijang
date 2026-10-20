@@ -77,6 +77,13 @@
             >
               <p class="notice-text">{{ notice.title }}</p>
               <p v-if="expandedPostUid === notice.uid && notice.content" class="notice-desc">{{ notice.content }}</p>
+              <div
+                v-if="expandedPostUid === notice.uid && currentUserUid && !notice.hasAuthority"
+                class="post-actions notice-actions"
+              >
+                <span class="post-action-btn" @click.stop="openReportDialog('POST', notice)">신고</span>
+                <span class="post-action-btn delete" @click.stop="confirmBlockUser(notice.userUid, notice.writer)">차단</span>
+              </div>
             </div>
           </div>
 
@@ -125,6 +132,10 @@
                   <span class="post-action-btn" @click.stop="editPost(post)">수정</span>
                   <span class="post-action-btn delete" @click.stop="confirmDeletePost(post)">삭제</span>
                 </div>
+                <div v-else-if="currentUserUid" class="post-actions">
+                  <span class="post-action-btn" @click.stop="openReportDialog('POST', post)">신고</span>
+                  <span class="post-action-btn delete" @click.stop="confirmBlockUser(post.userUid, post.writer)">차단</span>
+                </div>
               </div>
 
               <!-- 확장 댓글 영역 -->
@@ -152,6 +163,19 @@
                             class="comment-action-btn delete"
                             @click.stop="confirmDeleteComment(comment, post.uid)"
                           >삭제</span>
+                        </div>
+                        <div
+                          v-else-if="currentUserUid && !comment.isMine"
+                          class="comment-actions"
+                        >
+                          <span
+                            class="comment-action-btn"
+                            @click.stop="openReportDialog('COMMENT', comment, post.uid)"
+                          >신고</span>
+                          <span
+                            class="comment-action-btn delete"
+                            @click.stop="confirmBlockUser(comment.userUid, comment.writer)"
+                          >차단</span>
                         </div>
                       </div>
                       <template v-if="editingCommentUid === comment.uid">
@@ -729,6 +753,48 @@
         </transition>
       </div>
     </transition>
+
+    <!-- 게시글/댓글 신고 (App Store 심사 1.2) -->
+    <el-dialog
+      title="신고하기"
+      :visible.sync="reportDialogVisible"
+      width="90%"
+      custom-class="report-dialog"
+      append-to-body
+    >
+      <p class="report-guide">신고 사유를 선택해주세요. 신고한 글은 바로 숨겨지고, 운영팀이 24시간 이내에 확인합니다.</p>
+      <el-radio-group v-model="reportReason" class="report-reasons">
+        <el-radio
+          v-for="reason in reportReasons"
+          :key="reason"
+          :label="reason"
+        >
+          {{ reason }}
+        </el-radio>
+      </el-radio-group>
+      <el-input
+        v-if="reportReason === '기타'"
+        v-model="reportDetail"
+        type="textarea"
+        :rows="3"
+        maxlength="500"
+        placeholder="신고 사유를 입력해주세요"
+      />
+      <el-checkbox v-model="reportBlockUser" class="report-block-check">
+        이 사용자 차단하기 (이 사용자의 글과 댓글이 더 이상 보이지 않아요)
+      </el-checkbox>
+      <span slot="footer">
+        <el-button @click="reportDialogVisible = false">취소</el-button>
+        <el-button
+          type="danger"
+          :loading="reportSubmitting"
+          :disabled="!reportReason"
+          @click="submitReport"
+        >
+          신고
+        </el-button>
+      </span>
+    </el-dialog>
   </div>
 </template>
 
@@ -760,6 +826,7 @@ import {
   getComments, addComment, updateComment, deleteComment,
 } from '@/api/comment';
 import { getUserInfo } from '@/api/user';
+import { reportContent, blockUser, ReportTargetType } from '@/api/report';
 import { uploadFile } from '@/api/attachedFile';
 
 interface TabItem {
@@ -860,6 +927,20 @@ export default class TeamPage extends Vue {
   private editingCommentUid = ''
 
   private editingCommentText = ''
+
+  private reportDialogVisible = false
+
+  private reportTarget: { type: ReportTargetType, uid: string, postUid: string } | null = null
+
+  private reportReason = ''
+
+  private reportDetail = ''
+
+  private reportBlockUser = false
+
+  private reportSubmitting = false
+
+  private readonly reportReasons = ['스팸·광고', '욕설·비하·혐오 표현', '음란물·불쾌한 내용', '개인정보 노출', '기타']
 
   private currentUserUid = ''
 
@@ -1153,6 +1234,66 @@ export default class TeamPage extends Vue {
       this.$set(this.commentTexts, postUid, '');
     }
     await this.loadPostComments(postUid);
+  }
+
+  // ===== 신고·차단 =====
+  private openReportDialog(type: ReportTargetType, target: any, postUid = ''): void {
+    this.reportTarget = { type, uid: target.uid, postUid };
+    this.reportReason = '';
+    this.reportDetail = '';
+    this.reportBlockUser = false;
+    this.reportDialogVisible = true;
+  }
+
+  private async submitReport(): Promise<void> {
+    if (!this.reportTarget || !this.reportReason) return;
+    this.reportSubmitting = true;
+    try {
+      await reportContent({
+        targetType: this.reportTarget.type,
+        targetUid: this.reportTarget.uid,
+        reason: this.reportReason,
+        reasonDetail: this.reportReason === '기타' ? this.reportDetail.trim() : undefined,
+        blockUser: this.reportBlockUser,
+      });
+      this.reportDialogVisible = false;
+      this.$message.success('신고가 접수되었습니다. 신고한 글은 더 이상 보이지 않습니다.');
+      await this.reloadCommunity(this.reportTarget.postUid);
+    } catch (e) {
+      this.$message.error('신고에 실패했습니다.');
+    } finally {
+      this.reportSubmitting = false;
+    }
+  }
+
+  private async confirmBlockUser(userUid: string, writer: string): Promise<void> {
+    if (!userUid) return;
+    try {
+      await this.$confirm(
+        `${writer || '이 사용자'}님을 차단하시겠습니까?\n차단하면 이 사용자의 글과 댓글이 보이지 않습니다. 차단 해제는 마이페이지에서 할 수 있습니다.`,
+        '사용자 차단',
+        { confirmButtonText: '차단', cancelButtonText: '취소', type: 'warning' },
+      );
+    } catch (e) {
+      return;
+    }
+    try {
+      await blockUser(userUid);
+      this.$message.success('차단했습니다.');
+      await this.reloadCommunity(this.expandedPostUid);
+    } catch (e) {
+      this.$message.error('차단에 실패했습니다.');
+    }
+  }
+
+  /** 신고·차단 후 숨겨진 글/댓글이 바로 빠지도록 목록과 펼친 댓글을 다시 불러옴 */
+  private async reloadCommunity(postUid: string): Promise<void> {
+    await this.loadCommunityPosts();
+    if (postUid && this.communityPosts.some((p) => p.uid === postUid)) {
+      await this.loadPostComments(postUid);
+    } else if (postUid === this.expandedPostUid) {
+      this.expandedPostUid = '';
+    }
   }
 
   private async loadPostComments(postUid: string): Promise<void> {
@@ -1959,6 +2100,35 @@ export default class TeamPage extends Vue {
 </script>
 
 <style scoped>
+.notice-actions {
+  margin-top: 8px;
+  justify-content: flex-end;
+}
+
+.report-guide {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #666;
+  line-height: 1.5;
+}
+
+.report-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.report-block-check {
+  margin-top: 12px;
+  white-space: normal;
+}
+
+.report-block-check ::v-deep .el-checkbox__label {
+  white-space: normal;
+  line-height: 1.4;
+}
+
 /* ===== Team Profile Section ===== */
 .team-profile-section {
   display: flex;
