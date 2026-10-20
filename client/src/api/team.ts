@@ -1,4 +1,5 @@
 import request from '@/utils/request';
+import { compressImage } from '@/utils/compressImage';
 
 // 팀 목록 조회
 export function getTeamList(params?: {
@@ -269,9 +270,9 @@ export function stopRecruitment(teamUid: string) {
 }
 
 // 팀 사진 업로드
-export function uploadTeamPhoto(file: File) {
+export async function uploadTeamPhoto(file: File) {
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', await compressImage(file));
   return request({
     url: '/team/upload',
     method: 'post',

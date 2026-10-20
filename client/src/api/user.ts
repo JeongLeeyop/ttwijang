@@ -1,6 +1,7 @@
 import qs from 'qs';
 import axios from 'axios';
 import request from '@/utils/request';
+import { compressImage } from '@/utils/compressImage';
 
 const PATH = '/client/user';
 
@@ -136,9 +137,9 @@ export const updateUserInfo = (data: any) => request({
   data,
 });
 
-export const uploadProfileImage = (file: File) => {
+export const uploadProfileImage = async (file: File) => {
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', await compressImage(file));
   formData.append('moduleName', 'profile');
   return request({
     url: '/attached-file/upload',
