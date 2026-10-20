@@ -1,14 +1,43 @@
 package kr.ttwijang.app
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
+import android.os.LocaleList
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.net.URISyntaxException
+import java.util.Locale
 
 class MainActivity : FlutterActivity() {
+
+    /**
+     * 앱 언어를 한국어로 고정 — 웹뷰는 앱 언어로 Accept-Language를 보내서, 휴대폰이 영어면 카카오 로그인 등
+     * 외부 페이지가 영어로 떴다(국내 전용 서비스). iOS는 Info.plist CFBundleLocalizations=ko로 같은 처리.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        applyKoreanDefault()
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(KOREAN)
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
+    // 화면 회전 등 설정 변경 시 시스템 언어로 되돌아가지 않도록 다시 적용
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        applyKoreanDefault()
+        super.onConfigurationChanged(newConfig)
+    }
+
+    private fun applyKoreanDefault() {
+        Locale.setDefault(KOREAN)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            LocaleList.setDefault(LocaleList(KOREAN))
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -58,5 +87,9 @@ class MainActivity : FlutterActivity() {
         true
     } catch (e: ActivityNotFoundException) {
         false
+    }
+
+    companion object {
+        private val KOREAN: Locale = Locale.KOREA
     }
 }
