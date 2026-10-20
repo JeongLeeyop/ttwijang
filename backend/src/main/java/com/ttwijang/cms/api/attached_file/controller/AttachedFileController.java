@@ -1,8 +1,11 @@
 package com.ttwijang.cms.api.attached_file.controller;
 
+import java.util.concurrent.TimeUnit;
+
 import javax.servlet.http.HttpServletRequest;
 
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,10 +45,16 @@ public class AttachedFileController {
 		return ResponseEntity.ok(attachedFile);
 	}
 	
+	/**
+	 * w(가로 px)를 주면 썸네일 — 200/480/960 중 가까운 값. 목록·로고는 작은 값으로 요청.
+	 * 파일은 uid별로 내용이 바뀌지 않으므로 이미지는 1년 캐시(모바일 웹뷰에서 매번 재다운로드 방지).
+	 */
 	@GetMapping("{fileUid}")
-	public ResponseEntity<Resource> fileDownload(@PathVariable("fileUid") AttachedFile attachedFile, HttpServletRequest request) {
+	public ResponseEntity<Resource> fileDownload(@PathVariable("fileUid") AttachedFile attachedFile,
+			@RequestParam(value = "w", required = false) Integer width,
+			HttpServletRequest request) {
 		if(attachedFile == null) throw new AttachedFileNotFoundException("파일을 찾을 수 없습니다.");
-		Resource fileResource = attachedFileService.getResource(attachedFile);
+		Resource fileResource = attachedFileService.getResource(attachedFile, width);
 		String filename = FileNameUtil.resolveFilename(request.getHeader("User-Agent"), attachedFile.getOriginalName());
 		
 		HttpHeaders headers = new HttpHeaders();
@@ -57,6 +66,9 @@ public class AttachedFileController {
 			headers.add(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"");
 		}
 		headers.add(HttpHeaders.CONTENT_TYPE, contentType);
+		if (contentType != null && contentType.startsWith("image/")) {
+			headers.setCacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().getHeaderValue() + ", immutable");
+		}
 		return ResponseEntity.ok().headers(headers).body(fileResource);
 	}
 }
