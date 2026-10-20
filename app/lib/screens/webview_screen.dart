@@ -29,7 +29,8 @@ class WebViewScreen extends StatefulWidget {
 
 class _WebViewScreenState extends State<WebViewScreen> {
   InAppWebViewController? _controller;
-  PullToRefreshController? _pullToRefreshController;
+  double _pullProgress = 0;
+  bool _isPullRefreshing = false;
   double _progress = 0;
   bool _hasError = false;
   Uri? _currentUri;
@@ -75,18 +76,96 @@ class _WebViewScreenState extends State<WebViewScreen> {
           : "window.__TTWIJANG_APP__ = true;",
       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
     ),
+    UserScript(
+      source: _pullToRefreshScript,
+      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+    ),
   ];
+
+  /// 당겨서 새로고침 — 제스처 판정은 웹(JS)에서, 표시·새로고침은 Flutter에서 한다.
+  ///
+  /// 네이티브 PullToRefreshController를 쓰지 않는 이유: 웹 화면이 100vh로 고정되고 내부 컨테이너만
+  /// 스크롤되는 구조라 웹뷰 자체 스크롤 위치가 항상 0이다. 그래서 iOS에서는 아예 동작하지 않았고,
+  /// 안드로이드에서는 목록을 위로 스크롤하기만 해도 새로고침이 걸렸다. 여기서는 손가락이 닿은 요소의
+  /// 스크롤 가능한 조상이 전부 맨 위일 때만 당김으로 인정한다. 모달/드롭다운 안에서는 동작하지 않음.
+  static const String _pullToRefreshScript = r"""
+(function () {
+  if (window.__ttwPullToRefresh) return;
+  window.__ttwPullToRefresh = true;
+  var THRESHOLD = 80;
+  var BLOCK = '.el-dialog__wrapper, .el-drawer__wrapper, .el-message-box__wrapper, [role="dialog"], .el-select-dropdown, .el-picker-panel, .el-popper';
+  var startX = 0, startY = null, locked = null, lastSent = -1;
+  function send(phase, progress) {
+    if (!window.flutter_inappwebview || !window.flutter_inappwebview.callHandler) return;
+    window.flutter_inappwebview.callHandler('pullToRefresh', phase, progress);
+  }
+  function atTop(el) {
+    for (; el && el !== document.documentElement; el = el.parentElement) {
+      if (el.closest && el.closest(BLOCK)) return false;
+      var st = window.getComputedStyle(el);
+      if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && el.scrollHeight > el.clientHeight && el.scrollTop > 0) return false;
+    }
+    return (window.scrollY || document.documentElement.scrollTop || 0) <= 0;
+  }
+  function reset() {
+    if (startY !== null && lastSent > 0) send('cancel', 0);
+    startY = null; locked = null; lastSent = -1;
+  }
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1 || !atTop(e.target)) { startY = null; return; }
+    startX = e.touches[0].clientX; startY = e.touches[0].clientY; locked = null; lastSent = -1;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (startY === null) return;
+    var dx = e.touches[0].clientX - startX, dy = e.touches[0].clientY - startY;
+    if (locked === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+      locked = Math.abs(dy) > Math.abs(dx) * 1.5 && dy > 0 ? 'down' : 'other';
+    }
+    if (locked === 'other') { reset(); return; }
+    if (locked !== 'down') return;
+    var p = Math.max(0, Math.min(dy / THRESHOLD, 1.5));
+    if (Math.abs(p - lastSent) >= 0.05) { lastSent = p; send('move', p); }
+  }, { passive: true });
+  document.addEventListener('touchend', function () {
+    if (startY !== null && locked === 'down') send(lastSent >= 1 ? 'release' : 'cancel', lastSent);
+    startY = null; locked = null; lastSent = -1;
+  }, { passive: true });
+  document.addEventListener('touchcancel', reset, { passive: true });
+})();
+""";
 
   @override
   void initState() {
     super.initState();
-    _pullToRefreshController = PullToRefreshController(
-      settings: PullToRefreshSettings(color: const Color(0xFF061DA1)),
-      onRefresh: () async {
-        await _controller?.reload();
-      },
-    );
     _initPush();
+  }
+
+  void _onPullToRefresh(List<dynamic> args) {
+    final phase = args.isNotEmpty ? args[0] as String? : null;
+    final progress = args.length > 1 ? (args[1] as num?)?.toDouble() ?? 0 : 0.0;
+    if (_isPullRefreshing || !mounted) return;
+    switch (phase) {
+      case 'move':
+        setState(() => _pullProgress = progress);
+        break;
+      case 'release':
+        setState(() {
+          _pullProgress = 1;
+          _isPullRefreshing = true;
+        });
+        _controller?.reload();
+        break;
+      default:
+        setState(() => _pullProgress = 0);
+    }
+  }
+
+  void _endPullRefresh() {
+    if (!_isPullRefreshing && _pullProgress == 0) return;
+    setState(() {
+      _isPullRefreshing = false;
+      _pullProgress = 0;
+    });
   }
 
   Future<void> _initPush() async {
@@ -193,12 +272,15 @@ class _WebViewScreenState extends State<WebViewScreen> {
                   initialUrlRequest: URLRequest(url: WebUri(AppConfig.baseUrl)),
                   initialSettings: _settings,
                   initialUserScripts: UnmodifiableListView(_initialUserScripts),
-                  pullToRefreshController: _pullToRefreshController,
                   onWebViewCreated: (controller) {
                     _controller = controller;
                     controller.addJavaScriptHandler(
                       handlerName: 'appleSignIn',
                       callback: (_) => _handleAppleSignIn(),
+                    );
+                    controller.addJavaScriptHandler(
+                      handlerName: 'pullToRefresh',
+                      callback: _onPullToRefresh,
                     );
                   },
                   onLoadStart: (controller, uri) {
@@ -209,7 +291,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
                   },
                   onLoadStop: (controller, uri) async {
                     _currentUri = uri;
-                    await _pullToRefreshController?.endRefreshing();
+                    _endPullRefresh();
                     // 새 페이지가 로드되면 nativeBridge.ts의 리스너도 새로 등록되므로 다시 전달.
                     final token = await PushNotificationService.instance.getToken();
                     if (token != null) {
@@ -218,14 +300,12 @@ class _WebViewScreenState extends State<WebViewScreen> {
                   },
                   onProgressChanged: (controller, progress) {
                     setState(() => _progress = progress / 100);
-                    if (progress == 100) {
-                      _pullToRefreshController?.endRefreshing();
-                    }
+                    if (progress == 100) _endPullRefresh();
                   },
                   onReceivedError: (controller, request, error) {
                     if (request.isForMainFrame != true) return;
                     setState(() => _hasError = true);
-                    _pullToRefreshController?.endRefreshing();
+                    _endPullRefresh();
                   },
                   shouldOverrideUrlLoading: (controller, action) =>
                       handleNonHttpUrlScheme(controller, action.request.url),
@@ -258,8 +338,54 @@ class _WebViewScreenState extends State<WebViewScreen> {
                     color: const Color(0xFF061DA1),
                   ),
                 ),
+              if (_pullProgress > 0 || _isPullRefreshing)
+                _PullIndicator(
+                  progress: _pullProgress,
+                  refreshing: _isPullRefreshing,
+                ),
               if (_hasError) _RetryView(onRetry: () => _controller?.reload()),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 당겨서 새로고침 표시 — 당긴 만큼 내려오며 원이 차고, 기준을 넘겨 놓으면 회전한다.
+class _PullIndicator extends StatelessWidget {
+  const _PullIndicator({required this.progress, required this.refreshing});
+
+  final double progress;
+  final bool refreshing;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = progress.clamp(0.0, 1.0);
+    return IgnorePointer(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Transform.translate(
+          offset: Offset(0, -24 + 60 * p),
+          child: Opacity(
+            opacity: refreshing ? 1 : p,
+            child: Material(
+              elevation: 3,
+              shape: const CircleBorder(),
+              color: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    value: refreshing ? null : p,
+                    color: const Color(0xFF061DA1),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
