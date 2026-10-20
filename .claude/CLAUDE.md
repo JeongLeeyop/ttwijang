@@ -116,3 +116,18 @@ STATUS_A → STATUS_B (조건)
 ## 미완성 기능 (TODO)
 - [ ] 기능명 — 이유/현황
 ```
+
+# PG사 개발 가이드
+일반결제 https://manual.inicis.com/pay/pro.html
+빌링(정기과금) https://manual.inicis.com/pay/bill.html
+에스크로 https://manual.inicis.com/pay/escrow_pro.html
+취소/환불 https://manual.inicis.com/pay/cancel.html
+기타서비스 https://manual.inicis.com/pay/etc-noti.html
+결제데모 https://manual.inicis.com/pay/demo/proDemo.php
+
+정산
+승인/정산대사 https://manual.inicis.com/iniweb/urlsvc.html
+지급대행 https://manual.inicis.com/iniweb/opmall.html
+계좌성명조회 https://manual.inicis.com/iniweb/acct.php
+현금영수증 https://manual.inicis.com/iniweb/receipt.html
+영수증조회 https://manual.inicis.com/iniweb/recp.html
