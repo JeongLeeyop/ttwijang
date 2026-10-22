@@ -36,6 +36,10 @@ class PushNotificationService {
 
     await _messaging.requestPermission(alert: true, badge: true, sound: true);
 
+    // iOS는 앱이 켜져 있을 때 OS가 FCM 알림 배너를 직접 띄우게 함(로컬 알림으로 다시 띄우면 중복).
+    await _messaging.setForegroundNotificationPresentationOptions(
+        alert: true, badge: true, sound: true);
+
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosInit = DarwinInitializationSettings();
     await _localNotifications.initialize(
@@ -56,7 +60,7 @@ class PushNotificationService {
           importance: Importance.high,
         ));
 
-    // 앱이 포그라운드일 때는 FCM이 배너를 자동으로 띄워주지 않으므로 직접 표시.
+    // 안드로이드는 앱이 포그라운드일 때 FCM이 배너를 자동으로 띄워주지 않으므로 직접 표시.
     FirebaseMessaging.onMessage.listen(_showForegroundNotification);
 
     // 백그라운드 상태에서 알림을 탭해 앱이 열린 경우.
@@ -95,6 +99,8 @@ class PushNotificationService {
   }
 
   Future<void> _showForegroundNotification(RemoteMessage message) async {
+    // iOS는 setForegroundNotificationPresentationOptions로 OS가 표시함
+    if (Platform.isIOS) return;
     final notification = message.notification;
     if (notification == null) return;
 
