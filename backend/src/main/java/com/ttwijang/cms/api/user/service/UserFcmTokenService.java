@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ttwijang.cms.api.user.dto.UserFcmToken;
 import com.ttwijang.cms.api.user.dto.UserFcmTokenDto;
@@ -42,7 +43,9 @@ class UserFcmTokenServiceImpl implements UserFcmTokenService {
         }
     }
 
+    // @Modifying 쿼리라 트랜잭션 없이 호출하면 TransactionRequiredException(500) — 로그아웃해도 토큰이 남아 푸시가 계속 가던 원인
     @Override
+    @Transactional
     public void deleteUserFcmToken(String token, SinghaUser authUser) {
         if (authUser == null || authUser.getUser() == null) throw new UserNotFoundException();
         userFcmTokenRepository.deleteByTokenAndUserUid(token, authUser.getUser().getUid());
