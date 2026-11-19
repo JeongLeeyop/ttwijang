@@ -40,7 +40,7 @@
 
         <!-- Sponsor Account - Bank Name -->
         <div class="form-group">
-          <label>팀 환불 계좌번호</label>
+          <label>정산 받을 계좌</label>
           <input
             v-model="sponsorAccount.bank"
             type="text"
@@ -59,6 +59,7 @@
             class="form-input"
             maxlength="20"
           >
+          <p class="form-hint">팀 생성 후 팀 설정 &gt; 지급 계좌에서 본인 확인 정보를 입력해야 정산금을 받을 수 있습니다.</p>
         </div>
 
         <!-- Submit Button -->

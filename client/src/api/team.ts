@@ -410,3 +410,46 @@ export function kickMember(teamUid: string, userUid: string) {
     method: 'delete',
   });
 }
+
+// ─── 팀 지급 계좌 (이니시스 지급대행 서브몰, 대표자 = 운영자) ───
+export type PayoutAccountStatus = 'NOT_REGISTERED' | 'REGISTERED' | 'FAILED'
+
+export interface PayoutAccount {
+  teamUid: string
+  teamName: string
+  /** false면 아직 등록한 적 없음 — 값은 운영자 정보로 미리 채운 기본값 */
+  saved: boolean
+  accountHolder?: string
+  bankCode?: string
+  accountNo?: string
+  phone?: string
+  email?: string
+  birthDate?: string
+  status?: PayoutAccountStatus
+  resultMsg?: string
+  registeredAt?: string
+  teamRefundBankName?: string
+  teamRefundBankAccount?: string
+  /** 운영자 프로필 실명 — 예금주와 다르면 저장 전에 확인 창을 띄운다 */
+  ownerName?: string
+}
+
+export interface PayoutAccountSaveRequest {
+  accountHolder: string
+  bankCode: string
+  accountNo: string
+  phone: string
+  email: string
+  birthDate: string
+}
+
+export function getTeamPayoutAccount(teamUid: string) {
+  return request({ url: `/team/${teamUid}/payout-account`, method: 'get' });
+}
+
+// 이니시스 서브몰 등록까지 기다리므로 넉넉히
+export function saveTeamPayoutAccount(teamUid: string, data: PayoutAccountSaveRequest) {
+  return request({
+    url: `/team/${teamUid}/payout-account`, method: 'put', data, timeout: 60000,
+  });
+}
