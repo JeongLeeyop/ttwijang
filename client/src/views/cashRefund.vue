@@ -76,8 +76,6 @@ import {
   getWallet, getTransactions, requestCashRefund, Transaction,
 } from '@/api/cash';
 
-const REFUND_ELIGIBLE_DAYS = 7;
-
 @Component({
   name: 'CashRefund',
 })
@@ -132,12 +130,8 @@ export default class CashRefund extends Vue {
         ? response.data
         : (response.data && response.data.content) || [];
 
-      const cutoff = new Date();
-      cutoff.setDate(cutoff.getDate() - REFUND_ELIGIBLE_DAYS);
-
-      this.eligibleTransactions = all.filter((t) => (
-        t.transactionType === 'CHARGE' && new Date(t.createdDate) >= cutoff
-      ));
+      // 환불 가능 여부는 서버가 판단 — 7일 이내여도 이미 쓴 충전 건은 환불할 수 없다
+      this.eligibleTransactions = all.filter((t) => t.transactionType === 'CHARGE' && t.refundable);
     } catch (error) {
       console.error('충전 내역 로드 실패:', error);
       this.$message.error('충전 내역을 불러오는데 실패했습니다.');
@@ -184,7 +178,7 @@ export default class CashRefund extends Vue {
       this.$router.push({ name: 'CashHistory' });
     } catch (error) {
       console.error('환불 신청 실패:', error);
-      this.$message.error('환불 신청에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      this.$message.error((error as any)?.response?.data?.message || '환불 신청에 실패했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       this.isSubmitting = false;
     }

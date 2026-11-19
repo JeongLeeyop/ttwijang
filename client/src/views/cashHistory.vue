@@ -114,7 +114,7 @@ export default class CashHistory extends Vue {
     { label: '전체', value: 'ALL' },
     { label: '충전·적립', value: 'INCREASE' },
     { label: '사용·소멸', value: 'DECREASE' },
-    { label: '팀 회비', value: 'NEUTRAL' },
+    { label: '팀 회비·정산', value: 'NEUTRAL' },
   ];
 
   get filteredTransactions(): Transaction[] {
@@ -234,6 +234,7 @@ export default class CashHistory extends Vue {
       EXPIRE: '유효기간 만료 소멸',
       TEAM_FEE: '팀 월 회비',
       TEAM_JOIN_FEE: '팀 가입비',
+      SETTLEMENT: '팀 정산금 지급',
     };
     return labels[type] || type;
   }
@@ -244,9 +245,12 @@ export default class CashHistory extends Vue {
    *
    * 가입비(TEAM_JOIN_FEE)는 2026-09부터 캐시 차감이라 여기 해당하지 않음 — USE로 기록되어
    * 정상적으로 '-'(차감)로 표시된다. 이 타입은 그 전에 카드로 결제된 과거 데이터에만 남아있다.
+   *
+   * 팀 정산금(SETTLEMENT)도 팀 운영자 은행 계좌로 송금된 기록이라 캐시 잔액과 무관하다.
    */
   private isNeutral(item: Transaction): boolean {
-    return item.transactionType === 'TEAM_FEE' || item.transactionType === 'TEAM_JOIN_FEE';
+    return item.transactionType === 'TEAM_FEE' || item.transactionType === 'TEAM_JOIN_FEE'
+      || item.transactionType === 'SETTLEMENT';
   }
 
   /**

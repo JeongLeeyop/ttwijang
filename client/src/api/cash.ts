@@ -130,7 +130,7 @@ export interface Wallet {
 export interface Transaction {
   uid: string
   walletUid: string
-  transactionType: 'CHARGE' | 'USE' | 'REFUND' | 'EARN' | 'CANCEL' | 'EXPIRE' | 'TEAM_FEE' | 'TEAM_JOIN_FEE'
+  transactionType: 'CHARGE' | 'USE' | 'REFUND' | 'EARN' | 'CANCEL' | 'EXPIRE' | 'TEAM_FEE' | 'TEAM_JOIN_FEE' | 'SETTLEMENT'
   /**
    * REFUND는 정반대 두 경우에 쓰이므로 이 값으로 구분해야 함 —
    * 'CHARGE_REFUND'는 캐시 충전 환불(잔액 감소), 그 외(MATCH/GUEST 등)는 취소 환급(잔액 증가).
@@ -138,6 +138,8 @@ export interface Transaction {
   referenceType?: string
   /** 실패한 거래(월 회비 자동결제 실패 등)도 기록으로 남으므로 성공 건과 구분해 표시해야 함 */
   status?: 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
+  /** 충전 환불 가능 여부 — 서버가 판단(7일 이내 · 미환불 · 그 충전 건을 쓰지 않음) */
+  refundable?: boolean
   amount: number
   balanceAfter: number
   description?: string
