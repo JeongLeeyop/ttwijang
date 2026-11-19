@@ -35,6 +35,8 @@
         <el-option label="환불" value="REFUND" />
         <el-option label="취소" value="CANCEL" />
         <el-option label="소멸" value="EXPIRE" />
+        <el-option label="팀 월회비(기록)" value="TEAM_FEE" />
+        <el-option label="팀 정산금(기록)" value="SETTLEMENT" />
       </el-select>
     </div>
 
@@ -53,7 +55,8 @@
         </el-table-column>
         <el-table-column label="금액" width="130" align="right">
           <template slot-scope="{ row }">
-            <span :class="isDeduct(row) ? 'amount-neg' : 'amount-pos'">
+            <span v-if="isRecordOnly(row)">{{ row.amount.toLocaleString() }}원</span>
+            <span v-else :class="isDeduct(row) ? 'amount-neg' : 'amount-pos'">
               {{ isDeduct(row) ? '-' : '+' }}{{ row.amount.toLocaleString() }}원
             </span>
           </template>
@@ -154,9 +157,21 @@ export default class extends Vue {
       || (row.transactionType === 'REFUND' && row.referenceType === 'CHARGE_REFUND');
   }
 
+  // 월회비(카드 청구)·정산금(계좌 송금)은 캐시 잔액과 무관한 기록 — +/- 를 붙이면 잔액이 바뀐 것처럼 보인다
+  isRecordOnly(row: any): boolean {
+    return row.transactionType === 'TEAM_FEE' || row.transactionType === 'SETTLEMENT';
+  }
+
   typeLabel(type: string): string {
     const map: Record<string, string> = {
-      CHARGE: '충전', USE: '차감', REFUND: '환불', EARN: '지급', CANCEL: '취소', EXPIRE: '소멸',
+      CHARGE: '충전',
+      USE: '차감',
+      REFUND: '환불',
+      EARN: '지급',
+      CANCEL: '취소',
+      EXPIRE: '소멸',
+      TEAM_FEE: '월회비',
+      SETTLEMENT: '정산금',
     };
     return map[type] || type;
   }
