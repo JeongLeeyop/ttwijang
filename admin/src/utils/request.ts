@@ -49,7 +49,10 @@ service.interceptors.response.use(
       router.push('/login');
       return false;
     }
-    return Promise.reject(new Error(res.message || 'Error'));
+    // 화면에서 e.response.data.message(서버 오류 메시지)를 읽을 수 있게 response를 붙여서 넘긴다
+    const err: any = new Error(res?.data?.message || res?.message || 'Error');
+    err.response = res;
+    return Promise.reject(err);
   },
 );
 
