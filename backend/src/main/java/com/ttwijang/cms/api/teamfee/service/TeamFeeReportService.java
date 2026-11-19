@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import com.ttwijang.cms.api.teamfee.dto.TeamFeeDto;
 import com.ttwijang.cms.api.teamfee.repository.TeamFeePaymentRepository;
 import com.ttwijang.cms.api.teamfee.repository.TeamFeeSubscriptionRepository;
 import com.ttwijang.cms.config.FeatureFlags;
+import com.ttwijang.cms.entity.Settlement;
 import com.ttwijang.cms.entity.Team;
 import com.ttwijang.cms.entity.TeamFeePayment;
 import com.ttwijang.cms.entity.TeamMember;
@@ -90,7 +92,7 @@ public class TeamFeeReportService {
                 .collect(Collectors.toList());
     }
 
-    /** 월별 수입(가입비·월 회비·매치 참가비) — 정산 기준 */
+    /** 월별 수입(가입비·월 회비·매치 참가비·광고비) — 정산 기준, 수수료·실지급액 포함 */
     @Transactional(readOnly = true)
     public TeamFeeDto.MonthlyReport getMonthlyReport(String teamUid, String period, String ownerUid) {
         getOwnedTeam(teamUid, ownerUid);
@@ -99,19 +101,37 @@ public class TeamFeeReportService {
         }
 
         List<SettlementDto.ItemResponse> items = settlementService.getModalItems(teamUid, period);
-        String settlementStatus = settlementRepository.findByTeamUidAndPeriod(teamUid, period)
-                .map(s -> s.getStatus().name())
-                .orElse("NONE");
+        Optional<Settlement> settlement = settlementRepository.findByTeamUidAndPeriod(teamUid, period);
+        String settlementStatus = settlement.map(s -> s.getStatus().name()).orElse("NONE");
+        long gross = sum(items, null);
 
-        return TeamFeeDto.MonthlyReport.builder()
+        TeamFeeDto.MonthlyReport.MonthlyReportBuilder builder = TeamFeeDto.MonthlyReport.builder();
+        if (settlement.isPresent()) {
+            // 정산서가 있으면 그때 확정된 수수료 그대로 (이후 설정이 바뀌어도 변하지 않음)
+            Settlement s = settlement.get();
+            builder.feeRate(s.getFeeRate())
+                    .feeAmount(s.getFeeAmount() != null ? s.getFeeAmount().longValue() : 0L)
+                    .transferFee(s.getTransferFee() != null ? s.getTransferFee().longValue() : 0L)
+                    .payoutAmount(s.getTotalAmount().longValue());
+        } else {
+            SettlementService.Fee fee = settlementService.estimateFee(gross);
+            builder.feeRate(fee.rate)
+                    .feeAmount((long) fee.feeAmount)
+                    .transferFee(gross > 0 ? (long) fee.transferFee : 0L)
+                    .payoutAmount(Math.max(0L, gross - fee.feeAmount - (gross > 0 ? fee.transferFee : 0)));
+        }
+
+        return builder
                 .period(period)
-                .totalAmount(sum(items, null))
+                .totalAmount(gross)
                 .joinFeeAmount(sum(items, "JOIN_FEE"))
                 .joinFeeCount(count(items, "JOIN_FEE"))
                 .monthlyFeeAmount(sum(items, "MONTHLY_FEE"))
                 .monthlyFeeCount(count(items, "MONTHLY_FEE"))
                 .matchAmount(sum(items, "MATCH"))
                 .matchCount(count(items, "MATCH"))
+                .sponsorshipAmount(sum(items, "SPONSORSHIP"))
+                .sponsorshipCount(count(items, "SPONSORSHIP"))
                 .settlementDays(settlementService.getConfig().getSettlementDays())
                 .settlementStatus(settlementStatus)
                 .items(items)

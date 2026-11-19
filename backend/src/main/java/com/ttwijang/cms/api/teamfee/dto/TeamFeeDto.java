@@ -153,9 +153,17 @@ public class TeamFeeDto {
         private Long monthlyFeeCount;
         private Long matchAmount;
         private Long matchCount;
+        /** 광고비(후원) — 2026-11-01 이후 결제분부터 */
+        private Long sponsorshipAmount;
+        private Long sponsorshipCount;
+        /** 정산 수수료율(%) · 수수료 · 송금 수수료 · 실지급액 — 정산서가 있으면 확정값, 없으면 현재 설정 기준 예상값 */
+        private java.math.BigDecimal feeRate;
+        private Long feeAmount;
+        private Long transferFee;
+        private Long payoutAmount;
         /** 매치 참가비는 경기 완료 후 이 일수가 지나야 집계됨 */
         private Integer settlementDays;
-        /** 정산 상태 — NONE(정산서 없음) | PENDING | COMPLETED */
+        /** 정산 상태 — NONE(정산서 없음) | PENDING | REQUESTING | REQUESTED | FAILED | COMPLETED */
         private String settlementStatus;
         private List<com.ttwijang.cms.api.settlement.dto.SettlementDto.ItemResponse> items;
     }

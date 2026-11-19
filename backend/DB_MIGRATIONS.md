@@ -248,3 +248,176 @@ CREATE TABLE IF NOT EXISTS ttwijang.user_block (
   UNIQUE KEY uk_user_block (blocker_uid, blocked_uid)
 );
 ```
+
+
+---
+
+## 2026-10-30 — 이니시스 지급대행 연동 + 정산 원장(`settlement_item`) 도입
+
+팀 정산금을 KG이니시스 지급대행(AML) API로 실제 송금하도록 바꾸면서, 어떤 결제 건이 어떤 정산서로 나갔는지
+건 단위로 기록하는 원장 테이블을 추가했다(이중 지급 방지 + 늦게 정산 가능해진 건 이월). 자세한 규칙은
+`api/settlement/CLAUDE.md` 참고. **배포 전에 반드시 아래 순서대로 실행해야 함** — 엔티티가 새 컬럼을 읽으므로
+없으면 정산 화면 전체가 SQL 오류로 실패한다.
+
+**0) 사전 점검** — 결과를 보고 진행할 것.
+
+```sql
+-- (a) 같은 팀·같은 달 정산서가 2개 이상이면 아래 UNIQUE 추가가 실패한다 → 0행이어야 함
+SELECT team_uid, period, COUNT(*) FROM ttwijang.settlement GROUP BY team_uid, period HAVING COUNT(*) > 1;
+-- (b) 기존 정산서 수 — 0이 아니면 4) 백필을 반드시 실행
+SELECT status, COUNT(*), SUM(total_amount) FROM ttwijang.settlement GROUP BY status;
+```
+
+**1)~3) 스키마**
+
+```sql-- 1) 정산 건별 원장 — 어떤 결제 건이 어떤 정산서로 지급됐는지. UNIQUE(source_type, source_uid)가 이중 지급을 DB 레벨에서 막는다.
+CREATE TABLE IF NOT EXISTS ttwijang.settlement_item (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  settlement_uid VARCHAR(50) NOT NULL,
+  source_type VARCHAR(20) NOT NULL COMMENT 'CASH(cash_transaction.uid) | TEAM_FEE(team_fee_payment.uid)',
+  source_uid VARCHAR(255) NOT NULL,
+  item_type VARCHAR(20) NOT NULL COMMENT 'MATCH | MONTHLY_FEE | JOIN_FEE',
+  amount INT NOT NULL COMMENT '환불 건은 음수',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_settlement_item_source (source_type, source_uid),
+  KEY idx_settlement_item_settlement (settlement_uid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2) 팀별 이니시스 지급대행 서브몰 정보
+CREATE TABLE IF NOT EXISTS ttwijang.team_payout_account (
+  id BIGINT NOT NULL AUTO_INCREMENT,
+  team_uid VARCHAR(50) NOT NULL,
+  mall_id VARCHAR(20) NULL COMMENT '이니시스 idMall — TW + id 8자리',
+  company_name VARCHAR(50) NOT NULL,
+  business_no VARCHAR(10) NULL,
+  boss_name VARCHAR(30) NOT NULL,
+  account_holder VARCHAR(50) NOT NULL,
+  bank_code VARCHAR(3) NOT NULL,
+  account_no VARCHAR(20) NOT NULL,
+  phone VARCHAR(20) NOT NULL,
+  email VARCHAR(60) NOT NULL,
+  birth_date VARCHAR(8) NOT NULL COMMENT 'yyyyMMdd',
+  status VARCHAR(20) NOT NULL DEFAULT 'NOT_REGISTERED' COMMENT 'NOT_REGISTERED | REGISTERED | FAILED',
+  result_code VARCHAR(10) NULL,
+  result_msg VARCHAR(255) NULL,
+  registered_at DATETIME NULL,
+  updated_date DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_team_payout_account_team (team_uid),
+  UNIQUE KEY uk_team_payout_account_mall (mall_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3) 정산서 지급 정보
+ALTER TABLE ttwijang.settlement
+  ADD COLUMN payout_method VARCHAR(10) NULL COMMENT 'INICIS | MANUAL',
+  ADD COLUMN payout_mall_id VARCHAR(20) NULL,
+  ADD COLUMN payout_bank_code VARCHAR(3) NULL,
+  ADD COLUMN payout_account_no VARCHAR(20) NULL,
+  ADD COLUMN payout_account_holder VARCHAR(50) NULL,
+  ADD COLUMN payout_date VARCHAR(8) NULL COMMENT '이니시스 dtPay yyyyMMdd',
+  ADD COLUMN payout_request_id VARCHAR(80) NULL,
+  ADD COLUMN payout_requested_at DATETIME NULL,
+  ADD COLUMN payout_result_code VARCHAR(10) NULL,
+  ADD COLUMN payout_result_msg VARCHAR(255) NULL,
+  ADD UNIQUE KEY uk_settlement_team_period (team_uid, period);
+
+-- 4) 지급 자동 요청 플래그
+ALTER TABLE ttwijang.settlement_config
+  ADD COLUMN auto_payout_enabled TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'ON이면 자동 생성된 정산서를 이니시스 지급대행으로 바로 지급 요청';
+```
+
+**4) 기존 정산서 백필** — 0-(b)가 0이면 생략.
+옛 정산서는 원장 없이 금액만 저장돼 있어서, 백필하지 않으면 그 정산서에 포함됐던 결제 건이 새 로직에서
+"미정산"으로 보이고 **다음 정산서에 다시 담겨 이중 지급된다.** 옛 집계 조건(결제월 = 정산 기간, 매치는
+정산서 생성일 기준 N일 경과 + 완료)을 그대로 재현해 원장에 넣는다. (N = 현재 `settlement_days` — 그사이 바꾼 적
+있으면 당시 값으로 바꿔 실행)
+
+```sql
+INSERT INTO ttwijang.settlement_item (settlement_uid, source_type, source_uid, item_type, amount)
+SELECT s.uid, 'CASH', ct.uid, 'MATCH', ct.amount
+FROM ttwijang.settlement s
+JOIN ttwijang.futsal_match fm ON fm.host_team_uid = s.team_uid
+JOIN ttwijang.cash_transaction ct ON ct.reference_uid = fm.uid AND ct.type = 'USE' AND ct.reference_type = 'MATCH'
+WHERE fm.status = 'COMPLETED'
+  AND fm.match_date <= DATE_SUB(DATE(s.created_date), INTERVAL (SELECT settlement_days FROM ttwijang.settlement_config WHERE id = 1) DAY)
+  AND DATE_FORMAT(ct.created_date, '%Y-%m') = s.period
+UNION ALL
+SELECT s.uid, 'TEAM_FEE', tfp.uid, 'MONTHLY_FEE', tfp.amount
+FROM ttwijang.settlement s
+JOIN ttwijang.team_fee_payment tfp ON tfp.team_uid = s.team_uid
+WHERE tfp.status = 'PAID'
+  AND (tfp.toss_payment_key IS NULL OR tfp.toss_payment_key NOT LIKE '%INIBillTst%')
+  AND DATE_FORMAT(tfp.paid_date, '%Y-%m') = s.period
+UNION ALL
+SELECT s.uid, 'CASH', ct.uid, 'JOIN_FEE', ct.amount
+FROM ttwijang.settlement s
+JOIN ttwijang.cash_transaction ct ON ct.reference_uid = s.team_uid AND ct.type = 'USE' AND ct.reference_type = 'TEAM_JOIN_FEE'
+WHERE DATE_FORMAT(ct.created_date, '%Y-%m') = s.period;
+
+-- 옛 정산은 신청 취소 환불을 빼지 않고 지급했다. 그 환불 건을 그대로 두면 다음 정산서에서 음수로
+-- 차감(=사후 회수)되므로, 옛 정산서에 들어간 매치의 환불 건도 "이미 처리됨"으로 묶어 둔다.
+-- (회수하고 싶으면 이 INSERT를 건너뛰면 된다 — 다음 정산서에서 그만큼 빠진다)
+INSERT INTO ttwijang.settlement_item (settlement_uid, source_type, source_uid, item_type, amount)
+SELECT DISTINCT si.settlement_uid, 'CASH', r.uid, 'MATCH', -r.amount
+FROM ttwijang.settlement_item si
+JOIN ttwijang.cash_transaction u ON u.uid = si.source_uid AND si.source_type = 'CASH' AND si.item_type = 'MATCH'
+JOIN ttwijang.cash_transaction r ON r.reference_uid = u.reference_uid AND r.user_uid = u.user_uid
+  AND r.type = 'REFUND' AND r.reference_type = 'MATCH'
+WHERE NOT EXISTS (SELECT 1 FROM ttwijang.settlement_item x WHERE x.source_type = 'CASH' AND x.source_uid = r.uid);
+
+-- 검증: 옛 정산서 금액과 백필한 원장(결제 건) 합계 비교 → **0행이어야 정상**.
+SELECT s.uid, s.team_name, s.period, s.status, s.total_amount,
+       COALESCE(SUM(CASE WHEN si.amount > 0 THEN si.amount END), 0) AS ledger_paid_items
+FROM ttwijang.settlement s LEFT JOIN ttwijang.settlement_item si ON si.settlement_uid = s.uid
+GROUP BY s.uid HAVING s.total_amount <> ledger_paid_items;
+```
+
+> ⚠️ 위 검증에 행이 나오면 **사람이 판단해야 한다** (로컬에서 실제로 재현됨, 2026-10-30).
+> 백필은 매치 완료 여부를 *지금* 상태로 보기 때문에, 옛 정산서를 만들 당시엔 아직 완료 처리 전이라 **실제로는
+> 지급되지 않은 매치 참가비**까지 "지급됨"으로 묶을 수 있다(원장 합계 > 정산서 금액). 그대로 두면 그 금액은
+> 영영 팀에 지급되지 않는다. 아래로 해당 정산서의 원장을 보고, 실제 지급액(`total_amount`)에 포함되지 않았던
+> 건을 `DELETE FROM ttwijang.settlement_item WHERE id = ?`로 빼면 다음 정산서에 담긴다.
+> 반대로 원장 합계 < 정산서 금액이면 정산서 생성 후 결제가 취소·변경된 것이다 — 이미 나간 돈이므로 그대로 둔다.
+>
+> ```sql
+> SELECT si.id, si.settlement_uid, si.item_type, si.amount, ct.created_date, fm.match_date, fm.stadium_name
+> FROM ttwijang.settlement_item si
+> LEFT JOIN ttwijang.cash_transaction ct ON si.source_type = 'CASH' AND ct.uid = si.source_uid
+> LEFT JOIN ttwijang.futsal_match fm ON fm.uid = ct.reference_uid
+> WHERE si.settlement_uid = '<검증에서 나온 uid>' ORDER BY fm.match_date;
+> ```
+
+> ⚠️ 옛 정산서 중 **PENDING(지급 전)** 상태가 있으면 금액과 원장이 다를 수 있다. 지급 요청 시 금액 불일치로
+> 막히므로, 관리자 화면에서 "정산서 취소" 후 다시 생성하면 새 규칙(원장 합계)으로 금액이 잡힌다.
+
+## 2026-11-17 — 정산 수수료(수수료율 3.2% + 송금 수수료 500원) 도입
+
+팀 정산금을 전액 지급하면 이니시스 카드 결제 수수료·지급대행 건당 수수료(500원)를 회사가 떠안아 정산할수록 손해가 난다.
+정산서 합계에서 수수료율(기본 3.2%, 원 미만 버림)과 송금 수수료(기본 500원)를 떼고 지급하도록 바꿨다.
+정산서마다 그 시점의 수수료를 스냅샷으로 저장하므로 설정을 바꿔도 이미 만든 정산서 금액은 그대로다.
+`settlement.total_amount`는 이제 **실지급액**이고, 원장 합계는 `gross_amount`에 저장된다.
+기존 정산서는 새 컬럼이 NULL(= 수수료 없음, total_amount가 곧 원장 합계)로 남으며 코드가 그렇게 해석한다.
+**2026-10-30 항목을 먼저 실행한 뒤** 이 항목을 실행할 것.
+
+```sql
+ALTER TABLE ttwijang.settlement_config
+  ADD COLUMN fee_rate DECIMAL(5,2) NOT NULL DEFAULT 3.20 COMMENT '정산 수수료율(%)',
+  ADD COLUMN transfer_fee INT NOT NULL DEFAULT 500 COMMENT '송금 수수료(원, 정산서 1건당)';
+
+ALTER TABLE ttwijang.settlement
+  ADD COLUMN gross_amount INT NULL COMMENT '원장 합계(수수료 전). NULL이면 수수료 도입 전 정산서' AFTER total_amount,
+  ADD COLUMN fee_rate DECIMAL(5,2) NULL COMMENT '생성 시점 수수료율(%) 스냅샷' AFTER gross_amount,
+  ADD COLUMN fee_amount INT NULL COMMENT '수수료율로 뗀 금액(원 미만 버림)' AFTER fee_rate,
+  ADD COLUMN transfer_fee INT NULL COMMENT '송금 수수료(원) 스냅샷' AFTER fee_amount;
+```
+
+> ⚠️ 이 시점에 **지급 전(PENDING/FAILED) 정산서**가 있으면 수수료 없이 전액으로 만들어진 정산서다.
+> 수수료를 적용하려면 관리자 화면에서 "정산서 취소" 후 다시 생성할 것(원장이 풀렸다가 새 규칙으로 다시 담긴다).
+>
+> ```sql
+> SELECT uid, team_name, period, status, total_amount FROM ttwijang.settlement
+> WHERE status IN ('PENDING', 'FAILED') AND gross_amount IS NULL;
+> ```
+
+같은 배포에서 **팀 광고비(`cash_transaction.reference_type='SPONSORSHIP'`)가 정산 대상에 추가**됐다(스키마 변경 없음).
+2026-11-01 이후 결제분만 담긴다 — 그 이전 광고비는 소급하지 않고 회사 수익으로 남는다(`SettlementRepository.SPONSORSHIP_SELECT`).

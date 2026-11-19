@@ -1,5 +1,7 @@
 package com.ttwijang.cms.entity;
 
+import java.math.BigDecimal;
+
 import javax.persistence.*;
 
 import lombok.AllArgsConstructor;
@@ -23,15 +25,10 @@ public class SettlementConfig {
     private Integer settlementDays;
 
     /**
-     * 월별 정산서 자동 생성 사용 여부.
-     *
-     * ON이면 매월 autoSettleDay일 오전 2시에 전월 정산서를 PENDING으로 만들어 둔다(관리자 작업 목록).
-     * **실제 이체와 완료 처리는 자동으로 하지 않는다** — 돈을 보내지도 않고 "완료"로 찍으면
-     * 지급된 적 없는 정산이 완료로 남기 때문. 관리자가 은행에서 이체한 뒤 직접 완료 처리한다.
-     *
-     * (2026-09 이전에는 Toss 페이아웃 API로 자동 이체까지 했으나, PG를 KG이니시스로 옮기면서 제거함
-     *  — 이니시스 지급대행(AML)은 별도 부가서비스 계약이 필요하고, Toss 페이아웃은 Enterprise 계약이 필요했다.
-     *  DB 컬럼명은 use_toss_payout → auto_settle_enabled 로 변경됨, DB_MIGRATIONS.md 참고)
+     * 월별 정산 자동 실행 여부 — ON이면 매월 autoSettleDay일 02:00에 전월 정산서를 만든다(PENDING).
+     * 실제 송금은 autoPayoutEnabled가 ON이고 지급 계좌(이니시스 서브몰)가 등록된 팀만 지급 요청까지 한다.
+     * ⚠️ 배치가 COMPLETED로 찍는 일은 없다 — 완료는 이니시스 송금결과(clPay=01) 확인이나 관리자 수동 이체 완료로만.
+     * (DB 컬럼명은 use_toss_payout → auto_settle_enabled 로 변경됨, DB_MIGRATIONS.md 참고)
      */
     @Column(nullable = false)
     private Boolean autoSettleEnabled;
@@ -43,6 +40,26 @@ public class SettlementConfig {
      */
     @Column(nullable = false)
     private Integer autoSettleDay;
+
+    /**
+     * 자동 생성된 정산서를 이니시스 지급대행으로 바로 지급 요청할지 여부 (autoSettleEnabled가 ON일 때만 의미 있음).
+     * 서브몰 등록(REGISTERED)된 팀만 요청하고, 미등록 팀은 PENDING으로 남는다.
+     */
+    @Column(nullable = false)
+    private Boolean autoPayoutEnabled;
+
+    /**
+     * 정산 수수료율(%) — 팀 정산금에서 떼는 비율. 이니시스 카드 결제 수수료·지급대행 송금 수수료를 회사가 부담하므로
+     * 전액 지급하면 정산할수록 손해가 난다(2026-11 도입, 기본 3.2%). 정산서 생성 시점 값이 정산서에 스냅샷된다.
+     * 앱의 이용약관(terms.vue 제7조)·서비스 안내(serviceInfo.vue)·월별 수입(teamMemberFee.vue)은 이 값을 내려받아 표시한다(GET /api/settlement/fee-policy).
+     * ⚠️ 올리는 변경은 회원에게 불리한 약관 변경 — 적용 30일 전 공지 후 바꿀 것(약관 제3조).
+     */
+    @Column(nullable = false, precision = 5, scale = 2)
+    private BigDecimal feeRate;
+
+    /** 송금 수수료(원) — 정산서 1건(=송금 1회)당 정액. 이니시스 지급대행 건당 수수료(500원)를 팀 부담으로 뗀다. 0이면 안 뗌 */
+    @Column(nullable = false)
+    private Integer transferFee;
 
     // 정산 비고/안내문
     @Column(length = 500)

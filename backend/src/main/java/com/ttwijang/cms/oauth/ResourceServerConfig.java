@@ -45,6 +45,9 @@ public class ResourceServerConfig extends ResourceServerConfigurerAdapter {
 			.antMatchers("/api/guest/calendar").permitAll()
 			.antMatchers("/api/guest", "/api/guest/").permitAll()
 			.antMatchers("/api/bank/info").permitAll()
+			.antMatchers("/api/settlement/fee-policy").permitAll()  // 이용약관·서비스 안내의 수수료 표시(비로그인)
+			// 정산은 실제 송금(이니시스 지급대행)·지급 계좌 변경을 하므로 관리자 토큰 필수 — 반드시 아래 permitAll보다 먼저 둘 것
+			.antMatchers("/api/admin/settlement/**").hasAuthority("ROLE_ADMIN")
 			.antMatchers("/api/admin/**").permitAll()
 			.antMatchers("/api/banner/active").permitAll()
 			.antMatchers("/api/regions/**").permitAll()
