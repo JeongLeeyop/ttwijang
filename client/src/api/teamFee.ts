@@ -131,7 +131,7 @@ export interface MonthlyReportItem {
   userName: string | null
   amount: number
   createdDate: string
-  itemType: 'MATCH' | 'MONTHLY_FEE' | 'JOIN_FEE'
+  itemType: 'MATCH' | 'MONTHLY_FEE' | 'JOIN_FEE' | 'SPONSORSHIP'
 }
 
 export interface MonthlyReport {
@@ -143,8 +143,15 @@ export interface MonthlyReport {
   monthlyFeeCount: number
   matchAmount: number
   matchCount: number
+  sponsorshipAmount: number
+  sponsorshipCount: number
+  /** 정산 수수료율(%) · 수수료 · 송금 수수료 · 실지급액 — 정산서가 없으면(NONE) 현재 설정 기준 예상값 */
+  feeRate: number | null
+  feeAmount: number
+  transferFee: number
+  payoutAmount: number
   settlementDays: number
-  /** NONE | PENDING | COMPLETED */
+  /** NONE | PENDING | REQUESTING | REQUESTED | FAILED | COMPLETED */
   settlementStatus: string
   items: MonthlyReportItem[]
 }

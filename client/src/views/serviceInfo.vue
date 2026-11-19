@@ -46,7 +46,7 @@
           결제할 수 있으며, 결제 완료 시점에 가입이 확정됩니다.<br><br>
           3. 가입비는 회원님이 보유한 캐시(포인트)에서 1회 차감되며, 이후 반복 청구되지 않습니다.
           보유 캐시가 부족한 경우 먼저 캐시를 충전한 뒤 결제하실 수 있습니다.<br><br>
-          4. 결제된 가입비는 해당 팀 운영자에게 정산되어 지급됩니다.
+          4. 결제된 가입비는 정산 수수료와 송금 수수료를 공제한 뒤 해당 팀 운영자에게 정산되어 지급됩니다(아래 팀 수입 정산 안내 참고).
         </p>
       </section>
 
@@ -62,7 +62,23 @@
           제한됩니다.<br><br>
           5. 정기결제는 마이페이지 &gt; 정기결제 관리에서 언제든 해지할 수 있으며, 해지 시 다음
           청구부터 자동결제가 중단됩니다.<br><br>
-          6. 정기결제로 청구된 회비는 각 팀 운영자에게 매월 정산되어 지급됩니다.
+          6. 정기결제로 청구된 회비는 정산 수수료와 송금 수수료를 공제한 뒤 각 팀 운영자에게 매월 정산되어 지급됩니다.
+        </p>
+      </section>
+
+      <section class="card-section">
+        <h3 class="article-title">{{ joinFeeEnabled ? '5' : '4' }}. 팀 수입 정산 안내 (팀 운영자)</h3>
+        <p class="article-body">
+          1. 팀에 결제된 매치 참가비{{ joinFeeEnabled ? ', 가입비' : '' }}, 월 회비, 광고비는 매월 한 번 정산되어
+          팀 운영자가 등록한 계좌로 지급됩니다.<br><br>
+          2. 지급액은 다음과 같이 계산됩니다.<br>
+          <strong>지급액 = 팀 수입 합계 − 정산 수수료({{ feeRateText }}) − 송금 수수료({{ transferFeeText }}, 정산 1회당)</strong><br>
+          정산 수수료는 결제 대행 수수료 등 결제·정산 처리 비용을 위해 공제하며, 원 단위 미만은 버립니다.<br><br>
+          3. 매치 참가비는 경기 완료 후 일정 기간이 지난 뒤 정산되며, 정산 전에 취소·환불된 금액은 차감됩니다.
+          수수료를 공제한 지급액이 0원 이하이면 다음 달로 이월됩니다.<br><br>
+          4. 수수료는 회사 정책에 따라 변경될 수 있으며, 변경 시 사전에 공지하고 이후 새로 확정되는 정산부터
+          적용합니다.<br><br>
+          5. 정산 내역과 공제된 수수료는 회비·회원 관리 &gt; 월별 수입 화면에서 확인할 수 있습니다.
         </p>
       </section>
 
@@ -88,10 +104,31 @@
 <script lang="ts">
 import { Vue, Component } from 'vue-property-decorator';
 import { JOIN_FEE_ENABLED } from '@/config/features';
+import { getFeePolicy, FeePolicy } from '@/api/settlement';
+import { feeRateLabel, transferFeeLabel } from '@/utils/feePolicy';
 
 @Component({ name: 'ServiceInfoPage' })
 export default class ServiceInfoPage extends Vue {
   private joinFeeEnabled = JOIN_FEE_ENABLED;
+
+  private feePolicy: FeePolicy | null = null;
+
+  get feeRateText(): string {
+    return feeRateLabel(this.feePolicy);
+  }
+
+  get transferFeeText(): string {
+    return transferFeeLabel(this.feePolicy);
+  }
+
+  async created(): Promise<void> {
+    try {
+      const res = await getFeePolicy();
+      this.feePolicy = res.data;
+    } catch {
+      // 못 불러오면 "회사가 정한" 문구로 표시
+    }
+  }
 
   mounted(): void {
     const el = document.querySelector('.auth-layout') as HTMLElement | null;

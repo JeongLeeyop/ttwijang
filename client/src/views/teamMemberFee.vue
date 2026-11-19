@@ -139,6 +139,20 @@
               </span>
             </div>
             <div class="total-amount">{{ formatCurrency(report.totalAmount) }}원</div>
+            <div v-if="report.totalAmount > 0" class="payout-breakdown">
+              <div class="payout-line">
+                <span>정산 수수료 ({{ formatRate(report.feeRate) }}%)</span>
+                <span>−{{ formatCurrency(report.feeAmount) }}원</span>
+              </div>
+              <div v-if="report.transferFee > 0" class="payout-line">
+                <span>송금 수수료</span>
+                <span>−{{ formatCurrency(report.transferFee) }}원</span>
+              </div>
+              <div class="payout-line payout-line--total">
+                <span>{{ report.settlementStatus === 'NONE' ? '예상 지급액' : '지급액' }}</span>
+                <span>{{ formatCurrency(report.payoutAmount) }}원</span>
+              </div>
+            </div>
           </div>
 
           <div class="type-cards">
@@ -157,10 +171,17 @@
               <div class="type-amount">{{ formatCurrency(report.matchAmount) }}원</div>
               <div class="type-count">{{ report.matchCount }}건</div>
             </div>
+            <div class="type-card">
+              <div class="type-label">광고비</div>
+              <div class="type-amount">{{ formatCurrency(report.sponsorshipAmount) }}원</div>
+              <div class="type-count">{{ report.sponsorshipCount }}건</div>
+            </div>
           </div>
 
           <p class="report-note">
             정산 기준 금액입니다. 매치 참가비는 경기 완료 후 {{ report.settlementDays }}일이 지나면 반영됩니다.
+            정산금은 총 수입에서 정산 수수료와 송금 수수료(정산 1회당)를 뺀 금액이 매월 등록된 계좌로 지급됩니다.
+            <template v-if="report.settlementStatus === 'NONE'">예상 지급액은 현재 수수료 기준이며, 정산 확정 시 달라질 수 있습니다.</template>
           </p>
 
           <div v-if="report.items.length === 0" class="empty-text">이 달의 수입 내역이 없습니다.</div>
@@ -338,14 +359,28 @@ export default class TeamMemberFee extends Vue {
   }
 
   private settlementLabel(status: string): string {
-    if (status === 'COMPLETED') return '정산 완료';
-    if (status === 'PENDING') return '정산 대기';
-    return '정산 전';
+    const labels: Record<string, string> = {
+      COMPLETED: '지급 완료',
+      REQUESTED: '송금 예정',
+      REQUESTING: '지급 처리 중',
+      PENDING: '정산 확정',
+      FAILED: '지급 지연',
+    };
+    return labels[status] || '정산 전';
   }
 
   private itemTypeLabel(type: string): string {
-    const labels: Record<string, string> = { MATCH: '매치', MONTHLY_FEE: '월 회비', JOIN_FEE: '가입비' };
+    const labels: Record<string, string> = {
+      MATCH: '매치',
+      MONTHLY_FEE: '월 회비',
+      JOIN_FEE: '가입비',
+      SPONSORSHIP: '광고비',
+    };
     return labels[type] || type;
+  }
+
+  private formatRate(value: number | null): string {
+    return String(Number(value || 0));
   }
 
   private formatDate(value: string | null): string {
@@ -677,14 +712,35 @@ export default class TeamMemberFee extends Vue {
   background: #4caf50;
 }
 
-.type-cards {
+.payout-breakdown {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  font-size: 13px;
+}
+
+.payout-line {
   display: flex;
+  justify-content: space-between;
+  opacity: 0.85;
+  margin-top: 4px;
+}
+
+.payout-line--total {
+  opacity: 1;
+  font-weight: 700;
+  font-size: 15px;
+  margin-top: 8px;
+}
+
+.type-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   margin-bottom: 8px;
 }
 
 .type-card {
-  flex: 1;
   background: #fff;
   border-radius: 10px;
   padding: 12px 10px;
@@ -762,6 +818,11 @@ export default class TeamMemberFee extends Vue {
 .item-type.join_fee {
   background: #fff3e0;
   color: #ef6c00;
+}
+
+.item-type.sponsorship {
+  background: #fce4ec;
+  color: #c2185b;
 }
 
 .item-name {
