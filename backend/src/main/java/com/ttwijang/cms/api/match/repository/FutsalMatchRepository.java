@@ -6,7 +6,10 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import javax.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.querydsl.QuerydslPredicateExecutor;
 import org.springframework.data.repository.query.Param;
@@ -19,6 +22,21 @@ import com.ttwijang.cms.entity.Team;
 public interface FutsalMatchRepository extends JpaRepository<FutsalMatch, String>, QuerydslPredicateExecutor<FutsalMatch> {
 
     Optional<FutsalMatch> findByUid(String uid);
+
+    /**
+     * 매치 취소용 — 행을 쓰기 잠금으로 읽는다. 정산서 생성(SettlementRepository.insertItems, INSERT…SELECT)은 이 행을
+     * 공유 잠금으로 읽으므로, 둘이 동시에 일어나도 한쪽이 끝날 때까지 기다린다(로컬 MySQL REPEATABLE-READ에서 확인).
+     * → "정산 여부 확인 후 취소" 사이에 정산서가 끼어들어 환불분이 상계되지 않은 채 지급되는 일을 막는다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT fm FROM FutsalMatch fm WHERE fm.uid = :uid")
+    Optional<FutsalMatch> findByUidForUpdate(@Param("uid") String uid);
+
+    /** 이 매치의 참가비 결제·환불 중 정산서(settlement_item)에 이미 담긴 건수 — 0보다 크면 팀에 정산된 매치 */
+    @Query(value = "SELECT COUNT(*) FROM settlement_item si "
+            + "JOIN cash_transaction ct ON si.source_type = 'CASH' AND ct.uid = si.source_uid "
+            + "WHERE ct.reference_type = 'MATCH' AND ct.reference_uid = :matchUid", nativeQuery = true)
+    long countSettledItems(@Param("matchUid") String matchUid);
 
     Page<FutsalMatch> findByStatus(FutsalMatch.FutsalMatchStatus status, Pageable pageable);
 

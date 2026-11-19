@@ -342,7 +342,7 @@ public class MatchService {
      */
     @Transactional
     public void cancelMatch(String matchUid, String userUid) {
-        FutsalMatch match = matchRepository.findByUid(matchUid)
+        FutsalMatch match = matchRepository.findByUidForUpdate(matchUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 매치입니다."));
 
         Team hostTeam = teamRepository.findByUid(match.getHostTeamUid())
@@ -351,6 +351,15 @@ public class MatchService {
         if (!hostTeam.getOwnerUid().equals(userUid)) {
             throw new IllegalArgumentException("매치 취소 권한이 없습니다.");
         }
+        if (match.getStatus() == FutsalMatch.FutsalMatchStatus.CANCELLED) {
+            throw new IllegalArgumentException("이미 취소된 매치입니다.");
+        }
+        // 팀에 이미 정산된 매치를 취소하면 참가자는 환불받고 팀은 정산금을 그대로 가져 회사가 떠안는다 —
+        // 정산 집계는 취소된 매치의 환불을 상계하지 않는다(SettlementRepository.MATCH_ELIGIBLE). 정산 전이면 결제·환불 모두
+        // 정산에서 빠지므로 경기 전에 미리 종료한 매치도 여기까지는 운영자가 취소할 수 있다.
+        if (matchRepository.countSettledItems(matchUid) > 0) {
+            throw new IllegalArgumentException("이미 정산된 매치는 취소할 수 없습니다. 고객센터로 문의해주세요.");
+        }
 
         String stadiumName = match.getStadiumName() != null ? match.getStadiumName() : "";
         String matchInfo = match.getMatchDate() + " " + stadiumName;
@@ -358,12 +367,7 @@ public class MatchService {
         // 팀 신청자 환불 + 알림
         List<MatchApplication> approvedApps = matchApplicationRepository.findByMatchUidAndStatus(
                 matchUid, MatchApplication.ApplicationStatus.APPROVED);
-        List<CashTransaction> useTransactions = cashTransactionRepository
-                .findByReferenceUidAndReferenceTypeAndType(matchUid, "MATCH", CashTransaction.TransactionType.USE);
-        Map<String, Integer> refundMap = new HashMap<>();
-        for (CashTransaction tx : useTransactions) {
-            refundMap.merge(tx.getUserUid(), tx.getAmount(), Integer::sum);
-        }
+        Map<String, Integer> refundMap = netPaidByUser(matchUid);
         for (MatchApplication app : approvedApps) {
             int refundAmount = refundMap.getOrDefault(app.getApplicantUserUid(), 0);
             if (refundAmount > 0) {
@@ -440,12 +444,7 @@ public class MatchService {
                     "취소 기한이 지났습니다. 경기 " + config.getCancelDaysBeforeMatch() + "일 전까지만 취소 가능합니다.");
         }
 
-        List<CashTransaction> useTxs = cashTransactionRepository
-                .findByReferenceUidAndReferenceTypeAndType(matchUid, "MATCH", CashTransaction.TransactionType.USE);
-        int refundAmount = useTxs.stream()
-                .filter(tx -> tx.getUserUid().equals(userUid))
-                .mapToInt(CashTransaction::getAmount)
-                .sum();
+        int refundAmount = netPaidByUser(matchUid).getOrDefault(userUid, 0);
         if (refundAmount > 0) {
             cashService.refund(userUid, refundAmount,
                     "매치 신청 취소 환불 (" + match.getStadiumName() + ")", matchUid, "MATCH");
@@ -453,6 +452,23 @@ public class MatchService {
 
         application.setStatus(MatchApplication.ApplicationStatus.CANCELLED);
         matchApplicationRepository.save(application);
+    }
+
+    /**
+     * 사용자별로 이 매치에 내고 아직 돌려받지 않은 참가비 (USE 합계 − REFUND 합계).
+     * 신청 취소 → 재신청 → 취소를 하면 USE가 두 건 남는데, USE만 더하면 이미 환불한 1회분까지 또 환불됐다(2026-10 수정).
+     */
+    private Map<String, Integer> netPaidByUser(String matchUid) {
+        Map<String, Integer> net = new HashMap<>();
+        for (CashTransaction tx : cashTransactionRepository
+                .findByReferenceUidAndReferenceTypeAndType(matchUid, "MATCH", CashTransaction.TransactionType.USE)) {
+            net.merge(tx.getUserUid(), tx.getAmount(), Integer::sum);
+        }
+        for (CashTransaction tx : cashTransactionRepository
+                .findByReferenceUidAndReferenceTypeAndType(matchUid, "MATCH", CashTransaction.TransactionType.REFUND)) {
+            net.merge(tx.getUserUid(), -tx.getAmount(), Integer::sum);
+        }
+        return net;
     }
 
     /**
@@ -495,6 +511,11 @@ public class MatchService {
         // 팀 운영자 권한 확인
         if (!hostTeam.getOwnerUid().equals(userUid)) {
             throw new IllegalArgumentException("경기 종료 권한이 없습니다.");
+        }
+
+        // 취소(참가비 환불 완료)된 매치를 완료로 되돌리면 상태가 꼬인다
+        if (match.getStatus() == FutsalMatch.FutsalMatchStatus.CANCELLED) {
+            throw new IllegalArgumentException("취소된 매치는 종료할 수 없습니다.");
         }
 
         // 상태 변경

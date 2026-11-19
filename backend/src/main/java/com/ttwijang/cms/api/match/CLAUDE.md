@@ -71,6 +71,13 @@ getMatchListBySigungu() / getMatchesByDateRangeBySigungu()
 ## 매치 취소 (`cancelMatch`)
 
 - 호스트팀 운영자만 취소 가능
+- **이미 정산서에 담긴 매치는 취소 불가**(2026-11-17) — 취소하면 참가자는 환불받는데 정산 집계는 취소된 매치의 환불을
+  상계하지 않아(`SettlementRepository.MATCH_ELIGIBLE`) 팀이 받은 정산금을 회사가 떠안았다. 판단은 `FutsalMatchRepository.countSettledItems`.
+  정산 전이면 "완료" 상태여도 취소 가능(경기 전에 미리 종료했는데 경기가 무산된 경우). 이미 취소된 매치 재취소도 거절.
+  - 매치 행을 `findByUidForUpdate`(쓰기 잠금)로 읽는다. 정산서 생성(INSERT…SELECT)이 이 행을 공유 잠금으로 읽어서
+    둘이 동시에 실행돼도 순서가 보장된다(로컬 MySQL REPEATABLE-READ에서 잠금 대기 확인). 격리수준을 READ COMMITTED로 바꾸면 이 보장이 깨진다.
+  - 정산된 매치를 꼭 취소해야 하면 관리자 처리 — TODO 참고
+- `completeMatch`: 취소된 매치는 종료 불가. 경기일 전 종료는 허용(정산은 경기일 + 유예 이후에만 담기므로 돈 문제 없음)
 - 팀 신청자(MatchApplication): 참가비 환불 + "매치가 취소되었습니다" 알림 + 상태 `CANCELLED`
 - 연동된 `GuestRecruitment`이 `RECRUITING` 상태면 `GuestService.cancelRecruitmentForMatch()`로 동시 취소
   - 게스트 신청자별 참가비 환불 + "게스트 모집이 취소되었습니다" 알림 (매치 취소 알림과 별개)
@@ -82,3 +89,16 @@ getMatchListBySigungu() / getMatchesByDateRangeBySigungu()
 - `NotificationService` — 매너 평가 알림 발송
 - `GuestRecruitment` / `GuestApplication` — 게스트 모집 (guest 도메인). `MatchService`가 `GuestService`를 주입받아 매치 취소 시 게스트 모집 연쇄 취소를 위임함 (단방향 의존성, `GuestService`는 `MatchService`를 정적 메서드 호출로만 참조하므로 순환 없음)
 - `MannerRating` — 매너 점수 기록 여부 확인 (manner 도메인)
+
+## 참가비 환불 금액 = USE − REFUND (2026-10)
+
+`cancelMyApplication`/`cancelMatch`의 환불액은 `netPaidByUser`(사용자별 USE 합계 − REFUND 합계)로 계산한다.
+신청 취소 후 재신청이 허용되므로(`applyMatch`: CANCELLED/REJECTED 재신청 허용) USE 행이 여러 개 생기는데,
+예전처럼 USE만 더하면 **이미 환불받은 회차까지 또 환불**됐다(1만 원 참가비 → 두 번째 취소에서 2만 원 환불).
+정산(`SettlementRepository.MATCH_REFUND_SELECT`)도 같은 이유로 REFUND를 음수로 상계한다 — 두 곳을 같이 유지할 것.
+
+## 미완성 기능 (TODO)
+
+- [ ] (보류, 2026-11-17 사용자 결정) **송금 완료된** 정산서에 담긴 매치의 취소 — 환불 + 팀 다음 정산에서 차감(마이너스 이월).
+  지금은 운영자 취소가 막혀 있고 관리자 경로도 없음. 지급 전 정산서(지급 대기·실패·지급일 전 송금 예정)는 관리자가
+  정산서 취소(필요하면 지급 취소 먼저) → 매치 취소 → 정산서 재생성으로 처리할 수 있다.
