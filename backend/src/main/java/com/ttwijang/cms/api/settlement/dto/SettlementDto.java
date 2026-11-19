@@ -169,6 +169,8 @@ public class SettlementDto {
         /** 참고용 — 팀 운영자가 앱에 등록한 환불 계좌 */
         private String teamRefundBankName;
         private String teamRefundBankAccount;
+        /** 앱(운영자 본인 등록)에서만 채움 — 운영자 프로필 실명. 예금주와 다르면 앱이 확인 창을 띄운다 */
+        private String ownerName;
     }
 
     @Data

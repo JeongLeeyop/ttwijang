@@ -58,12 +58,26 @@ public class SettlementPayoutService {
     private static final List<SettlementStatus> PAYABLE = Arrays.asList(SettlementStatus.PENDING, SettlementStatus.FAILED);
     private static final List<SettlementStatus> IN_FLIGHT = Arrays.asList(SettlementStatus.REQUESTING, SettlementStatus.REQUESTED);
 
-    /** 이니시스 AML 문서의 은행코드표 (3자리) */
-    public static final List<String> BANK_CODES = Arrays.asList(
-            "002", "003", "004", "007", "011", "020", "023", "027", "031", "032", "034", "035", "037", "039",
-            "045", "048", "050", "064", "071", "081", "088", "089", "090", "092",
-            "209", "218", "227", "238", "240", "243", "247", "261", "262", "263", "264", "265", "266", "267",
-            "269", "270", "271", "278", "279", "280", "287");
+    /** 이니시스 AML 문서의 은행코드표 (3자리) → 은행명. 앱(client/src/utils/banks.ts)·관리자(settlement/index.vue)와 같은 목록 */
+    public static final Map<String, String> BANKS;
+    static {
+        String[][] banks = {
+            {"002", "산업은행"}, {"003", "기업은행"}, {"004", "국민은행"}, {"007", "수협은행"}, {"011", "NH농협은행"},
+            {"020", "우리은행"}, {"023", "SC제일은행"}, {"027", "한국씨티은행"}, {"031", "iM뱅크"}, {"032", "부산은행"},
+            {"034", "광주은행"}, {"035", "제주은행"}, {"037", "전북은행"}, {"039", "경남은행"}, {"045", "새마을금고"},
+            {"048", "신협"}, {"050", "저축은행"}, {"064", "산림조합"}, {"071", "우체국"}, {"081", "하나은행"},
+            {"088", "신한은행"}, {"089", "케이뱅크"}, {"090", "카카오뱅크"}, {"092", "토스뱅크"},
+            {"209", "유안타증권"}, {"218", "KB증권"}, {"227", "다올투자증권"}, {"238", "미래에셋증권"}, {"240", "삼성증권"},
+            {"243", "한국투자증권"}, {"247", "NH투자증권"}, {"261", "교보증권"}, {"262", "iM증권"}, {"263", "현대차증권"},
+            {"264", "키움증권"}, {"265", "LS증권"}, {"266", "SK증권"}, {"267", "대신증권"}, {"269", "한화투자증권"},
+            {"270", "하나증권"}, {"271", "토스증권"}, {"278", "신한투자증권"}, {"279", "DB금융투자"}, {"280", "유진투자증권"},
+            {"287", "메리츠증권"},
+        };
+        Map<String, String> m = new java.util.LinkedHashMap<>();
+        for (String[] b : banks) m.put(b[0], b[1]);
+        BANKS = Collections.unmodifiableMap(m);
+    }
+    public static final List<String> BANK_CODES = List.copyOf(BANKS.keySet());
 
     /** 예금주명 입력 가능 문자 — [한글] [영문] [숫자] [공백] [( )] [&] [/] [-] ['] [,] [.] [·] */
     private static final Pattern HOLDER_PATTERN = Pattern.compile("^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9 ()&/\\-',.·]+$");
@@ -194,6 +208,76 @@ public class SettlementPayoutService {
         log.info("[Payout] 서브몰 {} — team={}, mallId={}, code={}, msg={}",
                 update ? "수정" : "등록", teamUid, result.getMallId(), finalCode, finalMsg);
         return getPayoutAccount(teamUid);
+    }
+
+    // ─────────────────────────────────────────────
+    // 팀 운영자 본인 등록 (앱 팀 설정 > 지급 계좌)
+    // ─────────────────────────────────────────────
+
+    /** 팀 운영자가 앱에서 보는 지급 계좌. 운영자 본인만 조회 가능. */
+    public SettlementDto.PayoutAccountResponse getOwnerPayoutAccount(String teamUid, String userUid) {
+        requireOwner(teamUid, userUid);
+        SettlementDto.PayoutAccountResponse res = getPayoutAccount(teamUid);
+        res.setOwnerName(userRepository.findByUid(userUid).map(User::getActualName).map(SettlementPayoutService::trim).orElse(null));
+        return res;
+    }
+
+    /**
+     * 팀 운영자가 지급 계좌를 등록한다 (이니시스 서브몰 등록까지 즉시).
+     * - 대표자 = 운영자 본인(프로필 실명, 없으면 예금주). 예금주는 운영자와 달라도 된다(2026-11-20 결정) —
+     *   앱이 다르면 확인 창을 띄운다. 다른 명의는 이니시스 AML 심사에서 고객확인 대상이 될 수 있다.
+     * - 상호명은 팀명, 사업자번호는 없음(개인).
+     * - 저장한 계좌는 팀의 환불 계좌(Team.refundBank*)에도 그대로 반영한다 — 팀 삭제 환불 등 기존 화면이 같은 계좌를 보게.
+     */
+    public SettlementDto.PayoutAccountResponse saveOwnerPayoutAccount(String teamUid, String userUid,
+                                                                      SettlementDto.PayoutAccountRequest req) {
+        Team team = requireOwner(teamUid, userUid);
+        User owner = userRepository.findByUid(userUid)
+                .orElseThrow(() -> new IllegalArgumentException("사용자 정보를 찾을 수 없습니다."));
+        if (!payoutClient.isConfigured()) {
+            throw new IllegalStateException("지금은 지급 계좌를 등록할 수 없습니다. 고객센터로 문의해주세요.");
+        }
+
+        String holder = trim(req.getAccountHolder());
+        String realName = trim(owner.getActualName());
+        String boss = realName != null ? realName : holder;
+        if (holder != null && boss != null && !boss.replaceAll("\\s", "").equals(holder.replaceAll("\\s", ""))) {
+            log.info("[Payout] 운영자와 다른 예금주로 지급 계좌 등록 — team={}, owner={}", teamUid, userUid);
+        }
+
+        SettlementDto.PayoutAccountRequest ownerReq = SettlementDto.PayoutAccountRequest.builder()
+                .companyName(team.getName())
+                .businessNo(null)
+                .bossName(boss)
+                .accountHolder(holder)
+                .bankCode(req.getBankCode())
+                .accountNo(req.getAccountNo())
+                .phone(req.getPhone())
+                .email(req.getEmail())
+                .birthDate(req.getBirthDate())
+                .build();
+        SettlementDto.PayoutAccountResponse res = savePayoutAccount(teamUid, ownerReq);
+
+        // 팀 환불 계좌도 같은 계좌로 맞춘다
+        inNewTransaction(status -> {
+            Team t = teamRepository.findByUid(teamUid).orElseThrow();
+            t.setRefundBankName(BANKS.getOrDefault(res.getBankCode(), res.getBankCode()));
+            t.setRefundBankAccount(res.getAccountNo());
+            return teamRepository.save(t);
+        });
+        res.setTeamRefundBankName(BANKS.getOrDefault(res.getBankCode(), res.getBankCode()));
+        res.setTeamRefundBankAccount(res.getAccountNo());
+        res.setOwnerName(realName);
+        return res;
+    }
+
+    private Team requireOwner(String teamUid, String userUid) {
+        Team team = teamRepository.findByUid(teamUid)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
+        if (userUid == null || !userUid.equals(team.getOwnerUid())) {
+            throw new IllegalArgumentException("팀 운영자만 지급 계좌를 관리할 수 있습니다.");
+        }
+        return team;
     }
 
     public Map<String, Object> getAmlStatus(String teamUid) {

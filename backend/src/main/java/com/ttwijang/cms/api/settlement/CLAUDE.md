@@ -108,6 +108,19 @@ FAILED ─재요청(다른 지급일)─▶ REQUESTING   /   PENDING·FAILED ─
    매치 행 쓰기 잠금으로 정산서 생성과의 동시 실행도 막는다. 자세한 건 `api/match/CLAUDE.md`.
 7. 정산 API(`/api/admin/settlement/**`)는 `ROLE_ADMIN` 토큰 필수 (`ResourceServerConfig`) — 그 외 `/api/admin/**`는 여전히 permitAll(TODO 참고).
 
+### 운영자 본인 등록 (2026-11-20)
+
+앱 팀 설정의 "환불 계좌" 메뉴를 **"지급 계좌"** 로 바꿨다. 운영자가 직접 등록하면 관리자 등록과 같은 `savePayoutAccount`로
+이니시스 서브몰까지 바로 등록된다(관리자 화면에서도 여전히 수정 가능).
+
+- 권한: `team.ownerUid == userUid`만 (`requireOwner`). 컨트롤러는 `TeamPayoutAccountController`.
+- 대표자 = 운영자 프로필 실명(`User.actualName`, 없으면 예금주). **예금주는 운영자와 달라도 된다**(2026-11-20 사용자 결정) —
+  앱이 다르면 "이 계좌로 송금된다" 확인 창을 띄우고, 서버는 로그만 남긴다. 다른 명의는 이니시스 AML 고객확인 대상이 될 수 있음.
+  상호명은 팀명, 사업자번호 없음. **실제 예금주 성명 대조(계좌성명조회)는 하지 않는다** — TODO 참고.
+- 저장 후 `Team.refundBankName/refundBankAccount`도 같은 계좌로 덮어쓴다(은행명은 `BANKS` 코드표 이름). 팀 생성 때 받는 계좌가 이 필드이며,
+  처음 등록 시 앱이 이 값으로 은행·계좌번호를 미리 채운다.
+- 은행코드표 `BANKS`(코드→이름)는 백엔드·관리자(`settlement/index.vue`)·앱(`client/src/utils/banks.ts`) 세 곳에 같은 목록 — 바꿀 때 같이.
+
 ### 자동화
 
 - `runAutoMonthlySettle` (매일 02:00 KST): 오늘이 `auto_settle_day`면 전월 `runMonthlyBatch` — 팀별 별도 트랜잭션으로 정산서 생성,
@@ -130,6 +143,7 @@ FAILED ─재요청(다른 지급일)─▶ REQUESTING   /   PENDING·FAILED ─
 | `completeSettlement` | 수동 이체 완료 기록(PENDING/FAILED만) + 사용내역(SETTLEMENT) + 알림 |
 | `runMonthlyBatch` | 월 일괄 생성(+지급 요청) — 관리자 버튼(`POST /batch`)과 자동 배치가 같이 씀 |
 | `SettlementPayoutService.savePayoutAccount` | 지급 계좌 저장 + 서브몰 INS/UPD (INS가 EM04면 UPD로 재시도) |
+| `getOwnerPayoutAccount` / `saveOwnerPayoutAccount` | 팀 운영자 본인 등록(앱 팀 설정 > 지급 계좌, `GET/PUT /api/team/{teamUid}/payout-account`). 아래 "운영자 본인 등록" 참고 |
 | `requestPayout` / `cancelPayout` / `markRequestFailed` | 지급 요청 / 지급일 전 취소 / 응답 불명 건 정리 |
 | `syncPayoutResults` / `getBalance` / `getAmlStatus` | 송금결과 대조 / 지급대행 잔액 / 서브몰 AML 심사 상태 |
 
@@ -171,4 +185,5 @@ FAILED ─재요청(다른 지급일)─▶ REQUESTING   /   PENDING·FAILED ─
 - [ ] 가입비·월 회비 7일 청약철회 환불 시, 이미 지급된 정산분 회수 로직 없음 (지금은 환불 경로 자체가 없음)
 - [ ] `/api/admin/**` 나머지 경로가 permitAll — 정산만 잠갔다. 앱(client)이 `/admin/faq`, `/admin/notice`를 비로그인 조회하므로
       전체를 잠그려면 그 두 경로를 공개 경로로 분리해야 함
+- [ ] 운영자 지급 계좌 등록 시 계좌성명조회(manual.inicis.com/iniweb/acct.php)로 입력한 예금주가 실제 계좌 명의와 같은지 대조 — 지금은 입력값만 믿는다 (2026-11-20)
 - [ ] 승인/정산대사(manual.inicis.com/iniweb/urlsvc.html) — 이니시스 승인·정산 데이터와 `CashTransaction` 대조용. 별도 신청 + 공인 IP 등록 필요.
