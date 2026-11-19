@@ -3,7 +3,11 @@
 ## 비즈니스 규칙
 
 - BR-01: 캐시 충전 1회 최대 50,000원 (`CashDto.ChargeRequest.amount` `@Max(50000)`) — KG이니시스 포인트충전 심사 조건("충전금액은 최대 5만원까지만 노출")에 맞춘 제한. 프론트(`cashCharge.vue`)와 백엔드 양쪽에 적용됨(프론트만 막으면 API 직접 호출로 우회 가능).
-- BR-02: 캐시 충전 환불은 **충전일로부터 7일 이내 + 미사용(잔액 범위 내)** 건에 한해, **원 결제수단(PG)으로만** 환불 (`CashService.refundCharge`). "현금환급"이 아니라 PG 결제취소 API를 실제로 호출해 카드/결제수단으로 되돌려주는 구조 — PG 심사 조건("충전된 포인트를 현금으로 환급하는 방식은 입점불가") 대응.
+- BR-02: 캐시 충전 환불은 **충전일로부터 7일 이내 + 그 충전 건(lot)을 쓰지 않은 경우**(`remainingAmount ≥ amount`)에 한해,
+  환불액만큼 그 lot에서 차감한다(2026-11-17). ⚠️ 예전엔 지갑 잔액만 봐서, 충전 A·B 후 A를 쓰고 A를 카드 환불받아도 B lot이 그대로 남아
+  카드로 돌려준 돈이 팀 정산금으로도 나갔다(회사 적자). 앱 환불 화면은 서버가 내려주는 `refundable`로만 목록을 만든다(`isRefundableCharge`와 같은 규칙).
+  매치 취소 환급이 다른 lot으로 복원되면(`restoreToLot`) 실제로 안 쓴 충전 건도 환불 불가가 될 수 있다 — 회사 손실은 없고 사용자 불편만 있음.
+  원래 조건: **원 결제수단(PG)으로만** 환불 (`CashService.refundCharge`). "현금환급"이 아니라 PG 결제취소 API를 실제로 호출해 카드/결제수단으로 되돌려주는 구조 — PG 심사 조건("충전된 포인트를 현금으로 환급하는 방식은 입점불가") 대응.
 - BR-03: 팀 "후원(스폰서십)"은 화면/응답 문구상 **"광고"**로 표기 (2026-08). 실제로는 결제하면 팀 페이지 후원(광고)내역 탭에 이름·금액·메시지가 노출되는 대가성 구조라 광고 상품으로 재정의함 — PG 심사 조건("후원/기부금은 홈택스 기부금단체 등록 안 되면 입점불가") 대응. **Java 식별자(`SponsorshipType`, `sponsorTeam()`, `TeamSponsorship` 등)와 Swagger `@Schema` 설명은 그대로 "후원" 유지** — 사용자에게 보이는 문구(에러 메시지, `CashTransaction.description`, 프론트 화면)만 "광고"로 바꿈. 새로 사용자 노출 문구를 추가할 때는 "후원"이 아니라 "광고"를 써야 함.
 - BR-04: `sponsorTeam()` 결제 시 누적 후원(광고) 금액이 관리자 설정 구단주 기준금액(`SponsorSetting.ownerAmount`) 이상이고 아직 구단주가 없으면 자동으로 구단주(`Team.sponsorOwnerUid`) 등록.
 - BR-05: `sponsorTeam()` 요청에 `bannerImageUrl`(선택)을 첨부하면 `SponsorService.appendSponsorBannerImage()`가 팀의 `TeamSponsorBanner`에 이미지를 자동으로 추가(최대 20장, 초과 시 오래된 것부터 제거). 관리자가 이미 등록한 배너 `description`은 덮어쓰지 않음 — 결제(광고비)와 실제 배너 노출이 연결되어 있어야 "광고" 상품으로서의 대가성이 성립함(2026-08).
@@ -11,11 +15,16 @@
 ## 관련 엔티티
 
 - `CashWallet` — 사용자별 지갑 (balance, totalCharged, totalUsed)
-- `CashTransaction` — 거래 내역 (CHARGE/USE/REFUND/EARN/CANCEL/TEAM_FEE). `paymentUid`에 PG 결제키(이니시스 `P_APPL_TID` 승인거래번호) 저장 — 환불 시 이 값을 `tid`로 PG 취소 API 호출.
+- `CashTransaction` — 거래 내역 (CHARGE/USE/REFUND/EARN/CANCEL/TEAM_FEE/SETTLEMENT). `paymentUid`에 PG 결제키(이니시스 `P_APPL_TID` 승인거래번호) 저장 — 환불 시 이 값을 `tid`로 PG 취소 API 호출.
   - **`TEAM_FEE`(월회비)는 예외적으로 지갑 잔액과 무관한 기록성 엔트리** — 월회비는 카드 정기결제로
     직접 청구되고 캐시 지갑을 거치지 않음. `amount`는 청구 금액(항상 양수) 표시용이고
     `balanceAfter`는 변동 없이 현재 잔액 그대로 기록됨(`CashService.recordTeamFeePayment()`).
     이 타입만 실제 잔액 증감을 나타내지 않으므로, 잔액 계산 로직에서 합산하면 안 됨.
+  - **`SETTLEMENT`(팀 정산금 지급, 2026-10)도 기록성 엔트리** — 정산금은 이니시스 지급대행/계좌이체로
+    팀 운영자 은행 계좌에 직접 나가고 캐시 지갑을 거치지 않음. 운영자 사용내역에 "받은 정산금"을 보여주기 위한 행.
+    `referenceType='SETTLEMENT'`, `referenceUid=settlement.uid`, `paymentUid=payoutRequestId`(이니시스 지급 요청 ID, 수동이면 null).
+    `CashService.recordSettlementPayout()` — 같은 정산서로 이미 행이 있으면 건너뜀(멱등). 정산서가 COMPLETED가 되는
+    두 경로(수동 완료·송금결과 동기화 성공)에서만 호출. TEAM_FEE와 마찬가지로 잔액 합산 금지.
   - `TEAM_JOIN_FEE` 타입은 **레거시** — 가입비는 2026-09부터 캐시 차감이라 일반 `USE`
     (referenceType=`TEAM_JOIN_FEE`)로 기록된다. 이 타입으로는 새 거래가 생기지 않음.
 - `TeamSponsorship` — 팀 후원(광고) 기록. `sponsorshipType`: OWNER/REGULAR/ONE_TIME

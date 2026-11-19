@@ -52,6 +52,8 @@ public class CashService {
 
     private static final String DEFAULT_SETTING_UID = "default";
     private static final int REFUND_ELIGIBLE_DAYS = 7;
+    /** 정산금 지급 기록의 referenceType — recordTeamFeePayment가 type.name()을 쓰므로 타입명과 같다 */
+    public static final String SETTLEMENT_REFERENCE_TYPE = CashTransaction.TransactionType.SETTLEMENT.name();
 
     // 캐시 유효기간(개월) — PG 입점 조건이 "결제한 시점부터 1년 이내 소진, 1년 이상 사용 가능하면
     // 입점불가"라 충전 건별로 이 기간이 적용됨. 안내 페이지(serviceInfo.vue, refundPolicy.vue)에
@@ -207,8 +209,24 @@ public class CashService {
     }
 
     /**
-     * 캐시 충전 환불 — 충전일로부터 7일 이내, 미사용(잔액 범위 내) 건만
-     * 원 결제수단(Toss)으로 환불 처리
+     * 팀 정산금 지급 기록 (팀 운영자 캐시 사용내역용) — 정산금은 은행 계좌로 송금되므로 지갑 잔액과 무관한 기록.
+     * 정산서 1건당 1행만 남긴다(이미 있으면 건너뜀). 정산이 COMPLETED로 바뀌는 트랜잭션 안에서 호출할 것 —
+     * 완료 처리가 롤백되면 기록도 같이 롤백돼야 "지급 안 된 정산금이 내역에 찍히는" 일이 없다.
+     */
+    @Transactional
+    public void recordSettlementPayout(String ownerUid, int amount, String description, String settlementUid, String paymentUid) {
+        if (!transactionRepository.findByReferenceUidAndReferenceTypeAndType(
+                settlementUid, SETTLEMENT_REFERENCE_TYPE, CashTransaction.TransactionType.SETTLEMENT).isEmpty()) {
+            return;
+        }
+        recordTeamFeePayment(ownerUid, amount, CashTransaction.TransactionType.SETTLEMENT, description,
+                settlementUid, paymentUid, CashTransaction.TransactionStatus.COMPLETED);
+    }
+
+    /**
+     * 캐시 충전 환불 — 충전일로부터 7일 이내, 그 충전 건에 남은 금액(lot 잔여) 범위 안에서만 원 결제수단(이니시스)으로 환불.
+     * ⚠️ 지갑 잔액만 보면 안 된다(2026-11 수정): 충전 A·B 후 A를 써도 잔액은 B만큼 남아 A가 환불됐고, B lot은 그대로라
+     * 다시 쓸 수 있었다 → 카드로 돌려준 돈이 팀 정산금으로도 나가 회사 적자. 환불 금액만큼 그 lot에서 정확히 차감한다.
      */
     @Transactional
     public List<CashDto.TransactionResponse> refundCharge(List<String> transactionUids, String userUid) {
@@ -238,6 +256,11 @@ public class CashService {
             if (t.getPaymentUid() == null || t.getPaymentUid().isBlank()) {
                 throw new IllegalArgumentException("결제 정보가 없어 환불할 수 없는 내역이 포함되어 있습니다.");
             }
+            // 그 충전 건에 충전액 이상이 남아 있어야 함 — 매치 취소 환급이 다른 lot으로 복원(restoreToLot)되면
+            // 잔여가 충전액보다 클 수도 있다. 이니시스 결제취소는 전액 취소만 쓰므로 일부 사용한 건은 환불 불가.
+            if (t.getRemainingAmount() == null || t.getRemainingAmount() < t.getAmount()) {
+                throw new IllegalArgumentException("이미 사용한 충전 내역은 환불할 수 없습니다.");
+            }
             totalRefundAmount += t.getAmount();
         }
 
@@ -254,9 +277,8 @@ public class CashService {
             }
 
             t.setStatus(CashTransaction.TransactionStatus.CANCELLED);
-            // 환불된 충전 건은 더 이상 사용 가능한 lot이 아니므로 잔여를 비움
-            // (위에서 잔액 >= 환불액을 검증했으므로 이 건은 미사용 상태임)
-            t.setRemainingAmount(0);
+            // 환불액만큼만 이 lot에서 뺀다 — 다른 lot에서 복원된 환급분(잔여 − 충전액)은 그대로 사용 가능
+            t.setRemainingAmount(t.getRemainingAmount() - t.getAmount());
             transactionRepository.save(t);
 
             int newBalance = wallet.getBalance() - t.getAmount();
@@ -662,6 +684,15 @@ public class CashService {
                 .build();
     }
 
+    /** refundCharge의 건별 조건과 같음(소유자 검증 제외) — 둘을 같이 고칠 것 */
+    private boolean isRefundableCharge(CashTransaction t, LocalDateTime cutoff) {
+        return t.getType() == CashTransaction.TransactionType.CHARGE
+                && t.getStatus() != CashTransaction.TransactionStatus.CANCELLED
+                && !t.getCreatedDate().isBefore(cutoff)
+                && t.getPaymentUid() != null && !t.getPaymentUid().isBlank()
+                && t.getRemainingAmount() != null && t.getRemainingAmount() >= t.getAmount();
+    }
+
     private CashDto.TransactionResponse toTransactionResponse(CashTransaction transaction) {
         return CashDto.TransactionResponse.builder()
                 .uid(transaction.getUid())
@@ -670,6 +701,7 @@ public class CashService {
                 .transactionType(transaction.getType())
                 .referenceType(transaction.getReferenceType())
                 .status(transaction.getStatus())
+                .refundable(isRefundableCharge(transaction, LocalDateTime.now().minusDays(REFUND_ELIGIBLE_DAYS)))
                 .amount(transaction.getAmount())
                 .balanceAfter(transaction.getBalanceAfter())
                 .description(transaction.getDescription())

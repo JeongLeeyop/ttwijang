@@ -40,13 +40,14 @@ public class CashTransaction implements Serializable {
     @Column(nullable = false)
     private String userUid;
 
-    // 거래 유형 (CHARGE: 충전, USE: 사용, REFUND: 환불, EARN: 적립, CANCEL: 취소, TEAM_FEE: 팀 월회비 정기결제)
+    // 거래 유형 (CHARGE: 충전, USE: 사용, REFUND: 환불, EARN: 적립, CANCEL: 취소, TEAM_FEE: 팀 월회비 정기결제, SETTLEMENT: 팀 정산금 지급)
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false, length = 20)
     private TransactionType type;
 
     // 거래 금액 (양수: 입금, 음수: 출금)
     // TEAM_FEE는 카드로 직접 청구되는 결제라 지갑 잔액과 무관 — amount는 청구액(항상 양수) 표시용, balanceAfter는 변동 없음
+    // SETTLEMENT도 마찬가지 — 정산금은 팀 운영자 은행 계좌로 송금되므로 지갑 잔액과 무관한 기록
     @Column(nullable = false)
     private Integer amount;
 
@@ -107,7 +108,13 @@ public class CashTransaction implements Serializable {
          */
         @Deprecated
         TEAM_JOIN_FEE,
-        EXPIRE
+        EXPIRE,
+        /**
+         * 팀 정산금 지급 — 팀 운영자 **은행 계좌로 송금**된 금액의 **기록성 엔트리**(TEAM_FEE와 같은 성격).
+         * 지갑 잔액과 무관하므로 잔액 계산에서 합산하면 안 된다. referenceType='SETTLEMENT', referenceUid=settlement.uid.
+         * 정산이 COMPLETED가 되는 트랜잭션 안에서 CashService.recordSettlementPayout으로만 만든다.
+         */
+        SETTLEMENT
     }
 
     public enum TransactionStatus {

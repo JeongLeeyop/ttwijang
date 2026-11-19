@@ -123,6 +123,10 @@ public class CashDto {
         @Schema(description = "거래 상태 (PENDING, COMPLETED, FAILED, CANCELLED)")
         private CashTransaction.TransactionStatus status;
 
+        // 환불 화면이 "환불 가능한 충전 건"을 직접 판단하지 않도록 서버 규칙(CashService.isRefundableCharge)을 그대로 내려준다
+        @Schema(description = "충전 환불 가능 여부 — 7일 이내 · 미환불 · 그 충전 건을 쓰지 않은 경우만 true")
+        private boolean refundable;
+
         @Schema(description = "금액")
         private Integer amount;
 
