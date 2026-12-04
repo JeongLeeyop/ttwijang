@@ -21,6 +21,7 @@ export const adminAdjustPoint = (data: {
 export const getAdminUserTransactions = (userUid: string, params?: {
   page?: number
   size?: number
+  type?: string
 }) => request({
   url: `${PATH}/transactions/${userUid}`,
   method: 'get',

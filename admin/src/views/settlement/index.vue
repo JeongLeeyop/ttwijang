@@ -170,7 +170,8 @@
           <el-table-column label="정산 상태" width="150" align="center">
             <template slot-scope="scope">
               <el-tooltip :disabled="!scope.row.payoutResultMsg" :content="scope.row.payoutResultMsg || ''" placement="top">
-                <el-tag :type="statusMeta[rowStatus(scope.row)].tag" size="small">
+                <el-tag v-if="isPayoutOverdue(scope.row)" type="danger" size="small">송금 안 됨</el-tag>
+                <el-tag v-else :type="statusMeta[rowStatus(scope.row)].tag" size="small">
                   {{ statusMeta[rowStatus(scope.row)].label }}
                 </el-tag>
               </el-tooltip>
@@ -200,6 +201,10 @@
                     <el-dropdown-item command="cancel">정산서 취소</el-dropdown-item>
                   </el-dropdown-menu>
                 </el-dropdown>
+              </template>
+              <template v-else-if="rowStatus(scope.row) === 'REQUESTED' && isPayoutDue(scope.row)">
+                <el-button size="mini" type="warning" @click="handleSync">결과 확인</el-button>
+                <el-button v-if="isPayoutOverdue(scope.row)" size="mini" @click="handleMarkFailed(scope.row)">미송금 처리</el-button>
               </template>
               <template v-else-if="rowStatus(scope.row) === 'REQUESTED'">
                 <el-button size="mini" @click="handleCancelPayout(scope.row)">지급 취소</el-button>
@@ -1127,6 +1132,22 @@ export default class SettlementIndex extends Vue {
     return row.status || 'NONE';
   }
 
+  /** 오늘 yyyyMMdd (KST 브라우저 기준) */
+  todayYmd(): string {
+    const d = new Date();
+    return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  /** 송금 예정 건의 지급일이 오늘이거나 지남 — 취소 불가, 송금 안 됐으면 미송금 처리 */
+  isPayoutDue(row: MonthlySummary): boolean {
+    return row.status === 'REQUESTED' && !!row.payoutDate && row.payoutDate <= this.todayYmd();
+  }
+
+  /** 지급일이 지났는데 아직 송금 예정 — 잔액 부족 등으로 송금되지 않은 것 */
+  isPayoutOverdue(row: MonthlySummary): boolean {
+    return row.status === 'REQUESTED' && !!row.payoutDate && row.payoutDate < this.todayYmd();
+  }
+
   bankName(code?: string | null): string {
     return BANKS.find((b) => b.code === code)?.name || code || '';
   }
@@ -1260,7 +1281,8 @@ export default class SettlementIndex extends Vue {
     try {
       const res: any = await syncPayoutResults();
       const r = res.data || {};
-      this.$message.success(`확인 ${r.checked}건 — 완료 ${r.completed} · 실패 ${r.failed} · 대기 ${r.waiting}`);
+      const overdue = r.overdue ? ` (그중 지급일 지나고 송금 안 됨 ${r.overdue}건)` : '';
+      this.$message.success(`확인 ${r.checked}건 — 완료 ${r.completed} · 실패 ${r.failed} · 대기 ${r.waiting}${overdue}`);
       this.refreshAll();
     } catch (e: any) {
       this.$message.error(this.errMsg(e, '송금결과 확인 실패'));
@@ -1368,10 +1390,13 @@ export default class SettlementIndex extends Vue {
   }
 
   async handleMarkFailed(row: MonthlySummary) {
+    const unremitted = row.status === 'REQUESTED';
     try {
       await this.$confirm(
-        '이니시스 응답을 받지 못한 요청입니다. 지급일 전이면 이니시스에 삭제를 보내 확인한 뒤 실패로 돌립니다(그 후 재요청 가능).',
-        '미접수 처리',
+        unremitted
+          ? `지급일(${this.formatYmd(row.payoutDate)})이 됐는데 송금되지 않은 요청입니다(잔액 부족 등). 이니시스 송금결과를 확인한 뒤 실패로 돌립니다(그 후 다른 지급일로 재요청 가능).`
+          : '이니시스 응답을 받지 못한 요청입니다. 지급일 전이면 이니시스에 삭제를 보내 확인한 뒤 실패로 돌립니다(그 후 재요청 가능).',
+        unremitted ? '미송금 처리' : '미접수 처리',
         { type: 'warning' },
       );
     } catch (e) { return; }
@@ -1387,14 +1412,18 @@ export default class SettlementIndex extends Vue {
       }
       // 자동으로 판단할 수 없음 — 이니시스에 직접 확인한 관리자만 강제 처리
       try {
+        const word = unremitted ? '미송금 확인' : '미접수 확인';
+        const guide = unremitted
+          ? '이 건이 송금되지 않고 종료됐다(잔액을 채워도 나중에 자동 송금되지 않는다)'
+          : '이 건이 접수되지 않았다';
         await this.$prompt(
-          `${msg}\n\n이니시스(1588-4954)에 이 건이 접수되지 않았음을 확인했다면 아래에 "미접수 확인"을 입력하세요. 잘못 처리하면 이중 지급될 수 있습니다.`,
+          `${msg}\n\n이니시스(1588-4954)에 ${guide}는 것을 확인했다면 아래에 "${word}"을 입력하세요. 잘못 처리하면 이중 지급될 수 있습니다.`,
           '강제 실패 처리',
-          { inputPattern: /^미접수 확인$/, inputErrorMessage: '"미접수 확인"을 정확히 입력하세요', type: 'error' },
+          { inputPattern: new RegExp(`^${word}$`), inputErrorMessage: `"${word}"을 정확히 입력하세요`, type: 'error' },
         );
       } catch (e2) { return; }
       try {
-        await markPayoutFailed(row.settlementUid!, true, '이니시스 미접수 확인');
+        await markPayoutFailed(row.settlementUid!, true, unremitted ? '이니시스 미송금 종료 확인' : '이니시스 미접수 확인');
         this.$message.success('실패로 전환했습니다');
         this.refreshAll();
       } catch (e3: any) {

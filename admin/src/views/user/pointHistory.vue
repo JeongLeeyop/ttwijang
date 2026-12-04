@@ -131,14 +131,15 @@ export default class extends Vue {
   async fetchTransactions() {
     this.loading = true;
     try {
+      // 유형 필터는 서버에서 — 예전엔 현재 페이지 안에서만 걸러 다른 페이지의 내역이 안 보이고 페이지 수도 틀렸다
       const res = await getAdminUserTransactions(this.userUid, {
         page: this.currentPage,
         size: this.pageSize,
+        type: this.typeFilter || undefined,
       });
       const { data } = res;
-      const all = data.content || data || [];
-      this.transactions = this.typeFilter ? all.filter((t: any) => t.transactionType === this.typeFilter) : all;
-      this.totalElements = data.totalElements || this.transactions.length;
+      this.transactions = data.content || data || [];
+      this.totalElements = data.totalElements ?? this.transactions.length;
     } catch {
       this.$message.error('내역을 불러오는데 실패했습니다.');
     } finally {

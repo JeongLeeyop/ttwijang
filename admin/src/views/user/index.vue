@@ -10,7 +10,7 @@
           <el-select v-model="listQuery.searchType" style="width:130px">
             <el-option label="이름" value="actualName" />
             <el-option label="연락처" value="concatNumber" />
-            <el-option label="이메일" value="userId" />
+            <el-option label="이메일" value="email" />
           </el-select>
           <el-input
             v-model="listQuery.searchValue"
@@ -229,11 +229,19 @@ export default class extends Vue {
     this.loading = true;
     try {
       const params: any = { page: this.listQuery.page, size: this.listQuery.size };
-      if (this.listQuery.searchValue) params[this.listQuery.searchType] = this.listQuery.searchValue;
+      // 서버(SearchDefault)는 searchType/searchValue로 받는다 — 예전엔 { actualName: 값 }으로 보내 검색이 무시되고 전체 목록이 나왔다
+      if (this.listQuery.searchValue) {
+        params.searchType = this.listQuery.searchType;
+        params.searchValue = this.listQuery.searchType === 'concatNumber'
+          ? this.listQuery.searchValue.replace(/-/g, '').trim()
+          : this.listQuery.searchValue.trim();
+      }
       const res = await getUserList(params);
       const { data } = res;
       this.userList = data.content || data || [];
       this.totalElements = data.totalElements || this.userList.length;
+    } catch (e: any) {
+      this.$message.error(e?.response?.data?.message || '회원 목록을 불러오지 못했습니다.');
     } finally {
       this.loading = false;
     }
@@ -270,12 +278,20 @@ export default class extends Vue {
   }
 
   async handleToggleEnable(row: any) {
+    // 비활성화하면 그 회원은 즉시 로그아웃되고 로그인할 수 없다 — 실수로 누르지 않게 확인
+    if (row.enabled) {
+      try {
+        await this.$confirm(`${row.actualName || '이 회원'}님을 비활성화하시겠습니까?\n즉시 로그아웃되고 다시 로그인할 수 없습니다.`, '회원 비활성화', { type: 'warning' });
+      } catch {
+        return;
+      }
+    }
     try {
       await enableUser(row.uid, !row.enabled);
       row.enabled = !row.enabled;
       this.$message.success(`${row.enabled ? '활성화' : '비활성화'} 처리 완료`);
-    } catch {
-      this.$message.error('처리 중 오류가 발생했습니다.');
+    } catch (e: any) {
+      this.$message.error(e?.response?.data?.message || '처리 중 오류가 발생했습니다.');
     }
   }
 
