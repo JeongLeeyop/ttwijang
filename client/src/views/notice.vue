@@ -43,7 +43,7 @@
 
     <!-- 상세 오버레이 -->
     <transition name="slide-up">
-      <div v-if="detailVisible" class="detail-overlay" @click.self="closeDetail">
+      <div v-if="detailVisible" class="detail-overlay" @touchmove.self.prevent @click.self="closeDetail">
         <div class="detail-sheet">
           <div class="detail-handle"></div>
           <div class="detail-header">
@@ -105,7 +105,11 @@ export default class NoticePage extends Vue {
 
 <style scoped>
 .notice-page {
-  min-height: 100vh;
+  /* authLayout(height:100vh, overflow:hidden) 안에서 직접 스크롤 — 예전엔 화면 아래가 잘려 스크롤이 안 됐다(2026-12-04) */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #f4f6fb;
 }
 
@@ -289,6 +293,7 @@ export default class NoticePage extends Vue {
   padding: 12px 24px 40px;
   overflow-y: auto;
   box-shadow: 0 -8px 32px rgba(57, 73, 171, 0.1);
+  overscroll-behavior: contain; /* 팝업 끝까지 스크롤해도 뒤 화면이 따라 스크롤되지 않게 */
 }
 
 .detail-handle {

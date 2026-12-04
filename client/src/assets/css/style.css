@@ -4248,7 +4248,10 @@
 
 .team-complete-page {
   position: relative;
-  min-height: 100vh;
+  /* authLayout 안에서 직접 스크롤(작은 화면에서 아래 버튼이 잘리던 것) */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   max-width: 480px;
   margin: 0 auto;
   background: #ffffff;
@@ -5394,4 +5397,32 @@
    =========================================================== */
 .inipaypro_modal {
   left: 0 !important;
+}
+
+/* ===== Element UI 팝업 모바일 대응 (2026-12-04) =====
+ * Element 기본값: 확인창(.el-message-box) 너비 420px, 토스트(.el-message) 최소 너비 380px.
+ * 360~390px 폰에서 화면 밖으로 튀어나가 버튼·문구가 잘렸다($confirm·$message는 앱 전역에서 사용). */
+.el-message-box {
+  width: calc(100% - 40px) !important;
+  max-width: 420px;
+}
+.el-message-box__message p {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.el-message {
+  min-width: 0 !important;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+}
+.el-message__content {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+/* 고정 px 너비 다이얼로그도 화면보다 넓어지지 않게 */
+.el-dialog {
+  max-width: calc(100% - 32px);
 }

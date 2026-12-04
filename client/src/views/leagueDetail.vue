@@ -179,7 +179,11 @@ export default class extends Vue {
 
 <style scoped>
 .league-detail-page {
-  min-height: 100vh;
+  /* authLayout(height:100vh, overflow:hidden) 안에서 직접 스크롤 — 예전엔 화면 아래가 잘려 스크롤이 안 됐다(2026-12-04) */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #f5f7fa;
   padding-bottom: 100px;
 }
