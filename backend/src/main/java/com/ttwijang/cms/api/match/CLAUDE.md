@@ -36,15 +36,39 @@ FORMAT_MAX_PLAYERS = {
 3. 참가비(`fee`) > 0이면 `CashService.use()`로 자동 차감
 4. FRIENDLY 타입: `guestTeamUid` 설정 + 정원 차면 `MATCHED`로 전환
 
-**주의**: 현재 코드에서 권한 검증(팀 운영자 확인, 자기 팀 신청 방지)이 주석 처리되어 있음 — 의도적 미결 상태
+**동시성**(2026-12-01): `applyMatch`·`cancelMyApplication`은 매치 행을 `findByUidForUpdate`로 **트랜잭션 첫 조회로** 잠근다
+(`cancelMatch`와 같은 잠금, 순서 매치 → 지갑). 잠금이 없을 땐 동시 신청이 정원·중복 확인을 함께 통과하고, 매치 취소와 엇갈린 신청은
+참가비만 빠져나갔으며, 신청 취소 연타는 두 번 환불됐다. 잠금 뒤의 일반 조회가 최신 커밋을 보려면 잠금이 첫 조회여야 한다(REPEATABLE READ 스냅샷).
+
+**신청 검증 추가**(2026-12-03):
+- 경기 시작 시각(`matchDate + matchTime`, 시간 없으면 그날 23:59:59)이 지났으면 거절
+- 신청 팀(`applicantTeamUid`)은 본인이 운영자이거나 APPROVED/LEAVE_PENDING으로 소속된 팀이어야 함 — 예전엔 아무 팀 UID나 받았다
+- 같은 사용자의 APPROVED 신청이 있으면 거절(사용자 기준)
+- 팀 기준 중복 확인(팀당 한 건)은 **친선경기(FRIENDLY, 팀 당 참가비)만**. 자유 경기(FREE, 개인 당)는 같은 팀 여러 명이 신청한다 — 예전엔 자유 경기도 팀 기준이라 한 팀에서 한 명만 참가할 수 있었다
+- 친선경기 `guestTeamUid`는 **비어 있을 때 주최팀이 아닌 첫 신청 팀**으로만 정한다 — 예전엔 신청마다 덮어써서 주최팀 팀원이 신청하면 상대팀이 주최팀으로 바뀌었다
+
+**주의**: 팀 운영자 확인·자기 팀 신청 방지는 여전히 주석 처리(의도적 미결). 친선경기 정원은 신청 건수(팀당 1건)를
+`FORMAT_MAX_PLAYERS`(인원 수)와 비교해서 상대팀 1팀이 신청해도 MATCHED가 되지 않는다 — 친선경기 정원 의미 결정 필요(TODO)
+
+## 매치 신청 취소 (`cancelMyApplication`) 후 상태 (2026-12-03)
+
+- `MATCHED`였으면 `RECRUITING`으로 되돌린다(빈자리 재모집). 예전엔 MATCHED로 남아 아무도 신청할 수 없었다
+- 친선경기 상대팀의 APPROVED 신청이 하나도 안 남으면 `guestTeamUid`를 비운다
+
+## 매치 수정 (`updateMatch`)
+
+- 매치 행을 `findByUidForUpdate`로 잠근다(신청과 직렬화)
+- 이미 APPROVED 신청 수보다 정원이 작은 방식(`matchFormat`)으로는 바꿀 수 없다(2026-12-03)
 
 ## 매치 종료 (`completeMatch`)
 
-- 호스트팀 운영자 또는 MANAGER 역할이 종료 가능
-- 종료 후 `sendMannerRatingNotifications()` 자동 실행
-  - 홈팀 멤버 → 상대팀 매너 평가 알림
-  - 게스트 참여자 → 홈팀 매너 평가 알림
-  - 상대팀 멤버 알림은 현재 주석 처리됨 (미결)
+- 호스트팀 운영자 또는 APPROVED MANAGER/OWNER 역할이 종료 가능(2026-12-03 — 예전엔 서버가 운영자만 받아 화면에 버튼이 보이는 MANAGER는 실패했다)
+- 일반 매치는 매너 평가 미지원(`MannerRatingService`가 거절) — 종료 시 매너 평가 알림도 없다
+
+## 매치 설정 (`PUT /api/match/admin/config`)
+
+- `@PreAuthorize("hasRole('ROLE_ADMIN')")` 필수(2026-12-03 추가). `SecurityConfig`가 `anyRequest().permitAll()`이고
+  `ResourceServerConfig`도 `/api/admin/**`만 다뤄서, 이 경로는 로그인 없이도 취소 기한을 바꿀 수 있었다
 
 ## 권한 확인 패턴
 
@@ -97,7 +121,12 @@ getMatchListBySigungu() / getMatchesByDateRangeBySigungu()
 예전처럼 USE만 더하면 **이미 환불받은 회차까지 또 환불**됐다(1만 원 참가비 → 두 번째 취소에서 2만 원 환불).
 정산(`SettlementRepository.MATCH_REFUND_SELECT`)도 같은 이유로 REFUND를 음수로 상계한다 — 두 곳을 같이 유지할 것.
 
+## 매치 수정 제한 (2026-12-04)
+- `updateMatch`: 신청자(APPROVED)가 있으면 **참가비 변경 불가**(먼저 낸 사람과 금액이 달라짐), 경기 일시는 **현재 이후로만** 변경 가능.
+
 ## 미완성 기능 (TODO)
+
+- [ ] 친선경기 정원 의미 — 팀당 1건 신청인데 정원을 인원 수(예: 5vs5=10)로 비교해 상대팀이 와도 MATCHED가 안 됨. "상대팀 1팀 = 성사"로 할지 결정 필요
 
 - [ ] (보류, 2026-11-17 사용자 결정) **송금 완료된** 정산서에 담긴 매치의 취소 — 환불 + 팀 다음 정산에서 차감(마이너스 이월).
   지금은 운영자 취소가 막혀 있고 관리자 경로도 없음. 지급 전 정산서(지급 대기·실패·지급일 전 송금 예정)는 관리자가

@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -48,6 +51,7 @@ public class GuestService {
     private final CashService cashService;
     private final CashTransactionRepository cashTransactionRepository;
     private final NotificationService notificationService;
+    private final EntityManager entityManager;
 
     private static final int MAX_RECRUITMENT_DAYS = 7;
 
@@ -222,7 +226,9 @@ public class GuestService {
      */
     @Transactional
     public GuestDto.ApplicationResponse applyAsGuest(GuestDto.ApplyRequest request, String userUid) {
-        GuestRecruitment recruitment = recruitmentRepository.findByUid(request.getRecruitmentUid())
+        // 모집 행 잠금(2026-12-01) — 없으면 동시 신청이 정원·중복 신청 확인을 함께 통과하고(참가비 이중 차감, currentGuests 유실),
+        // 모집 취소와 엇갈린 신청은 환불 대상에서 빠졌다. 잠금 순서: 모집 → 지갑.
+        GuestRecruitment recruitment = recruitmentRepository.findByUidForUpdate(request.getRecruitmentUid())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 게스트 모집입니다."));
 
         if (recruitment.getStatus() != GuestRecruitment.RecruitmentStatus.RECRUITING) {
@@ -309,6 +315,12 @@ public class GuestService {
             throw new IllegalArgumentException("신청 처리 권한이 없습니다.");
         }
 
+        // 신청은 참가비를 내고 즉시 APPROVED가 된다(applyAsGuest). 승인된 신청을 여기서 "거절"하면 환불도 인원 차감도 없이
+        // 참가비만 사라지고, 다시 "승인"하면 인원이 또 늘었다 — 대기(PENDING) 건만 처리한다(2026-12-01).
+        if (application.getStatus() != GuestApplication.ApplicationStatus.PENDING) {
+            throw new IllegalArgumentException("대기 중인 신청만 처리할 수 있습니다.");
+        }
+
         if (request.getApproved()) {
             application.setStatus(GuestApplication.ApplicationStatus.APPROVED);
             recruitment.setCurrentGuests(recruitment.getCurrentGuests() + 1);
@@ -379,13 +391,22 @@ public class GuestService {
      */
     @Transactional
     public void cancelRecruitmentForMatch(GuestRecruitment recruitment) {
-        if (recruitment.getStatus() != GuestRecruitment.RecruitmentStatus.RECRUITING) {
+        entityManager.refresh(recruitment, LockModeType.PESSIMISTIC_WRITE);
+        // COMPLETED는 "정원이 다 참"일 뿐 경기 종료가 아니다 — 예전엔 RECRUITING만 취소해서, 게스트가 꽉 찬 모집은
+        // 매치가 취소돼도 게스트 참가비가 환불되지 않았다(2026-12-01).
+        if (recruitment.getStatus() == GuestRecruitment.RecruitmentStatus.CANCELLED) {
             return;
         }
         doCancelRecruitment(recruitment);
     }
 
     private void doCancelRecruitment(GuestRecruitment recruitment) {
+        // 행 잠금 + 최신값 재조회(2026-12-01) — 호출부가 잠금 없이 읽은 객체라 그대로 쓰면 동시 신청(applyAsGuest)을 못 보고
+        // 그 사람만 환불에서 빠지거나, 동시 취소 두 번이 둘 다 환불했다.
+        entityManager.refresh(recruitment, LockModeType.PESSIMISTIC_WRITE);
+        if (recruitment.getStatus() == GuestRecruitment.RecruitmentStatus.CANCELLED) {
+            throw new IllegalArgumentException("이미 취소된 게스트 모집입니다.");
+        }
         String recruitmentUid = recruitment.getUid();
         String stadiumName = recruitment.getStadiumName() != null ? recruitment.getStadiumName() : "";
         String matchInfo = recruitment.getMatchDate() + " " + stadiumName;

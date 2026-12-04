@@ -266,15 +266,42 @@ public class MatchService {
      */
     @Transactional
     public MatchDto.DetailResponse applyMatch(MatchDto.ApplyRequest request, String userUid) {
-        FutsalMatch match = matchRepository.findByUid(request.getMatchUid())
+        // 매치 행 잠금을 트랜잭션 첫 조회로 잡는다(2026-12-01) — 동시 신청이 정원·중복 신청 확인을 함께 통과하거나,
+        // 매치 취소(cancelMatch, 같은 잠금)와 엇갈려 취소된 매치에 참가비만 빠져나가는 일을 막는다. 잠금 순서: 매치 → 지갑.
+        FutsalMatch match = matchRepository.findByUidForUpdate(request.getMatchUid())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 매치입니다."));
 
         if (match.getStatus() != FutsalMatch.FutsalMatchStatus.RECRUITING) {
             throw new IllegalArgumentException("모집 중인 매치가 아닙니다.");
         }
 
+        // 지난 경기에는 신청할 수 없다(2026-12-03) — 모집 상태가 남아 있어도 참가비만 빠져나가고 정산 대상이 된다
+        java.time.LocalDateTime startAt = match.getMatchTime() != null
+                ? java.time.LocalDateTime.of(match.getMatchDate(), match.getMatchTime())
+                : match.getMatchDate().atTime(23, 59, 59);
+        if (!java.time.LocalDateTime.now().isBefore(startAt)) {
+            throw new IllegalArgumentException("이미 시작된 경기는 신청할 수 없습니다.");
+        }
+
         Team applicantTeam = teamRepository.findByUid(request.getApplicantTeamUid())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
+
+        // 신청 팀은 본인이 운영자이거나 소속(APPROVED/LEAVE_PENDING)된 팀이어야 한다(2026-12-03).
+        // 확인이 없을 땐 아무 팀 UID로 신청해 친선경기 상대팀(guestTeamUid)을 남의 팀으로 바꿀 수 있었다.
+        boolean belongs = userUid.equals(applicantTeam.getOwnerUid())
+                || teamMemberRepository.findByTeamUidAndUserUid(applicantTeam.getUid(), userUid)
+                        .map(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED
+                                || m.getStatus() == TeamMember.MemberStatus.LEAVE_PENDING)
+                        .orElse(false);
+        if (!belongs) {
+            throw new IllegalArgumentException("소속된 팀으로만 신청할 수 있습니다.");
+        }
+
+        // 같은 사용자의 중복 신청 차단 — 팀 기준 확인만으로는 같은 사람이 두 번 신청할 수 있었다
+        if (matchApplicationRepository.existsByMatchUidAndApplicantUserUidAndStatus(
+                match.getUid(), userUid, MatchApplication.ApplicationStatus.APPROVED)) {
+            throw new IllegalArgumentException("이미 신청한 매치입니다.");
+        }
 
         // 팀 운영자 권한 확인
         if (!applicantTeam.getOwnerUid().equals(userUid)) {
@@ -286,8 +313,10 @@ public class MatchService {
             // throw new IllegalArgumentException("자신의 팀에는 신청할 수 없습니다.");
         }
 
-        // 이미 신청했는지 확인 (CANCELLED/REJECTED는 재신청 허용)
-        if (matchApplicationRepository.existsByMatchUidAndApplicantTeamUidAndStatus(
+        // 친선경기(팀 당 참가비)는 팀당 한 건 — 자유 경기(개인 당)는 같은 팀 여러 명이 신청하므로 위의 사용자 기준 확인만 한다(2026-12-03).
+        // 예전엔 자유 경기에도 팀 기준 확인을 해서 한 팀에서 한 명만 참가할 수 있었다. (CANCELLED/REJECTED는 재신청 허용)
+        if (match.getMatchType() == FutsalMatch.MatchType.FRIENDLY
+                && matchApplicationRepository.existsByMatchUidAndApplicantTeamUidAndStatus(
                 request.getMatchUid(), request.getApplicantTeamUid(),
                 MatchApplication.ApplicationStatus.APPROVED)) {
             throw new IllegalArgumentException("이미 신청한 매치입니다.");
@@ -325,7 +354,10 @@ public class MatchService {
 
         // 친선경기(FRIENDLY)는 인원이 다 차면 매칭 성사
         if (match.getMatchType() == FutsalMatch.MatchType.FRIENDLY) {
-            match.setGuestTeamUid(request.getApplicantTeamUid());
+            // 주최팀 팀원의 신청이 상대팀을 주최팀으로 덮어쓰던 것 수정(2026-12-03) — 상대팀은 첫 외부 팀으로만 정한다
+            if (match.getGuestTeamUid() == null && !match.getHostTeamUid().equals(applicantTeam.getUid())) {
+                match.setGuestTeamUid(applicantTeam.getUid());
+            }
             currentApproved = matchApplicationRepository.countByMatchUidAndStatus(
                     match.getUid(), MatchApplication.ApplicationStatus.APPROVED);
             if (currentApproved >= maxPlayers) {
@@ -397,7 +429,7 @@ public class MatchService {
      */
     @Transactional
     public MatchDto.DetailResponse updateMatch(String matchUid, MatchDto.UpdateRequest request, String userUid) {
-        FutsalMatch match = matchRepository.findByUid(matchUid)
+        FutsalMatch match = matchRepository.findByUidForUpdate(matchUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 매치입니다."));
         Team hostTeam = teamRepository.findByUid(match.getHostTeamUid())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
@@ -412,10 +444,33 @@ public class MatchService {
         if (request.getDurationHours() != null) match.setDurationHours(request.getDurationHours());
         if (request.getStadiumName() != null) match.setStadiumName(request.getStadiumName());
         if (request.getStadiumAddress() != null) match.setStadiumAddress(request.getStadiumAddress());
-        if (request.getMatchFormat() != null) match.setMatchFormat(request.getMatchFormat());
-        if (request.getFee() != null) match.setFee(request.getFee());
+        if (request.getMatchFormat() != null) {
+            long approved = matchApplicationRepository.countByMatchUidAndStatus(
+                    matchUid, MatchApplication.ApplicationStatus.APPROVED);
+            if (approved > getMaxPlayersByFormat(request.getMatchFormat())) {
+                throw new IllegalArgumentException("이미 신청한 인원보다 적은 방식으로 바꿀 수 없습니다.");
+            }
+            match.setMatchFormat(request.getMatchFormat());
+        }
+        if (request.getFee() != null && !request.getFee().equals(match.getFee())) {
+            // 신청자가 있으면 참가비 변경 불가(2026-12-04) — 먼저 낸 사람과 나중에 낸 사람의 금액이 달라진다
+            if (matchApplicationRepository.countByMatchUidAndStatus(matchUid, MatchApplication.ApplicationStatus.APPROVED) > 0) {
+                throw new IllegalArgumentException("신청자가 있는 매치는 참가비를 바꿀 수 없습니다.");
+            }
+            if (request.getFee() < 0) throw new IllegalArgumentException("참가비가 올바르지 않습니다.");
+            match.setFee(request.getFee());
+        }
         if (request.getAdditionalInfo() != null) match.setAdditionalInfo(request.getAdditionalInfo());
         if (request.getMatchRules() != null) match.setMatchRules(request.getMatchRules());
+        // 지난 일시로 바꿀 수 없다(2026-12-04)
+        if (request.getMatchDate() != null || request.getMatchTime() != null) {
+            java.time.LocalDateTime startAt = match.getMatchTime() != null
+                    ? java.time.LocalDateTime.of(match.getMatchDate(), match.getMatchTime())
+                    : match.getMatchDate().atTime(23, 59, 59);
+            if (!java.time.LocalDateTime.now().isBefore(startAt)) {
+                throw new IllegalArgumentException("경기 일시는 현재 이후로만 바꿀 수 있습니다.");
+            }
+        }
         match = matchRepository.save(match);
         return toDetailResponse(match);
     }
@@ -425,7 +480,8 @@ public class MatchService {
      */
     @Transactional
     public void cancelMyApplication(String matchUid, String userUid) {
-        FutsalMatch match = matchRepository.findByUid(matchUid)
+        // 매치 행 잠금(2026-12-01) — 취소 연타 시 두 요청이 같은 netPaidByUser를 보고 두 번 환불하던 것을 막는다.
+        FutsalMatch match = matchRepository.findByUidForUpdate(matchUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 매치입니다."));
 
         MatchApplication application = matchApplicationRepository
@@ -452,6 +508,18 @@ public class MatchService {
 
         application.setStatus(MatchApplication.ApplicationStatus.CANCELLED);
         matchApplicationRepository.save(application);
+
+        // 자리가 났으니 다시 모집 상태로(2026-12-03) — 예전엔 MATCHED로 남아 빈자리에 아무도 신청할 수 없었다.
+        // 친선경기 상대팀의 신청이 모두 빠지면 상대팀 지정도 풀어준다.
+        if (match.getGuestTeamUid() != null
+                && matchApplicationRepository.findByMatchUidAndStatus(matchUid, MatchApplication.ApplicationStatus.APPROVED)
+                        .stream().noneMatch(a -> match.getGuestTeamUid().equals(a.getApplicantTeamUid()))) {
+            match.setGuestTeamUid(null);
+        }
+        if (match.getStatus() == FutsalMatch.FutsalMatchStatus.MATCHED) {
+            match.setStatus(FutsalMatch.FutsalMatchStatus.RECRUITING);
+        }
+        matchRepository.save(match);
     }
 
     /**
@@ -508,8 +576,13 @@ public class MatchService {
         Team hostTeam = teamRepository.findByUid(match.getHostTeamUid())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
 
-        // 팀 운영자 권한 확인
-        if (!hostTeam.getOwnerUid().equals(userUid)) {
+        // 팀 운영자 또는 MANAGER — 상세 화면(isTeamOwner)이 MANAGER에게도 종료 버튼을 보여주는데 서버가 운영자만 받아 실패했다(2026-12-03)
+        boolean canComplete = hostTeam.getOwnerUid().equals(userUid)
+                || teamMemberRepository.findByTeamUidAndUserUid(hostTeam.getUid(), userUid)
+                        .map(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED
+                                && (m.getRole() == TeamMember.MemberRole.MANAGER || m.getRole() == TeamMember.MemberRole.OWNER))
+                        .orElse(false);
+        if (!canComplete) {
             throw new IllegalArgumentException("경기 종료 권한이 없습니다.");
         }
 

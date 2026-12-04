@@ -6,7 +6,10 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import javax.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.querydsl.QuerydslPredicateExecutor;
 import org.springframework.data.repository.query.Param;
@@ -19,6 +22,14 @@ import com.ttwijang.cms.entity.Team;
 public interface LeagueMatchRepository extends JpaRepository<LeagueMatch, String>, QuerydslPredicateExecutor<LeagueMatch> {
 
     Optional<LeagueMatch> findByUid(String uid);
+
+    /**
+     * 행 쓰기 잠금(2026-12-03) — 양 팀 점수 제출·관리자 결과 입력·경기 삭제를 직렬화한다.
+     * 잠금이 없으면 두 팀이 동시에 제출할 때 서로의 제출을 못 봐 확정이 안 되거나, 둘 다 확정해 전적이 두 번 쌓였다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT lm FROM LeagueMatch lm WHERE lm.uid = :uid")
+    Optional<LeagueMatch> findByUidForUpdate(@Param("uid") String uid);
 
     List<LeagueMatch> findByLeagueUid(String leagueUid);
 

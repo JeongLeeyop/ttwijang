@@ -10,6 +10,7 @@ import org.springframework.data.domain.Sort.Direction;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -169,6 +170,7 @@ public class MatchController {
     }
 
     @Operation(summary = "[관리자] 매치 설정 수정", security = @SecurityRequirement(name = "bearerAuth"))
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
     @PutMapping("/admin/config")
     public ResponseEntity<MatchDto.ConfigResponse> updateMatchConfig(
             @Valid @RequestBody MatchDto.ConfigUpdateRequest request) {

@@ -22,13 +22,20 @@ RECRUITING → COMPLETED (currentGuests >= maxGuests 시 자동)
 ## 게스트 모집 취소
 
 - `cancelRecruitment(recruitmentUid, userUid)`: 팀 운영자가 직접 취소 (권한 검증 O)
-- `cancelRecruitmentForMatch(recruitment)`: `MatchService.cancelMatch()`에서 매치 취소 시 호출 (권한 검증 X, 매치 취소 쪽에서 이미 검증됨). `RECRUITING` 상태일 때만 실제 취소 수행
+- `cancelRecruitmentForMatch(recruitment)`: `MatchService.cancelMatch()`에서 매치 취소 시 호출 (권한 검증 X, 매치 취소 쪽에서 이미 검증됨).
+  **CANCELLED가 아니면 모두 취소**(2026-12-01) — 예전엔 RECRUITING만 취소해서, 정원이 찬(COMPLETED) 모집의 게스트는 매치가 취소돼도 참가비를 돌려받지 못했다.
 - 공통 로직(`doCancelRecruitment`): 승인된 게스트 신청자 참가비 환불 + "게스트 모집이 취소되었습니다" 알림 + `GuestApplication`/`GuestRecruitment` 상태를 `CANCELLED`로 변경
 
 ## 신청 상태 (ApplicationStatus)
 
 - 신청 즉시 **APPROVED** (별도 승인 플로우 없음)
-- `processApplication()`으로 수동 승인/거절도 가능
+- `processApplication()`은 **PENDING 건만** 처리(2026-12-01) — 참가비를 낸 APPROVED 건을 거절하면 환불·인원 차감 없이 돈만 사라졌다.
+
+## 동시성 (2026-12-01)
+
+- `applyAsGuest`는 모집 행을 `findByUidForUpdate`로 첫 조회에서 잠근다 — 동시 신청의 정원 초과·이중 차감, 모집 취소와 엇갈린 신청의 환불 누락 방지.
+- `doCancelRecruitment`는 모집을 `entityManager.refresh(.., PESSIMISTIC_WRITE)`로 다시 읽는다(호출부가 잠금 없이 읽은 객체라 그대로 쓰면 옛 상태).
+  이미 CANCELLED면 거부 → 취소 연타로 두 번 환불되지 않는다. 잠금 순서: (매치 →) 모집 → 지갑.
 
 ## 핵심 비즈니스 규칙
 

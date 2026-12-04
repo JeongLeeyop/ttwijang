@@ -21,4 +21,6 @@ public interface LeagueMatchScoreSubmissionRepository extends JpaRepository<Leag
     Optional<LeagueMatchScoreSubmission> findByMatchUidAndTeamUid(String matchUid, String teamUid);
 
     void deleteByMatchUid(String matchUid);
+
+    void deleteByMatchUidIn(List<String> matchUids);
 }
