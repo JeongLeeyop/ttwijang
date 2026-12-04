@@ -1,5 +1,7 @@
 package com.ttwijang.cms.api.settlement.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 import java.util.List;
 import java.util.Map;
 
@@ -19,6 +21,8 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/api/admin/settlement")
+// URL 규칙(ResourceServerConfig)에 더해 이중 방어 — 보안 설정이 바뀌어도 정산 API가 열리지 않게(2026-12-04)
+@PreAuthorize("hasRole('ROLE_ADMIN')")
 @RequiredArgsConstructor
 @Tag(name = "Settlement", description = "정산 관리 API")
 public class SettlementController {

@@ -140,6 +140,8 @@ public class SettlementDto {
         private Integer completed;
         private Integer failed;
         private Integer waiting;
+        /** 지급일이 지났는데 송금결과가 없는 건(잔액 부족 등) — waiting에 포함 */
+        private Integer overdue;
     }
 
     @Data

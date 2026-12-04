@@ -321,14 +321,23 @@ public class SettlementService {
         return saved;
     }
 
-    /** 정산서 취소 — 지급 전(PENDING/FAILED)만. 담겼던 건은 원장에서 풀려 다음 정산서에 다시 담긴다. */
+    /**
+     * 정산서 취소 — 지급 전(PENDING/FAILED)만. 담겼던 건은 원장에서 풀려 다음 정산서에 다시 담긴다.
+     *
+     * 행 잠금으로 읽는다(2026-12-01). 예전엔 일반 조회로 PENDING을 확인한 뒤 삭제해서, 그 사이 지급 요청이
+     * REQUESTING으로 바꿔 이니시스에 접수시켜도 정산서·원장이 지워졌다 → 돈은 나가는데 원장이 풀려 다음 달에 또 지급.
+     * 지금은 지급 요청의 조건부 UPDATE가 이 잠금을 기다렸다가 행이 없어 실패하거나, 취소가 REQUESTING을 보고 거부한다.
+     */
     @Transactional
     public void cancelSettlement(String uid) {
-        Settlement s = settlementRepository.findById(uid)
+        Settlement s = settlementRepository.findByUidForUpdate(uid)
                 .orElseThrow(() -> new IllegalArgumentException("정산 내역을 찾을 수 없습니다."));
         if (!PAYABLE.contains(s.getStatus())) {
             throw new IllegalArgumentException("지급 전(대기/실패) 정산서만 취소할 수 있습니다.");
         }
+        // 실패 처리된 이니시스 요청이 실제로는 송금됐는데 취소하면, 원장이 풀려 다음 정산서로 같은 돈이 또 나간다.
+        // 잠금(첫 조회) 뒤에 확인한다 — 먼저 다른 조회로 읽어 두면 잠금 쿼리가 그 옛 객체를 돌려준다(open-in-view).
+        payoutService.checkNotRemitted(s);
         int released = settlementRepository.deleteItems(uid);
         settlementRepository.delete(s);
         log.info("[Settlement] 정산서 취소 — uid={}, team={}, period={}, 원장 {}행 해제", uid, s.getTeamName(), s.getPeriod(), released);
@@ -344,6 +353,10 @@ public class SettlementService {
                 .orElseThrow(() -> new IllegalArgumentException("정산 내역을 찾을 수 없습니다."));
         if (!PAYABLE.contains(settlement.getStatus())) {
             throw new IllegalArgumentException("이니시스 지급이 진행 중이거나 이미 완료된 정산입니다.");
+        }
+        // 실패 처리된 이니시스 요청이 실제로는 송금됐다면 수동 이체 = 이중 지급
+        if (settlement.getStatus() == SettlementStatus.FAILED && payoutService.isConfigured()) {
+            payoutService.checkPreviousAttempt(uid);
         }
         payoutService.verifyAmount(settlement);
         if (settlementRepository.transitionStatus(uid, PAYABLE, SettlementStatus.COMPLETED) != 1) {

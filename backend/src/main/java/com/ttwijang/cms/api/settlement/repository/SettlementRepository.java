@@ -6,7 +6,10 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import javax.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -159,6 +162,29 @@ public interface SettlementRepository extends JpaRepository<Settlement, String> 
     int transitionStatus(@Param("uid") String uid,
                          @Param("from") Collection<Settlement.SettlementStatus> from,
                          @Param("to") Settlement.SettlementStatus to);
+
+    /**
+     * 정산서 행 쓰기 잠금 — 정산서 취소가 상태 확인~삭제 사이에 지급 요청(transitionStatus)과 엇갈리지 않게.
+     * 잠금 읽기라 REPEATABLE READ 스냅샷이 아니라 최신 커밋을 본다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Settlement s WHERE s.uid = :uid")
+    Optional<Settlement> findByUidForUpdate(@Param("uid") String uid);
+
+    /** transitionStatus + 지급 요청 ID 일치 조건 — 응답이 늦게 온 옛 요청이 새 요청 상태를 바꾸지 못하게 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Settlement s SET s.status = :to WHERE s.uid = :uid AND s.status = :from AND s.payoutRequestId = :requestId")
+    int transitionIfRequest(@Param("uid") String uid,
+                            @Param("requestId") String requestId,
+                            @Param("from") Settlement.SettlementStatus from,
+                            @Param("to") Settlement.SettlementStatus to);
+
+    /** 상태가 :status일 때만 결과 메시지를 바꾼다 — 엔티티 save로 덮으면 그 사이 바뀐 상태를 되돌릴 수 있어서 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Settlement s SET s.payoutResultMsg = :msg WHERE s.uid = :uid AND s.status = :status")
+    int updateResultMsgIfStatus(@Param("uid") String uid,
+                                @Param("status") Settlement.SettlementStatus status,
+                                @Param("msg") String msg);
 
     /**
      * 아직 정산서가 없는 팀의 집계 — 정산 가능 + 미정산 + 귀속일 < :periodEnd.

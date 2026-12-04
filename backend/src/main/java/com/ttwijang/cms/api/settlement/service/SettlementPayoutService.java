@@ -53,10 +53,16 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class SettlementPayoutService {
 
+    /** 실패 처리 뒤 늦게 도착한 지급 요청 응답이 "접수"였다는 표시 — checkPreviousAttempt가 재요청·수동 이체를 막는 기준 */
+    private static final String LATE_ACCEPTED_MSG_PREFIX = "⚠️ 실패 처리 뒤";
+
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter YMD = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final List<SettlementStatus> PAYABLE = Arrays.asList(SettlementStatus.PENDING, SettlementStatus.FAILED);
     private static final List<SettlementStatus> IN_FLIGHT = Arrays.asList(SettlementStatus.REQUESTING, SettlementStatus.REQUESTED);
+    /** 지급일이 지났는데 송금결과가 없는 REQUESTED 건 표시 — 관리자 화면이 이 문구로 '미송금'을 판단하지 않는다(지급일로 판단) */
+    private static final String UNREMITTED_MSG =
+            "지급일이 지났는데 송금결과가 없습니다(잔액 부족 등) — 이니시스 확인 후 '미송금 처리'로 재요청하세요";
 
     /** 이니시스 AML 문서의 은행코드표 (3자리) → 은행명. 앱(client/src/utils/banks.ts)·관리자(settlement/index.vue)와 같은 목록 */
     public static final Map<String, String> BANKS;
@@ -303,6 +309,8 @@ public class SettlementPayoutService {
     public SettlementDto.HistoryResponse requestPayout(String settlementUid, String payoutDate, String adminNote) {
         requireConfigured();
         String dtPay = resolvePayoutDate(payoutDate);
+        checkPreviousAttempt(settlementUid);
+        checkBalance(settlementUid);
 
         // 1) 검증 + REQUESTING 커밋 (API 호출 전)
         Settlement requesting = inNewTransaction(status -> {
@@ -353,18 +361,18 @@ public class SettlementPayoutService {
                     requesting.getTotalAmount(), requesting.getPayoutRequestId());
         } catch (InicisPayoutClient.UncertainResultException e) {
             // REQUESTING 유지 — 접수됐는지 모르므로 재요청 금지. 송금결과 조회로 확인한다.
-            return updateResult(settlementUid, SettlementStatus.REQUESTING, null,
+            return updateResult(settlementUid, requesting.getPayoutRequestId(), SettlementStatus.REQUESTING, null,
                     "응답 확인 불가(" + e.getMessage() + ") — 재요청하지 말고 송금결과 조회로 확인하세요");
         } catch (RuntimeException e) {
             // 요청을 보내기 전 단계 오류(설정 누락 등)라도 보냈는지 확신할 수 없으면 REQUESTING 유지가 안전하다
             log.error("[Payout] 지급 요청 중 예외 — uid={}", settlementUid, e);
-            return updateResult(settlementUid, SettlementStatus.REQUESTING, null,
+            return updateResult(settlementUid, requesting.getPayoutRequestId(), SettlementStatus.REQUESTING, null,
                     "요청 중 오류(" + e.getMessage() + ") — 송금결과 조회로 확인하세요");
         }
 
         // 3) 결과 반영
         boolean accepted = result.isCode(InicisPayoutClient.PAYREQ_SUCCESS);
-        return updateResult(settlementUid, accepted ? SettlementStatus.REQUESTED : SettlementStatus.FAILED,
+        return updateResult(settlementUid, requesting.getPayoutRequestId(), accepted ? SettlementStatus.REQUESTED : SettlementStatus.FAILED,
                 result.getCode(), result.getMsg());
     }
 
@@ -405,13 +413,24 @@ public class SettlementPayoutService {
      *  1. 지급일 전이면 같은 (서브몰, 지급일, 금액)으로 삭제(DEL)를 보낸다 → SB03(삭제 성공)이면 접수돼 있던 걸 지운 것이므로 안전.
      *  2. 지급일이 지났으면 송금결과에 있는지 본다 → 있으면 거부(동기화가 처리).
      *  3. 그 외(삭제 실패 등 판단 불가)는 관리자가 이니시스(1588-4954)에 미접수를 직접 확인하고 force=true로 요청해야 한다.
+     *
+     * 접수(REQUESTED)됐지만 지급일이 와도 송금되지 않은 건(잔액 부족 등)도 여기서 FAILED로 돌린다.
+     * 이니시스는 잔액 부족을 송금결과에 남기지 않아(SC02) 자동 판단이 불가능하므로 항상 force — 관리자가 이니시스에
+     * "이 건은 송금되지 않고 종료됐다(나중에 재시도 안 함)"를 확인한 경우에만.
      */
     public SettlementDto.HistoryResponse markRequestFailed(String settlementUid, String adminNote, boolean force) {
         requireConfigured();
         Settlement s = settlementRepository.findById(settlementUid)
                 .orElseThrow(() -> new IllegalArgumentException("정산 내역을 찾을 수 없습니다."));
+        if (s.getStatus() == SettlementStatus.REQUESTED) {
+            return markUnremitted(s, adminNote, force);
+        }
         if (s.getStatus() != SettlementStatus.REQUESTING) {
-            throw new IllegalArgumentException("응답 확인 불가 상태의 정산만 처리할 수 있습니다.");
+            throw new IllegalArgumentException("응답 확인 불가 또는 미송금 상태의 정산만 처리할 수 있습니다.");
+        }
+        // 요청 직후엔 이니시스 호출이 아직 진행 중일 수 있다 — 그 사이 DEL·실패 처리 후 원 요청이 접수되면 재요청 시 이중 지급(2026-12-01)
+        if (s.getPayoutRequestedAt() != null && s.getPayoutRequestedAt().isAfter(LocalDateTime.now().minusMinutes(3))) {
+            throw new IllegalArgumentException("지급 요청 직후라 이니시스 응답을 기다리는 중입니다. 3분 뒤 다시 확인해주세요.");
         }
 
         String reason;
@@ -425,6 +444,9 @@ public class SettlementPayoutService {
                 throw new IllegalArgumentException("이니시스 삭제 응답 [" + del.getCode() + "] " + del.getMsg()
                         + " — 접수 여부를 판단할 수 없습니다. 이니시스에 미접수를 확인한 뒤 '강제 실패 처리'를 해주세요.");
             }
+        } else if (s.getPayoutDate() != null && s.getPayoutDate().equals(today().format(YMD))) {
+            // 당일엔 DEL도 안 되고(지급일 당일 취소 불가) 송금결과도 아직 안 나왔을 수 있다 — markUnremitted와 같은 이유
+            throw new IllegalArgumentException("지급일 당일에는 송금이 진행 중일 수 있습니다 — 내일 송금결과를 확인한 뒤 처리해주세요.");
         } else {
             InicisPayoutClient.Result result = payoutClient.getPayoutResults(s.getPayoutDate(), s.getPayoutDate());
             if (findRemitRow(result.dataList(), s).isPresent()) {
@@ -445,6 +467,112 @@ public class SettlementPayoutService {
             Settlement fresh = settlementRepository.findById(settlementUid).orElseThrow();
             fresh.setPayoutResultMsg(finalReason + (adminNote != null && !adminNote.isBlank() ? " — " + adminNote : ""));
             log.warn("[Payout] 응답 불명 건 실패 처리 — uid={}, force={}, reason={}", settlementUid, force, finalReason);
+            return SettlementDto.HistoryResponse.from(settlementRepository.save(fresh));
+        });
+    }
+
+    /**
+     * 지급 요청 전 잔액 확인 — 이니시스는 잔액이 모자라도 지급 요청을 SB01로 받아 두고, 지급일에 송금만 안 한다(결과도 안 남김).
+     * 잔액이 조회되고(SD01) 지급액보다 작을 때만 막는다. 조회 실패·SD02(내역 없음)는 판단 근거가 아니라 통과시킨다.
+     * 같은 지급일에 여러 팀을 요청하면 합계는 따로 확인하지 않는다(요청 시점 잔액 기준).
+     */
+    private void checkBalance(String settlementUid) {
+        Settlement s = settlementRepository.findById(settlementUid)
+                .orElseThrow(() -> new IllegalArgumentException("정산 내역을 찾을 수 없습니다."));
+        Map<String, Object> balance;
+        try {
+            balance = getBalance();
+        } catch (RuntimeException e) {
+            log.warn("[Payout] 지급 전 잔액 조회 실패 — 확인 없이 진행: {}", e.getMessage());
+            return;
+        }
+        if (!"SD01".equals(balance.get("code")) || balance.get("totalAmt") == null) return;
+        long amount;
+        try {
+            amount = Long.parseLong(str(balance.get("totalAmt")).replace(",", ""));
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (amount < s.getTotalAmount()) {
+            throw new IllegalArgumentException("이니시스 지급대행 잔액이 부족합니다 (잔액 " + String.format("%,d원", amount)
+                    + " < 지급액 " + won(s.getTotalAmount()) + "). 잔액을 채운 뒤 요청해주세요.");
+        }
+    }
+
+    /**
+     * FAILED 재요청 직전 — 이전 요청(지급일이 이미 온 것)이 실제로는 송금됐는지 한 번 더 본다.
+     * 미송금 처리(force) 뒤 이니시스가 뒤늦게 송금했거나, 관리자가 잘못 판단한 경우의 이중 지급을 막는다.
+     * 재요청하면 payoutDate가 새 날짜로 덮여 이전 요청은 더 이상 동기화로 추적되지 않으므로 여기가 마지막 확인 지점이다.
+     * 조회가 실패하면 판단할 수 없으므로 막는다.
+     */
+    public void checkPreviousAttempt(String settlementUid) {
+        Settlement s = settlementRepository.findById(settlementUid)
+                .orElseThrow(() -> new IllegalArgumentException("정산 내역을 찾을 수 없습니다."));
+        if (s.getStatus() == SettlementStatus.FAILED && s.getPayoutResultMsg() != null
+                && s.getPayoutResultMsg().startsWith(LATE_ACCEPTED_MSG_PREFIX)) {
+            // updateResult가 남긴 표시 — 실패 처리 뒤에 이전 요청이 이니시스에 접수됐다. 재요청·수동 이체 모두 이중 지급 위험.
+            throw new IllegalArgumentException("이전 지급 요청이 실패 처리 뒤 이니시스에 접수됐습니다. 이니시스(1588-4954)에서 그 요청의 삭제·송금 여부를 "
+                    + "확인하기 전에는 재요청이나 수동 이체를 하지 마세요. 확인 후에는 정산서를 취소하고 다시 생성해 처리합니다.");
+        }
+        checkNotRemitted(s);
+    }
+
+    /**
+     * FAILED 정산서의 이전 요청(지급일이 온 것)이 실제로는 송금됐으면 막는다. 재요청·수동 완료·**정산서 취소**가 같이 쓴다 —
+     * 취소하면 원장이 풀려 다음 정산서로 같은 돈이 또 나가므로 취소도 재요청과 같은 위험이다(2026-12-03).
+     */
+    public void checkNotRemitted(Settlement s) {
+        if (!payoutClient.isConfigured()) return;
+        if (s.getStatus() != SettlementStatus.FAILED || s.getPayoutDate() == null || s.getPayoutMallId() == null) return;
+        String todayYmd = today().format(YMD);
+        if (s.getPayoutDate().compareTo(todayYmd) > 0) return; // 지급일 전 실패(거절·삭제 확인) — 송금됐을 수 없음
+        InicisPayoutClient.Result result;
+        try {
+            result = payoutClient.getPayoutResults(s.getPayoutDate(), todayYmd);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("이전 지급 요청의 송금 여부를 확인하지 못했습니다(" + e.getMessage() + "). 잠시 후 다시 시도해주세요.");
+        }
+        if (!"SC01".equals(result.getCode()) && !"SC02".equals(result.getCode())) {
+            throw new IllegalArgumentException("이전 지급 요청의 송금 여부를 확인하지 못했습니다: [" + result.getCode() + "] " + result.getMsg());
+        }
+        Optional<Map<String, Object>> row = findRemitRow(result.dataList(), s);
+        if (row.isPresent() && InicisPayoutClient.REMIT_SUCCESS.equals(str(row.get().get("clPay")))) {
+            log.error("[Payout] 재요청 차단 — 이전 요청이 송금됨. uid={}, dtPay={}", s.getUid(), s.getPayoutDate());
+            throw new IllegalArgumentException("이전 지급 요청(지급일 " + s.getPayoutDate() + ")이 이니시스에서 송금 완료됐습니다. "
+                    + "재요청하면 이중 지급됩니다 — 이니시스(1588-4954)와 확인 후 처리해주세요.");
+        }
+    }
+
+    /** REQUESTED인데 지급일이 와도 송금되지 않은 건 → FAILED (재요청 가능) */
+    private SettlementDto.HistoryResponse markUnremitted(Settlement s, String adminNote, boolean force) {
+        String todayYmd = today().format(YMD);
+        if (s.getPayoutDate() == null || s.getPayoutDate().compareTo(todayYmd) > 0) {
+            throw new IllegalArgumentException("아직 지급일 전입니다 — '지급 취소'를 사용해주세요.");
+        }
+        // 지급일 당일은 아직 송금 중일 수 있다 — 오전에 결과가 없다고 FAILED로 돌리고 다른 날로 재요청하면,
+        // 오후에 원 요청이 송금돼도 재요청 시점의 checkPreviousAttempt엔 안 보여 이중 지급된다(2026-12-01).
+        if (s.getPayoutDate().equals(todayYmd)) {
+            throw new IllegalArgumentException("지급일 당일에는 송금이 진행 중일 수 있습니다 — 내일 송금결과를 확인한 뒤 처리해주세요.");
+        }
+        InicisPayoutClient.Result result = payoutClient.getPayoutResults(s.getPayoutDate(), todayYmd);
+        if (!"SC01".equals(result.getCode()) && !"SC02".equals(result.getCode())) {
+            throw new IllegalArgumentException("이니시스 송금결과 조회 실패: [" + result.getCode() + "] " + result.getMsg());
+        }
+        if (findRemitRow(result.dataList(), s).isPresent()) {
+            throw new IllegalArgumentException("이니시스 송금결과에 이 지급 건이 있습니다 — 송금결과 동기화를 실행해주세요.");
+        }
+        if (!force) {
+            throw new IllegalArgumentException("송금결과가 없습니다(잔액 부족 등). 이니시스에 이 건이 송금되지 않고 종료됐음을 확인한 뒤 '강제 실패 처리'를 해주세요.");
+        }
+        String reason = "미송금 — 관리자가 이니시스에 송금 종료 확인(지급일 " + s.getPayoutDate() + ", 송금결과 없음)";
+        return inNewTransaction(status -> {
+            if (settlementRepository.transitionStatus(s.getUid(),
+                    Collections.singletonList(SettlementStatus.REQUESTED), SettlementStatus.FAILED) != 1) {
+                throw new IllegalArgumentException("상태가 바뀌었습니다. 새로고침 후 확인해주세요.");
+            }
+            Settlement fresh = settlementRepository.findById(s.getUid()).orElseThrow();
+            fresh.setPayoutResultMsg(reason + (adminNote != null && !adminNote.isBlank() ? " — " + adminNote : ""));
+            log.warn("[Payout] 미송금 건 실패 처리 — uid={}, dtPay={}", s.getUid(), s.getPayoutDate());
             return SettlementDto.HistoryResponse.from(settlementRepository.save(fresh));
         });
     }
@@ -475,9 +603,9 @@ public class SettlementPayoutService {
         List<Settlement> targets = new java.util.ArrayList<>(settlementRepository.findByStatusIn(IN_FLIGHT));
         targets.removeIf(s -> s.getPayoutDate() == null || s.getPayoutDate().compareTo(todayYmd) > 0);
 
-        int completed = 0, failed = 0, waiting = 0;
+        int completed = 0, failed = 0, waiting = 0, overdue = 0;
         if (targets.isEmpty()) {
-            return SettlementDto.SyncResult.builder().checked(0).completed(0).failed(0).waiting(0).build();
+            return SettlementDto.SyncResult.builder().checked(0).completed(0).failed(0).waiting(0).overdue(0).build();
         }
         String start = targets.stream().map(Settlement::getPayoutDate).min(String::compareTo).get();
         InicisPayoutClient.Result result = payoutClient.getPayoutResults(start, todayYmd);
@@ -491,6 +619,17 @@ public class SettlementPayoutService {
             String clPay = row.map(r -> str(r.get("clPay"))).orElse("");
             if (clPay.isEmpty()) {
                 waiting++;
+                // 지급일이 지났는데 결과가 없으면 잔액 부족 등으로 송금되지 않은 것 — 이니시스는 이걸 결과로 남기지 않는다.
+                // 이중 지급 위험 때문에 자동 FAILED는 하지 않고 관리자가 볼 수 있게 표시만 한다.
+                if (s.getStatus() == SettlementStatus.REQUESTED && s.getPayoutDate().compareTo(todayYmd) < 0) {
+                    overdue++;
+                    if (!UNREMITTED_MSG.equals(s.getPayoutResultMsg())) {
+                        log.warn("[Payout] 지급일 지났는데 송금결과 없음 — uid={}, team={}, dtPay={}",
+                                s.getUid(), s.getTeamName(), s.getPayoutDate());
+                        inNewTransaction(st -> settlementRepository.updateResultMsgIfStatus(
+                                s.getUid(), SettlementStatus.REQUESTED, UNREMITTED_MSG));
+                    }
+                }
                 continue;
             }
             boolean success = InicisPayoutClient.REMIT_SUCCESS.equals(clPay);
@@ -522,7 +661,7 @@ public class SettlementPayoutService {
             }
         }
         return SettlementDto.SyncResult.builder()
-                .checked(targets.size()).completed(completed).failed(failed).waiting(waiting).build();
+                .checked(targets.size()).completed(completed).failed(failed).waiting(waiting).overdue(overdue).build();
     }
 
     /** 지급대행 잔액 — 이니시스가 서브몰에 지급할 수 있는 재원 */
@@ -661,15 +800,28 @@ public class SettlementPayoutService {
         }
     }
 
-    private SettlementDto.HistoryResponse updateResult(String uid, SettlementStatus to, String code, String msg) {
+    /**
+     * 지급 요청 응답 반영 — **그 요청(requestId)이 아직 REQUESTING일 때만** 조건부 UPDATE로 바꾼다(2026-12-01).
+     * 예전엔 일반 조회 후 엔티티 save라, open-in-view로 1단계에서 읽어 둔 옛 객체(REQUESTING)를 보고 그 사이 관리자가 바꾼
+     * FAILED(미접수 처리)나 그 뒤의 재요청 상태를 이 응답으로 덮어쓸 수 있었다.
+     */
+    private SettlementDto.HistoryResponse updateResult(String uid, String requestId, SettlementStatus to, String code, String msg) {
         return inNewTransaction(status -> {
-            Settlement s = settlementRepository.findById(uid).orElseThrow();
-            if (s.getStatus() != SettlementStatus.REQUESTING) {
-                // 이 요청 말고 다른 경로(동기화 등)가 먼저 상태를 바꿨다 — 덮어쓰지 않는다
-                log.warn("[Payout] 결과 반영 생략 — uid={}, 현재 상태={}, 받은 결과={} {}", uid, s.getStatus(), code, msg);
+            if (settlementRepository.transitionIfRequest(uid, requestId, SettlementStatus.REQUESTING, to) != 1) {
+                Settlement s = settlementRepository.findById(uid).orElseThrow();
+                boolean accepted = code != null && InicisPayoutClient.PAYREQ_SUCCESS.contains(code);
+                if (accepted) {
+                    // 관리자가 응답 전에 실패(미접수) 처리했는데 이니시스는 접수했다 — 재요청하면 이중 지급
+                    log.error("[Payout] ⚠️ 실패 처리된 정산의 지급 요청이 이니시스에 접수됨 — 재요청 금지, 이니시스에서 삭제 확인 필요. "
+                            + "uid={}, requestId={}, 현재 상태={}, code={}", uid, requestId, s.getStatus(), code);
+                    settlementRepository.updateResultMsgIfStatus(uid, SettlementStatus.FAILED,
+                            LATE_ACCEPTED_MSG_PREFIX + " 이전 지급 요청(" + requestId + ")이 이니시스에 접수됨 — 재요청 전 이니시스(1588-4954)에서 삭제 확인 필요");
+                } else {
+                    log.warn("[Payout] 결과 반영 생략 — uid={}, 현재 상태={}, 받은 결과={} {}", uid, s.getStatus(), code, msg);
+                }
                 return SettlementDto.HistoryResponse.from(s);
             }
-            s.setStatus(to);
+            Settlement s = settlementRepository.findById(uid).orElseThrow();
             s.setPayoutResultCode(code);
             s.setPayoutResultMsg(msg);
             log.info("[Payout] 지급 요청 결과 — uid={}, status={}, code={}, msg={}", uid, to, code, msg);

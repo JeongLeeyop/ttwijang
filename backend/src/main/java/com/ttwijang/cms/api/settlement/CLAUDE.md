@@ -106,6 +106,22 @@ FAILED ─재요청(다른 지급일)─▶ REQUESTING   /   PENDING·FAILED ─
    같은 팀 지급을 하나씩만 허용하므로 송금결과 매칭 키(idMall + dtPay + 금액)가 겹치지 않는다. FAILED 재요청은 **다른 지급일**만 허용.
 6. **정산서에 담긴 매치는 운영자가 취소할 수 없다**(`MatchService.cancelMatch`, 2026-11-17) — 취소된 매치의 환불은 상계되지 않으므로.
    매치 행 쓰기 잠금으로 정산서 생성과의 동시 실행도 막는다. 자세한 건 `api/match/CLAUDE.md`.
+8. **잔액 부족은 결과로 안 남는다 (2026-11-23 확인).** 이니시스는 지급대행 잔액이 모자라도 payreq를 SB01로 받고, 지급일에
+   송금만 안 한다 — 송금결과는 SC02(데이터 없음), 잔액대사도 SD02. 그래서:
+   - 지급 요청 전 `checkBalance`: paycheck가 SD01이고 `totalAmt < 지급액`일 때만 막는다(SD02·조회 실패는 통과).
+   - 동기화: 지급일이 **지난** REQUESTED 건에 결과가 없으면 `payoutResultMsg`만 "송금결과 없음"으로 표시(자동 FAILED 금지), `overdue` 집계.
+   - 관리자 "미송금 처리" = `markRequestFailed`의 REQUESTED 분기(`markUnremitted`): 지급일 **다음 날부터**(10번 참고) + 송금결과 없음 + **항상 force**
+     ("미송금 확인" 입력 — 이니시스에 그 건이 재시도 없이 종료됐음을 확인한 경우만). FAILED 후 다른 지급일로 재요청.
+9. **정산서 취소는 행 잠금(`findByUidForUpdate`)으로 읽고 상태를 확인한다**(2026-12-01) — 일반 조회였을 땐 확인~삭제 사이에
+   지급 요청이 REQUESTING으로 바꿔 이니시스에 접수시켜도 정산서·원장이 지워져, 돈은 나가고 원장은 풀려 다음 달에 또 담겼다.
+10. **지급일 당일에는 미송금(REQUESTED)·미접수(REQUESTING) 실패 처리 불가**(2026-12-01) — 당일 오후에 송금될 수 있는데,
+   오전에 FAILED로 돌려 다른 날로 재요청하면 `checkPreviousAttempt`에도 안 보여 이중 지급된다. 다음 날부터 가능(관리자 화면도 지급일 다음 날부터 버튼 노출).
+11. **지급 요청 응답 반영은 조건부 UPDATE**(`transitionIfRequest`: 그 requestId가 아직 REQUESTING일 때만, 2026-12-01). 예전엔 open-in-view로
+   캐시된 옛 객체를 보고 save해서, 그 사이 바뀐 FAILED·재요청 상태를 늦은 응답이 덮어쓸 수 있었다. 실패 처리 뒤 늦게 온 응답이 "접수"면
+   `payoutResultMsg`에 `⚠️ 실패 처리 뒤…` 표시 → `checkPreviousAttempt`가 재요청·수동 이체를 막는다(정산서 취소·재생성으로만 진행).
+13. **FAILED 정산서 취소도 이전 요청 송금 여부를 확인**(`checkNotRemitted`, 2026-12-03) — 취소하면 원장이 풀려 다음 정산서로 같은 돈이 또 나가므로
+   재요청·수동 완료와 같은 위험이다. 확인은 행 잠금(첫 조회) 뒤에 한다.
+12. 미접수 처리(REQUESTING → FAILED)는 **요청 후 3분이 지나야** 가능 — 이니시스 호출이 아직 진행 중일 수 있어서.
 7. 정산 API(`/api/admin/settlement/**`)는 `ROLE_ADMIN` 토큰 필수 (`ResourceServerConfig`) — 그 외 `/api/admin/**`는 여전히 permitAll(TODO 참고).
 
 ### 운영자 본인 등록 (2026-11-20)
