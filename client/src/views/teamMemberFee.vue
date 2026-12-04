@@ -300,7 +300,7 @@ export default class TeamMemberFee extends Vue {
       this.report = res.data;
     } catch (e) {
       this.report = null;
-      this.$message.error('월별 수입을 불러오지 못했습니다.');
+      this.$message.error(e?.response?.data?.message || '월별 수입을 불러오지 못했습니다.');
     } finally {
       this.reportLoading = false;
     }
@@ -317,7 +317,20 @@ export default class TeamMemberFee extends Vue {
     this.loadReport();
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private confirmKickBusy = false;
+
   private async confirmKick(member: MemberFeeStatus): Promise<void> {
+    if (this.confirmKickBusy) return;
+    this.confirmKickBusy = true;
+    try {
+      await this.confirmKickOnce(member);
+    } finally {
+      this.confirmKickBusy = false;
+    }
+  }
+
+  private async confirmKickOnce(member: MemberFeeStatus): Promise<void> {
     try {
       await this.$confirm(
         `${member.userName || '이 회원'} 님을 팀에서 강제 탈퇴시키겠습니까? 정기결제(월 회비)도 함께 해지되며 되돌릴 수 없습니다.`,
@@ -333,7 +346,7 @@ export default class TeamMemberFee extends Vue {
       this.$message.success('강제 탈퇴 처리되었습니다.');
       this.members = this.members.filter((m) => m.userUid !== member.userUid);
     } catch (e) {
-      this.$message.error('강제 탈퇴 처리에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '강제 탈퇴 처리에 실패했습니다.');
     } finally {
       this.kickingUid = '';
     }
@@ -359,6 +372,12 @@ export default class TeamMemberFee extends Vue {
   }
 
   private settlementLabel(status: string): string {
+    const date = this.report && this.report.payoutDate;
+    if (status === 'REQUESTED' && date) {
+      // 지급일이 지났는데 아직 송금 예정이면 이니시스에서 송금되지 않은 것(잔액 부족 등) — 관리자가 재요청 처리
+      if (date < this.todayYmd()) return '지급 지연';
+      return `송금 예정 ${Number(date.substring(4, 6))}/${Number(date.substring(6, 8))}`;
+    }
     const labels: Record<string, string> = {
       COMPLETED: '지급 완료',
       REQUESTED: '송금 예정',
@@ -367,6 +386,11 @@ export default class TeamMemberFee extends Vue {
       FAILED: '지급 지연',
     };
     return labels[status] || '정산 전';
+  }
+
+  private todayYmd(): string {
+    const d = new Date();
+    return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   }
 
   private itemTypeLabel(type: string): string {

@@ -60,6 +60,8 @@ export default class TeamCompletePage extends Vue {
 
   private inviteCode = ''
 
+  private teamCode = ''
+
   private teamUid = ''
 
   private isLoading = false
@@ -149,6 +151,7 @@ export default class TeamCompletePage extends Vue {
       const response = await createTeam(createRequest);
       this.teamUid = response.data.uid;
       this.inviteCode = response.data.inviteCode || response.data.teamCode;
+      this.teamCode = response.data.teamCode;
 
       this.$store.commit('teamCreation/CLEAR');
     } catch (error: any) {
@@ -161,7 +164,7 @@ export default class TeamCompletePage extends Vue {
   }
 
   private goToTeamInvite(): void {
-    this.$router.push(`/team/${this.inviteCode}`);
+    this.$router.push(this.teamCode ? `/team/${this.teamCode}` : '/team');
   }
 
   private shareInviteLink(): void {

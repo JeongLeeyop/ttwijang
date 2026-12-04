@@ -389,7 +389,20 @@ export default class MatchCreate extends Vue {
     return diffDays >= 0 && diffDays <= 7;
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private handleSubmitBusy = false;
+
   private async handleSubmit(): Promise<void> {
+    if (this.handleSubmitBusy) return;
+    this.handleSubmitBusy = true;
+    try {
+      await this.handleSubmitOnce();
+    } finally {
+      this.handleSubmitBusy = false;
+    }
+  }
+
+  private async handleSubmitOnce(): Promise<void> {
     if (!this.selectedDate) {
       this.$message.warning('날짜를 선택해주세요.');
       return;

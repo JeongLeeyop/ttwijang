@@ -475,7 +475,20 @@ export default class TeamSettings extends Vue {
     this.selectedMember = member;
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private confirmDelegateBusy = false;
+
   private async confirmDelegate(): Promise<void> {
+    if (this.confirmDelegateBusy) return;
+    this.confirmDelegateBusy = true;
+    try {
+      await this.confirmDelegateOnce();
+    } finally {
+      this.confirmDelegateBusy = false;
+    }
+  }
+
+  private async confirmDelegateOnce(): Promise<void> {
     if (!this.selectedMember) return;
     this.delegating = true;
     try {
@@ -484,7 +497,7 @@ export default class TeamSettings extends Vue {
       this.delegateDialogVisible = false;
       this.$router.push('/');
     } catch (e) {
-      this.$message.error('위임에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '위임에 실패했습니다.');
     } finally {
       this.delegating = false;
     }
@@ -512,7 +525,7 @@ export default class TeamSettings extends Vue {
         return;
       }
     } catch (e) {
-      this.$message.error('삭제 가능 여부를 확인하지 못했습니다.');
+      this.$message.error(e?.response?.data?.message || '삭제 가능 여부를 확인하지 못했습니다.');
       return;
     }
     this.deleteDialogVisible = true;
@@ -526,7 +539,7 @@ export default class TeamSettings extends Vue {
       this.deleteDialogVisible = false;
       this.$router.push('/');
     } catch (e) {
-      this.$message.error('삭제 요청에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '삭제 요청에 실패했습니다.');
     } finally {
       this.deleteRequesting = false;
     }
@@ -540,7 +553,11 @@ export default class TeamSettings extends Vue {
 
 <style scoped>
 .team-settings-page {
-  min-height: 100vh;
+  /* authLayout(height:100vh, overflow:hidden) 안에서 직접 스크롤 — 예전엔 화면 아래가 잘려 스크롤이 안 됐다(2026-12-04) */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #f5f6fa;
 }
 

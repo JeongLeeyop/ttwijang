@@ -621,7 +621,7 @@
 
     <!-- 구단주 정보 모달 -->
     <transition name="fade">
-      <div v-if="ownerInfoVisible" class="action-modal-overlay" @click.self="ownerInfoVisible = false">
+      <div v-if="ownerInfoVisible" class="action-modal-overlay" @touchmove.self.prevent @click.self="ownerInfoVisible = false">
         <transition name="slide-up">
           <div v-if="ownerInfoVisible" class="action-modal-sheet">
             <div class="action-modal-header">
@@ -662,7 +662,7 @@
 
     <!-- Action Modal (Bottom Sheet) -->
     <transition name="fade">
-      <div v-if="showActionModal" class="action-modal-overlay" @click.self="showActionModal = false">
+      <div v-if="showActionModal" class="action-modal-overlay" @touchmove.self.prevent @click.self="showActionModal = false">
         <transition name="slide-up">
           <div v-if="showActionModal" class="action-modal-sheet">
             <div class="action-modal-header">
@@ -690,7 +690,7 @@
 
     <!-- 글쓰기 모달 -->
     <transition name="fade">
-      <div v-if="showWriteModal" class="write-modal-overlay" @click.self="closeWriteModal">
+      <div v-if="showWriteModal" class="write-modal-overlay" @touchmove.self.prevent @click.self="closeWriteModal">
         <transition name="slide-up">
           <div v-if="showWriteModal" class="write-modal-sheet">
             <div class="write-modal-header">
@@ -1066,6 +1066,9 @@ export default class TeamPage extends Vue {
         this.$router.replace('/');
         return;
       }
+    } else if (this.$route.query.teamUid) {
+      // /team?teamUid=... (팀원 상세 등에서 이동) — 예전엔 무시하고 내 팀을 보여줬다
+      this.teamUid = this.$route.query.teamUid as string;
     } else {
       try {
         const res = await getMyTeams();
@@ -1123,8 +1126,10 @@ export default class TeamPage extends Vue {
         this.loadMyRole(),
       ]);
       await this.loadTabData();
-    } catch (error) {
+    } catch (error: any) {
       console.error('팀 정보 로드 실패:', error);
+      // 삭제된 팀 등 — 빈 화면으로 두지 않고 이유를 알린다
+      this.$message.error(error?.response?.data?.message || '팀 정보를 불러오지 못했습니다.');
     } finally {
       this.isLoading = false;
     }
@@ -1260,7 +1265,7 @@ export default class TeamPage extends Vue {
       this.$message.success('신고가 접수되었습니다. 신고한 글은 더 이상 보이지 않습니다.');
       await this.reloadCommunity(this.reportTarget.postUid);
     } catch (e) {
-      this.$message.error('신고에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '신고에 실패했습니다.');
     } finally {
       this.reportSubmitting = false;
     }
@@ -1282,7 +1287,7 @@ export default class TeamPage extends Vue {
       this.$message.success('차단했습니다.');
       await this.reloadCommunity(this.expandedPostUid);
     } catch (e) {
-      this.$message.error('차단에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '차단에 실패했습니다.');
     }
   }
 
@@ -1325,11 +1330,24 @@ export default class TeamPage extends Vue {
         post.likeStatus = true;
       }
     } catch (e) {
-      this.$message.error('좋아요 처리에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '좋아요 처리에 실패했습니다.');
     }
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private submitCommentBusy = false;
+
   private async submitComment(postUid: string): Promise<void> {
+    if (this.submitCommentBusy) return;
+    this.submitCommentBusy = true;
+    try {
+      await this.submitCommentOnce(postUid);
+    } finally {
+      this.submitCommentBusy = false;
+    }
+  }
+
+  private async submitCommentOnce(postUid: string): Promise<void> {
     if (!this.isMember && !this.isOwner) {
       this.$message.warning('팀 회원만 댓글을 작성할 수 있습니다.');
       return;
@@ -1349,7 +1367,7 @@ export default class TeamPage extends Vue {
         post.commentCount = (post.commentCount || 0) + 1;
       }
     } catch (e) {
-      this.$message.error('댓글 작성에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '댓글 작성에 실패했습니다.');
     }
   }
 
@@ -1372,7 +1390,7 @@ export default class TeamPage extends Vue {
       await this.loadPostComments(postUid);
       this.$message.success('댓글이 수정되었습니다.');
     } catch (e) {
-      this.$message.error('댓글 수정에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '댓글 수정에 실패했습니다.');
     }
   }
 
@@ -1391,8 +1409,11 @@ export default class TeamPage extends Vue {
         if (post) post.commentCount = Math.max(0, (post.commentCount || 1) - 1);
       }
       this.$message.success('댓글이 삭제되었습니다.');
-    } catch (e) {
-      // 취소
+    } catch (e: any) {
+      // 확인 창 취소('cancel'/'close')는 조용히, 삭제 실패는 알린다 — 예전엔 둘 다 무시돼 실패해도 아무 반응이 없었다
+      if (e !== 'cancel' && e !== 'close') {
+        this.$message.error(e?.response?.data?.message || '댓글 삭제에 실패했습니다.');
+      }
     }
   }
 
@@ -1465,7 +1486,7 @@ export default class TeamPage extends Vue {
         this.writeForm.imageFileUid = res.data.uid;
       }
     } catch (e) {
-      this.$message.error('이미지 업로드에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '이미지 업로드에 실패했습니다.');
     }
   }
 
@@ -1482,7 +1503,20 @@ export default class TeamPage extends Vue {
     }
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private submitWriteFormBusy = false;
+
   private async submitWriteForm(): Promise<void> {
+    if (this.submitWriteFormBusy) return;
+    this.submitWriteFormBusy = true;
+    try {
+      await this.submitWriteFormOnce();
+    } finally {
+      this.submitWriteFormBusy = false;
+    }
+  }
+
+  private async submitWriteFormOnce(): Promise<void> {
     if (!this.writeForm.title.trim()) {
       this.$message.warning('제목을 입력하세요.');
       return;
@@ -1511,7 +1545,7 @@ export default class TeamPage extends Vue {
       this.closeWriteModal();
       await this.loadCommunityPosts();
     } catch (e) {
-      this.$message.error('게시글 처리에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '게시글 처리에 실패했습니다.');
     }
   }
 
@@ -1525,8 +1559,11 @@ export default class TeamPage extends Vue {
       await deleteTeamPost(post.uid);
       this.$message.success('게시글이 삭제되었습니다.');
       await this.loadCommunityPosts();
-    } catch (e) {
-      // 취소
+    } catch (e: any) {
+      // 확인 창 취소('cancel'/'close')는 조용히, 삭제 실패는 알린다 — 예전엔 둘 다 무시돼 실패해도 아무 반응이 없었다
+      if (e !== 'cancel' && e !== 'close') {
+        this.$message.error(e?.response?.data?.message || '게시글 삭제에 실패했습니다.');
+      }
     }
   }
 
@@ -1619,6 +1656,8 @@ export default class TeamPage extends Vue {
 
   private handleDocumentClickForMenu(): void {
     if (this.openMenuMatchUid) this.openMenuMatchUid = '';
+    // 게스트 모집 메뉴도 바깥을 누르면 닫는다 — 예전엔 매치 메뉴만 닫혀 게스트 메뉴가 열린 채 남았다
+    if (this.openMenuGuestUid) this.openMenuGuestUid = '';
   }
 
   private async handleMatchMenuCommand(command: string, match: any): Promise<void> {
@@ -1968,7 +2007,7 @@ export default class TeamPage extends Vue {
       this.teamInfo.recruitingMembers = false;
       this.$message.success('회원 모집이 종료되었습니다.');
     } catch (e) {
-      this.$message.error('모집 종료에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '모집 종료에 실패했습니다.');
     }
   }
 
@@ -3610,9 +3649,14 @@ export default class TeamPage extends Vue {
 .action-modal-sheet {
   width: 100%;
   max-width: 480px;
+  /* 작은 화면에서 위가 잘리고 스크롤이 안 되던 것 수정(2026-12-04) */
+  max-height: 85vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: #fff;
   border-radius: 20px 20px 0 0;
-  padding: 24px 20px calc(32px + 70px);
+  padding: 24px 20px calc(32px + 70px + env(safe-area-inset-bottom));
   box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.12);
 }
 
@@ -3760,7 +3804,9 @@ export default class TeamPage extends Vue {
   border-radius: 20px 20px 0 0;
   max-height: 90vh;
   overflow-y: auto;
-  padding-bottom:80px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }
 
 .write-modal-header {

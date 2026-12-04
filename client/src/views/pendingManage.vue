@@ -229,7 +229,7 @@ export default class PendingManage extends Vue {
       this.pendingList = Array.isArray(res.data) ? res.data : [];
     } catch (error) {
       console.error('대기 목록 조회 실패:', error);
-      this.$message.error('가입 대기 목록을 불러오지 못했습니다.');
+      this.$message.error(error?.response?.data?.message || '가입 대기 목록을 불러오지 못했습니다.');
     } finally {
       this.isLoading = false;
     }
@@ -352,7 +352,7 @@ export default class PendingManage extends Vue {
       this.$message.success(`탈퇴 신청이 ${action}되었습니다.`);
       this.leaveList = this.leaveList.filter((m) => m.uid !== memberUid);
     } catch (error) {
-      this.$message.error('처리 중 오류가 발생했습니다.');
+      this.$message.error(error?.response?.data?.message || '처리 중 오류가 발생했습니다.');
     } finally {
       this.processingUid = '';
     }
@@ -370,7 +370,7 @@ export default class PendingManage extends Vue {
       this.pendingList = this.pendingList.filter((m) => m.uid !== memberUid);
     } catch (error) {
       console.error('가입 신청 처리 실패:', error);
-      this.$message.error('처리 중 오류가 발생했습니다.');
+      this.$message.error(error?.response?.data?.message || '처리 중 오류가 발생했습니다.');
     } finally {
       this.processingUid = '';
     }

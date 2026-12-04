@@ -577,10 +577,8 @@
           v-show="accordionOpen.rules"
           class="accordion-body"
         >
-          <div
-            class="accordion-text"
-            v-html="leagueRules"
-          ></div>
+          <!-- 관리자 리그 규칙은 일반 텍스트(textarea) — v-html이면 '<' 등이 태그로 해석됐다(2026-12-04) -->
+          <div class="accordion-text">{{ leagueRules }}</div>
         </div>
       </div>
       <div
@@ -2580,4 +2578,5 @@ export default class MatchDetail extends Vue {
   color: #e6a23c;
   margin-top: 4px;
 }
+
 </style>

@@ -371,14 +371,22 @@ export default class MyApplicationsPage extends Vue {
     this.$router.push({ name: 'MatchDetail', params: { uid: matchUid } });
   }
 
+  /**
+   * 서버와 같은 날짜 단위 비교 — 경기일 > (오늘 + N일). 예전엔 new Date('YYYY-MM-DD')(=오전 9시)와 현재 시각을 비교해
+   * 오전 9시 전에는 취소 버튼이 보이는데 누르면 "취소 기한이 지났습니다"로 실패했다.
+   */
+  private isAfterCancelDeadline(matchDate: string): boolean {
+    const d = new Date();
+    d.setDate(d.getDate() + this.cancelDaysBeforeMatch);
+    const deadline = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return String(matchDate).slice(0, 10) > deadline;
+  }
+
   private isCancellable(item: MatchApplication): boolean {
     if (item.applicationStatus !== 'APPROVED') return false;
     if (item.matchStatus !== 'RECRUITING' && item.matchStatus !== 'MATCHED') return false;
     if (!item.matchDate) return false;
-    const matchDate = new Date(item.matchDate);
-    const deadline = new Date();
-    deadline.setDate(deadline.getDate() + this.cancelDaysBeforeMatch);
-    return matchDate > deadline;
+    return this.isAfterCancelDeadline(item.matchDate);
   }
 
   private async handleCancelApplication(item: MatchApplication, event: Event): Promise<void> {
@@ -465,10 +473,7 @@ export default class MyApplicationsPage extends Vue {
     if (item.applicationStatus !== 'APPROVED') return false;
     if (item.matchStatus !== 'SCHEDULED') return false;
     if (!item.matchDate) return false;
-    const matchDate = new Date(item.matchDate);
-    const deadline = new Date();
-    deadline.setDate(deadline.getDate() + this.cancelDaysBeforeMatch);
-    return matchDate > deadline;
+    return this.isAfterCancelDeadline(item.matchDate);
   }
 
   private async handleCancelLeagueApplication(
@@ -507,7 +512,20 @@ export default class MyApplicationsPage extends Vue {
     }
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private handleCancelTeamApplicationBusy = false;
+
   private async handleCancelTeamApplication(): Promise<void> {
+    if (this.handleCancelTeamApplicationBusy) return;
+    this.handleCancelTeamApplicationBusy = true;
+    try {
+      await this.handleCancelTeamApplicationOnce();
+    } finally {
+      this.handleCancelTeamApplicationBusy = false;
+    }
+  }
+
+  private async handleCancelTeamApplicationOnce(): Promise<void> {
     try {
       await this.$confirm(
         '가입 신청을 정말 취소하시겠습니까?',

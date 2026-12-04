@@ -427,7 +427,20 @@ export default class GuestRecruit extends Vue {
     return `${m}월 ${day}일 (${dow})`;
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private handleSubmitBusy = false;
+
   private async handleSubmit(): Promise<void> {
+    if (this.handleSubmitBusy) return;
+    this.handleSubmitBusy = true;
+    try {
+      await this.handleSubmitOnce();
+    } finally {
+      this.handleSubmitBusy = false;
+    }
+  }
+
+  private async handleSubmitOnce(): Promise<void> {
     try {
       const data: CreateGuestRecruitmentRequest = {
         teamUid: this.teamUid,
@@ -456,7 +469,7 @@ export default class GuestRecruit extends Vue {
       }).catch(() => { /* ignore NavigationDuplicated */ });
     } catch (error) {
       console.error('Failed to create guest recruitment:', error);
-      this.$message.error('게스트 모집 등록에 실패했습니다.');
+      this.$message.error(error?.response?.data?.message || '게스트 모집 등록에 실패했습니다.');
     }
   }
 }

@@ -613,7 +613,7 @@ export default class MyPage extends Vue {
         this.$message.success('탈퇴 신청이 완료되었습니다. 운영자 승인을 기다려주세요.');
         this.isLeavePending = true;
       } catch (error) {
-        this.$message.error('탈퇴 신청에 실패했습니다.');
+        this.$message.error(error?.response?.data?.message || '탈퇴 신청에 실패했습니다.');
       }
     }).catch(() => { /* 취소 */ });
   }
@@ -637,7 +637,7 @@ export default class MyPage extends Vue {
       this.blockedUsers = this.blockedUsers.filter((u) => u.userUid !== user.userUid);
       this.$message.success('차단을 해제했습니다.');
     } catch (e) {
-      this.$message.error('차단 해제에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '차단 해제에 실패했습니다.');
     }
   }
 

@@ -198,7 +198,7 @@ export default class PendingApproval extends Vue {
       this.$router.replace('/match');
     } catch (error) {
       console.error('가입 신청 취소 실패:', error);
-      this.$message.error('가입 신청 취소에 실패했습니다.');
+      this.$message.error(error?.response?.data?.message || '가입 신청 취소에 실패했습니다.');
     } finally {
       this.isCancelling = false;
     }

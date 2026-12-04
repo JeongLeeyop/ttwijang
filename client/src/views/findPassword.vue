@@ -144,7 +144,20 @@ export default class FindPassword extends Vue {
     }
   }
 
-  private async handleNext() {
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private handleNextBusy = false;
+
+  private async handleNext(): Promise<void> {
+    if (this.handleNextBusy) return;
+    this.handleNextBusy = true;
+    try {
+      await this.handleNextOnce();
+    } finally {
+      this.handleNextBusy = false;
+    }
+  }
+
+  private async handleNextOnce(): Promise<void> {
     if (!this.email) {
       this.$message.warning('이메일을 입력해주세요.');
       return;

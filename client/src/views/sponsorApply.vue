@@ -273,7 +273,7 @@ export default class SponsorApply extends Vue {
       if (this.bannerImageFile) {
         const formData = new FormData();
         formData.append('file', this.bannerImageFile);
-        const uploadResponse = await uploadFile('sponsor', formData);
+        const uploadResponse = await uploadFile('/attached-file', formData);
         const uploadedFile = uploadResponse.data;
         if (uploadedFile && uploadedFile.uid) {
           bannerImageUrl = `/api/attached-file/${uploadedFile.uid}`;
@@ -288,8 +288,9 @@ export default class SponsorApply extends Vue {
       });
       this.$message.success('광고 신청이 완료되었습니다!');
       this.$router.go(-1);
-    } catch (e) {
-      // axios interceptor가 처리
+    } catch (e: any) {
+      // 앱 인터셉터는 오류 메시지를 띄우지 않는다 — 예전엔 잔액 부족·광고 불가 팀이어도 아무 반응이 없었다
+      this.$message.error(e?.response?.data?.message || '광고 신청에 실패했습니다.');
     } finally {
       this.isSubmitting = false;
     }

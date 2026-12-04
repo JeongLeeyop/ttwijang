@@ -525,7 +525,7 @@ export default class TeamProfileEdit extends Vue {
       this.$router.go(-1);
     } catch (error) {
       console.error('팀 프로필 수정 실패:', error);
-      this.$message.error('팀 프로필 수정에 실패했습니다.');
+      this.$message.error(error?.response?.data?.message || '팀 프로필 수정에 실패했습니다.');
     } finally {
       this.isSaving = false;
     }
