@@ -134,6 +134,7 @@ public class TeamFeeReportService {
                 .sponsorshipCount(count(items, "SPONSORSHIP"))
                 .settlementDays(settlementService.getConfig().getSettlementDays())
                 .settlementStatus(settlementStatus)
+                .payoutDate(settlement.map(Settlement::getPayoutDate).orElse(null))
                 .items(items)
                 .build();
     }

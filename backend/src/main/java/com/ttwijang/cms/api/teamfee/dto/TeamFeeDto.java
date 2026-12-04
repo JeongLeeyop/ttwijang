@@ -165,6 +165,8 @@ public class TeamFeeDto {
         private Integer settlementDays;
         /** 정산 상태 — NONE(정산서 없음) | PENDING | REQUESTING | REQUESTED | FAILED | COMPLETED */
         private String settlementStatus;
+        /** 이니시스 지급일 yyyyMMdd (지급 요청 후에만) */
+        private String payoutDate;
         private List<com.ttwijang.cms.api.settlement.dto.SettlementDto.ItemResponse> items;
     }
 }

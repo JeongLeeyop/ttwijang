@@ -15,6 +15,9 @@ import com.ttwijang.cms.entity.Team;
 import com.ttwijang.cms.entity.TeamFeeSubscription;
 import com.ttwijang.cms.entity.TeamMember;
 
+import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -37,6 +40,7 @@ public class TeamMembershipCompletionService {
     private final CashTransactionRepository cashTransactionRepository;
     private final NotificationService notificationService;
     private final FeatureFlags featureFlags;
+    private final EntityManager entityManager;
 
     /**
      * 필요한 결제가 모두 끝났으면 가입을 확정(APPROVED + memberCount 증가 + 알림).
@@ -47,7 +51,13 @@ public class TeamMembershipCompletionService {
     @Transactional
     public boolean completeIfAllFeesSettled(String teamUid, String userUid) {
         TeamMember member = teamMemberRepository.findByTeamUidAndUserUid(teamUid, userUid).orElse(null);
-        if (member == null || member.getStatus() != TeamMember.MemberStatus.PAYMENT_PENDING) {
+        if (member == null) {
+            return false;
+        }
+        // 잠금 + 최신값으로 다시 읽는다(2026-12-03). 호출부(첫 달 청구·가입비)가 같은 요청에서 회원을 먼저 읽어 두면(open-in-view)
+        // 옛 객체가 그대로 와서, 동시에 두 번 불리면 둘 다 PAYMENT_PENDING을 보고 memberCount를 두 번 올렸다.
+        entityManager.refresh(member, LockModeType.PESSIMISTIC_WRITE);
+        if (member.getStatus() != TeamMember.MemberStatus.PAYMENT_PENDING) {
             return false;
         }
 

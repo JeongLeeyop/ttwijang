@@ -25,6 +25,8 @@
 - BR-01-1: 가입비와 월회비가 둘 다 있으면 **둘 다 끝나야** APPROVED로 전환됨. 어느 쪽이 먼저 끝날지
   알 수 없으므로 양쪽 완료 시점에서 공통으로 `TeamMembershipCompletionService.completeIfAllFeesSettled()`를
   호출해 판정함(한쪽만 끝난 상태면 아무 일도 일어나지 않고 PAYMENT_PENDING 유지).
+- BR-01-1a (2026-12-03): `completeIfAllFeesSettled`는 회원을 `entityManager.refresh(.., PESSIMISTIC_WRITE)`로 다시 읽고 판정한다 —
+  호출부가 같은 요청에서 먼저 읽어 둔 옛 객체(open-in-view)로 판정하면 동시 호출 두 번이 둘 다 가입 확정해 memberCount가 2 올랐다.
 - BR-01-2: 가입비 금액은 반드시 서버가 `Team.joinFee`에서 조회해 확정함 — 클라이언트가 보낸 금액을
   쓰면 위변조 가능.
 - BR-01-3: 가입비 납부 여부는 별도 테이블 없이 `CashTransaction`(type=`USE`,
@@ -127,10 +129,14 @@
 - 납부 여부는 **팀+회원+월** 단위(`existsByTeamUidAndUserUidAndPeriodAndStatus`). 같은 달 재등록 시 청구 생략.
 - 청구 트랜잭션과 후속 처리(활성화·가입 확정·알림) 트랜잭션을 분리 — 후속 처리 예외로 PAID 기록이 롤백되면 재시도 시 재청구됨.
 - 이니시스 승인 이후 사용내역(CashTransaction) 기록 실패는 로그만 남김 — 예전엔 이걸 FAILED로 처리해 재청구 위험이 있었다.
+  ⚠️ 기록은 **별도 트랜잭션(REQUIRES_NEW)** 으로 한다(2026-12-01, `recordCashHistory`). `recordTeamFeePayment`는 `@Transactional`이라
+  같은 트랜잭션에 합류하면 예외를 catch해도 청구 트랜잭션이 rollback-only가 되어 커밋 시 PAID 기록이 롤백됐다(재청구 위험).
+- 청구일(`billingDay`)이 그 달에 없으면(29~31일 등록) **말일에 청구**(`runDailyBilling`, 2026-12-01). 예전엔 그 달 청구가 통째로 빠졌다.
 - 일일 배치는 구독별 개별 트랜잭션 — 한 건 예외로 앞선 승인 건들의 PAID 기록이 롤백되지 않게.
 - 가입비(`TeamJoinFeeService.payJoinFee`)도 같은 방식(회원 row 잠금 + RC)으로 연타 이중 차감 방지.
 - `team_fee_payment`에 (subscription_uid, period) 중복 row가 실데이터로 존재 → 단건 조회는
   `findFirstBySubscriptionUidAndPeriodOrderByCreatedDateDesc` 사용(유니크 인덱스는 데이터 정리 후 검토).
+- 정기청구 호출 타임아웃 60초(`InicisBillingClient`, 2026-12-01) — 예전엔 없어서 응답이 안 오면 회원 잠금을 쥔 채 멈추고 03시 배치가 뒤 구독을 못 돌았다.
 - 남은 위험(TODO): 이니시스 응답 타임아웃 시 실제로는 승인됐는데 FAILED로 기록될 수 있음 → 재시도 시 재청구 가능.
   이니시스 거래조회 API로 moid 승인 여부를 확인한 뒤 재청구하는 보강이 필요.
 
@@ -281,3 +287,8 @@
 가입비/월회비 완료 시점이 서로 달라서, 양쪽이 공통으로 호출하는 판정 로직을 분리해 둠.
 가입비 납부 확인을 `TeamJoinFeeService`가 아니라 `PaymentRequestRepository`로 직접 하는 이유는
 `TeamJoinFeeService`가 이 서비스를 주입받기 때문(순환 참조 방지).
+
+## 정기 청구 시 팀·회원 상태 확인 (2026-12-04)
+
+`billMonthly`는 청구 전에 팀이 `DELETED`이거나 회원이 없음/APPROVED·LEAVE_PENDING·PAYMENT_PENDING이 아니면 **청구하지 않고 구독을 CANCELLED**로 바꾼다.
+예전엔 팀 삭제 승인이 구독을 해지하지 않았고 배치도 상태를 보지 않아 삭제된 팀 회비가 매달 청구됐다(`TeamService.approveDeleteTeam`도 이제 구독 해지).

@@ -54,7 +54,16 @@ public class TeamFeeController {
     @Operation(summary = "이니시스 빌키 발급 결과 수신(returnUrl)")
     @PostMapping("/billing/return")
     public ResponseEntity<Void> billingReturn(@RequestParam Map<String, String> params) {
-        TeamFeeDto.BillingReturnResult result = teamFeeBillingService.handleBillingReturn(params);
+        TeamFeeDto.BillingReturnResult result;
+        try {
+            result = teamFeeBillingService.handleBillingReturn(params);
+        } catch (Exception e) {
+            // 결제창에서 돌아온 브라우저가 오류 페이지에 갇히지 않게 결과 화면으로 보낸다(2026-12-04)
+            org.slf4j.LoggerFactory.getLogger(TeamFeeController.class)
+                    .error("[TeamFee] 빌키 등록 결과 처리 중 오류", e);
+            result = TeamFeeDto.BillingReturnResult.builder()
+                    .success(false).message("정기결제 등록 처리 중 오류가 발생했습니다. 고객센터로 문의해주세요.").build();
+        }
 
         StringBuilder location = new StringBuilder(billingResultUrl)
                 .append("?success=").append(result.isSuccess());

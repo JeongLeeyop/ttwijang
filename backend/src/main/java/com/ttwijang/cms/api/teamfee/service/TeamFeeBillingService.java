@@ -406,11 +406,14 @@ public class TeamFeeBillingService {
     public void runDailyBilling() {
         sweepPendingFirstCharges();
 
-        int today = LocalDate.now().getDayOfMonth();
+        LocalDate now = LocalDate.now();
+        int today = now.getDayOfMonth();
+        int lastDay = now.lengthOfMonth();
 
         for (TeamFeeSubscription candidate
                 : subscriptionRepository.findByStatus(TeamFeeSubscription.SubscriptionStatus.ACTIVE)) {
-            if (candidate.getBillingDay() == null || candidate.getBillingDay() != today) continue;
+            // 29~31일 등록 구독은 그날이 없는 달엔 말일에 청구 — 예전엔 일치하는 날이 없어 그 달 청구가 통째로 빠졌다(2026-12-01)
+            if (candidate.getBillingDay() == null || Math.min(candidate.getBillingDay(), lastDay) != today) continue;
             try {
                 inChargeTransaction(status -> {
                     billMonthly(candidate);
@@ -432,6 +435,20 @@ public class TeamFeeBillingService {
 
         Team team = teamRepository.findByUid(subscription.getTeamUid()).orElse(null);
         if (team == null || team.getMonthlyFee() == null || team.getMonthlyFee() <= 0) return;
+
+        // 팀이 삭제됐거나 더는 팀원이 아니면 청구하지 않고 구독을 해지한다(2026-12-04). 예전엔 팀 삭제 승인이 구독을
+        // 해지하지 않아 삭제된 팀 회비가 매달 청구됐고, 이 배치도 팀·회원 상태를 보지 않았다.
+        boolean memberActive = member != null
+                && (member.getStatus() == TeamMember.MemberStatus.APPROVED
+                        || member.getStatus() == TeamMember.MemberStatus.LEAVE_PENDING
+                        || member.getStatus() == TeamMember.MemberStatus.PAYMENT_PENDING);
+        if (team.getStatus() == Team.TeamStatus.DELETED || !memberActive) {
+            subscription.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
+            subscriptionRepository.save(subscription);
+            log.warn("[TeamFee] 삭제된 팀이거나 팀원이 아니어서 청구 없이 구독 해지 — subscriptionUid={}, teamStatus={}, memberStatus={}",
+                    subscription.getUid(), team.getStatus(), member != null ? member.getStatus() : null);
+            return;
+        }
 
         if (chargeOncePerPeriod(subscription, team)) {
             log.info("[TeamFee] 정기 청구 완료(또는 이번 달 납부 확인) — subscriptionUid={}", subscription.getUid());
@@ -607,12 +624,20 @@ public class TeamFeeBillingService {
         return true;
     }
 
-    /** 사용내역 기록은 부가 기록 — 실패해도 결제 결과(PAID 기록·트랜잭션 커밋)를 막지 않는다. */
+    /**
+     * 사용내역 기록은 부가 기록 — 실패해도 결제 결과(PAID 기록·트랜잭션 커밋)를 막지 않는다.
+     *
+     * ⚠️ 별도 트랜잭션(REQUIRES_NEW)으로 실행해야 한다(2026-12-01). recordTeamFeePayment는 @Transactional(REQUIRED)이라
+     * 청구 트랜잭션에 합류하는데, 그 안에서 예외가 나면 catch로 삼켜도 청구 트랜잭션이 rollback-only로 표시돼
+     * 커밋 시 UnexpectedRollbackException → **이니시스는 승인됐는데 PAID 기록이 롤백**되어 다음 시도에 또 청구된다.
+     */
     private void recordCashHistory(TeamFeeSubscription subscription, Team team, String description,
             String tid, CashTransaction.TransactionStatus status) {
         try {
-            cashService.recordTeamFeePayment(subscription.getUserUid(), team.getMonthlyFee(),
-                    CashTransaction.TransactionType.TEAM_FEE, description, subscription.getUid(), tid, status);
+            TransactionTemplate tx = new TransactionTemplate(transactionManager);
+            tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            tx.executeWithoutResult(s -> cashService.recordTeamFeePayment(subscription.getUserUid(), team.getMonthlyFee(),
+                    CashTransaction.TransactionType.TEAM_FEE, description, subscription.getUid(), tid, status));
         } catch (Exception e) {
             log.error("[TeamFee] 사용내역 기록 실패(결제 결과에는 영향 없음) — subscriptionUid={}, tid={}, error={}",
                     subscription.getUid(), tid, e.getMessage(), e);
