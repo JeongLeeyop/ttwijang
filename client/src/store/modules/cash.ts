@@ -3,13 +3,9 @@ import {
 } from 'vuex-module-decorators';
 import {
   getWallet,
-  chargeCash,
-  useCash,
   getTransactions,
   sponsorTeam,
   getMySponsorships,
-  ChargeRequest,
-  UseRequest,
   SponsorshipRequest,
   Wallet,
   Transaction,
@@ -78,38 +74,6 @@ export default class CashModule extends VuexModule implements CashState {
       this.SET_WALLET(response.data);
     } catch (error: any) {
       this.SET_ERROR(error.message || '지갑 정보를 불러오는데 실패했습니다.');
-    } finally {
-      this.SET_LOADING(false);
-    }
-  }
-
-  @Action
-  async charge(data: ChargeRequest): Promise<Transaction> {
-    this.SET_LOADING(true);
-    this.SET_ERROR(null);
-    try {
-      const response = await chargeCash(data);
-      await this.fetchWallet();
-      return response.data;
-    } catch (error: any) {
-      this.SET_ERROR(error.message || '충전에 실패했습니다.');
-      throw error;
-    } finally {
-      this.SET_LOADING(false);
-    }
-  }
-
-  @Action
-  async use(data: UseRequest): Promise<Transaction> {
-    this.SET_LOADING(true);
-    this.SET_ERROR(null);
-    try {
-      const response = await useCash(data);
-      await this.fetchWallet();
-      return response.data;
-    } catch (error: any) {
-      this.SET_ERROR(error.message || '캐시 사용에 실패했습니다.');
-      throw error;
     } finally {
       this.SET_LOADING(false);
     }

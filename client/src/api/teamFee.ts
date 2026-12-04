@@ -153,6 +153,8 @@ export interface MonthlyReport {
   settlementDays: number
   /** NONE | PENDING | REQUESTING | REQUESTED | FAILED | COMPLETED */
   settlementStatus: string
+  /** 이니시스 지급일 yyyyMMdd — 지급 요청 후에만 */
+  payoutDate: string | null
   items: MonthlyReportItem[]
 }
 
