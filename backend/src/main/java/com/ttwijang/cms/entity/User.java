@@ -48,6 +48,8 @@ public class User implements Serializable {
     private String userId;
 
     // 사용자 비밀번호
+    // 비밀번호 해시는 어떤 응답에도 나가지 않게(2026-12-04) — /api/me가 인증 객체(SinghaUser→User)를 그대로 직렬화해 해시가 노출됐다
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private String userPassword;
 
     // 이름

@@ -40,6 +40,14 @@ public class LoginAttemptService {
         attemptsCache.put(key, attempts);
     }
 
+    public boolean isBlocked(String key, int maxAttempt) {
+        try {
+            return attemptsCache.get(key) >= maxAttempt;
+        } catch (ExecutionException e) {
+            return false;
+        }
+    }
+
     public boolean isBlocked(String key) {
         try {
             return attemptsCache.get(key) >= MAX_ATTEMPT;

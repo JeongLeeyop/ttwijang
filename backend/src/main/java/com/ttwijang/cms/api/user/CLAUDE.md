@@ -66,17 +66,52 @@ RS256 서명 + iss + aud(`unids.ttwijang` / `kr.ttwijang.app`) 검증)로 확인
 
 서명 실패만 400, 나머지는 200(2xx 아니면 Apple이 재시도).
 
+## SMS 인증은 서버가 확인한다 (2026-12-04)
+
+`SmsService.verifyCode` 성공 시 Redis `SMS_VERIFIED:{번호}`(30분)를 남기고, 아래 API는 `assertVerified`로 직접 확인한다.
+예전엔 화면의 "인증완료" 상태만 믿어서 API를 바로 호출하면 인증 없이 통과했다 — **이메일+번호만 알면 남의 비밀번호를 재설정**할 수 있었다.
+
+| API | 처리 |
+|-----|------|
+| `join`, `completeSocialProfile` | 인증 확인 → 가입 후 `consumeVerified` |
+| `find-email` | 인증 확인(소진 안 함) |
+| `password/reset-request` | 인증 확인 + 소진 후 재설정 토큰 발급 |
+| `updateInfo` 번호 변경 | 새 번호 중복 확인 + 인증 확인 → 저장 후 소진 |
+
+인증번호 오입력은 5회까지(`SMS_ATTEMPT:{번호}`), 넘으면 그 인증번호 폐기. 번호 키는 하이픈 제거 기준.
+
+## 내 정보 수정 (`updateInfo`, 2026-12-04)
+
+MapStruct 전체 덮어쓰기(`updateDtoToEntity`)를 쓰지 않고 **보낸 항목만** 바꾼다. 예전엔 프로필 수정 화면이 보내지 않는
+주소·좌표가 null로, 마케팅 동의가 false로 지워졌고, `point`를 사용자가 임의 값으로 바꿀 수 있었다.
+email·userId·비밀번호·point는 이 API로 못 바꾼다. `update.marketingStatus`는 `Boolean`(null이면 유지).
+가입 시 카카오 좌표 조회 실패(null·통신 오류)는 가입을 막지 않는다.
+
+## 2026-12-04 기타 점검에서 바꾼 규칙
+
+- **SMS 발송 제한**(`SmsService.sendVerificationCode`): 같은 번호 50초 간격, 하루 10회(Redis `SMS_COOLDOWN:`, `SMS_DAILY:`). 비로그인 공개 API라 무제한 발송(문자 비용·문자 폭탄)이 가능했다. 인증번호는 운영 로그에 남기지 않음(테스트 모드에서만).
+- **로그인 계정별 실패 제한**: IP 기준(5회)에 더해 계정 기준 10회/1시간(`LoginAttemptService`, 키 `account:{userId}`). IP 기준만으론 `X-Forwarded-For`를 바꿔 우회 가능했다. 성공 시 계정 카운트 초기화.
+- **비활성화(`enabled=false`) 계정 로그인 차단**: 일반·소셜 로그인 모두. 관리자가 비활성화하면 기존 토큰도 삭제(`UserService.setEnabled`). 예전엔 enabled를 아무 데서도 확인하지 않았다.
+- **소셜 로그인 이메일 자동 연결 제거**(`CustomAuthenticationProvider.registerUser`): 같은 이메일의 기존 계정에 소셜 정보를 붙이던 로직 삭제 — 소셜 이메일은 본인 확인이 안 된 값일 수 있어 계정 탈취가 가능했고, 연결된 계정은 비밀번호 로그인까지 막혔다. 이메일이 겹치면 플레이스홀더 이메일로 별도 계정 생성.
+- **관리자 회원 삭제 = 탈퇴 익명화**: `UserService.delete`가 행을 지우던 것을 `ClientUserService.withdrawByAdmin`(회원 탈퇴와 같은 `withdrawUser`)으로 변경 — 캐시·결제 기록 보존, 팀 정리·구독 해지·토큰 삭제. 팀 운영자는 위임 전 거절.
+- **`User.userPassword`에 `@JsonIgnore`**: `/api/me`가 인증 객체를 그대로 직렬화해 비밀번호 해시가 응답에 나갔다.
+
+- `updateInfo` 휴대폰 번호는 하이픈을 뺀 숫자로 비교·저장 — 형식 차이만으로 "번호 변경"이 되어 매번 재인증을 요구하지 않게(2026-12-04).
+
 ## 비밀번호 재설정 플로우
 
 ```
-1. requestPasswordReset(email, phoneNumber) → UUID 토큰 반환 (30분 유효)
-2. resetPassword(resetToken, newPassword) → 비밀번호 변경 + 기존 토큰 무효화
+0. /api/client/sms/send → /api/client/sms/verify (서버에 인증 표시)
+1. requestPasswordReset(email, phoneNumber) → 인증 확인·소진 후 UUID 토큰 반환 (30분 유효)
+2. resetPassword(resetToken, newPassword) → 비밀번호 변경 + 기존 액세스·리프레시 토큰 무효화
 ```
 
 **주의**: 재설정 토큰을 **in-memory Map**에 저장 중 — 서버 재시작 시 초기화됨.
 
 ## 미완성 기능 (TODO)
 
+- [ ] 회원 탈퇴 시 앞으로 있을 매치·게스트 신청은 그대로 남는다(참가비는 캐시 소멸에 포함돼 동의받음) — 신청 자동 취소 여부 결정 필요
+- [ ] 카카오 REST API 키가 `ClientUserService.findLatLon`에 하드코딩 — 설정 파일로 이동 권장
 - [ ] 비밀번호 재설정 토큰 저장소를 **Redis**로 교체 (`resetTokenStore = new HashMap<>()` 부분)
 - [x] 탈퇴 시 `WithdrawHistory` 저장
 - [x] 소프트 삭제(익명화) 적용 — 미션/챌린지 삭제 코드는 이 프로젝트에 없는 기능이라 제거

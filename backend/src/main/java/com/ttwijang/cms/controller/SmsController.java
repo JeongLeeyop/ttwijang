@@ -56,6 +56,9 @@ public class SmsController {
                     .body(ApiResponse.error(errorMsg));
             }
             
+        } catch (IllegalArgumentException e) {
+            // 발송 제한
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         } catch (Exception e) {
             log.error("인증번호 전송 중 오류 발생", e);
             return ResponseEntity.internalServerError()
@@ -71,8 +74,7 @@ public class SmsController {
     public ResponseEntity<ApiResponse<Boolean>> verifyCode(
             @Valid @RequestBody SmsVerifyRequest request) {
         
-        log.info("인증번호 검증 요청 - 전화번호: {}, 인증번호: {}", 
-                 request.getPhoneNumber(), request.getVerificationCode());
+        log.info("인증번호 검증 요청 - 전화번호: {}", request.getPhoneNumber());
         
         try {
             boolean isValid = smsService.verifyCode(
