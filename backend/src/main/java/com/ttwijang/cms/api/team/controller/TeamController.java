@@ -9,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -48,15 +49,22 @@ public class TeamController {
     @Operation(summary = "팀 상세 조회")
     @GetMapping("/{uid}")
     public ResponseEntity<TeamDto.DetailResponse> getTeamDetail(
-            @Parameter(description = "팀 UID") @PathVariable String uid) {
-        return ResponseEntity.ok(teamService.getTeamDetail(uid));
+            @Parameter(description = "팀 UID") @PathVariable String uid,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(teamService.getTeamDetail(uid, viewerUid(userDetails)));
     }
 
     @Operation(summary = "팀 코드로 조회")
     @GetMapping("/code/{teamCode}")
     public ResponseEntity<TeamDto.DetailResponse> getTeamByCode(
-            @Parameter(description = "팀 코드") @PathVariable String teamCode) {
-        return ResponseEntity.ok(teamService.getTeamByCode(teamCode));
+            @Parameter(description = "팀 코드") @PathVariable String teamCode,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(teamService.getTeamByCode(teamCode, viewerUid(userDetails)));
+    }
+
+    /** 비로그인 조회 허용 — 계좌·초대 코드는 운영자에게만 내려간다(TeamService.toDetailResponse) */
+    private static String viewerUid(SinghaUser userDetails) {
+        return userDetails != null && userDetails.getUser() != null ? userDetails.getUser().getUid() : null;
     }
 
     @Operation(summary = "팀 목록 조회")
@@ -226,12 +234,14 @@ public class TeamController {
     }
 
     @Operation(summary = "삭제 요청 팀 목록 조회 (관리자)", security = @SecurityRequirement(name = "bearerAuth"))
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
     @GetMapping("/delete-requests")
     public ResponseEntity<List<TeamDto.DetailResponse>> getDeleteRequestedTeams() {
         return ResponseEntity.ok(teamService.getDeleteRequestedTeams());
     }
 
     @Operation(summary = "팀 삭제 승인 (관리자)", security = @SecurityRequirement(name = "bearerAuth"))
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
     @PostMapping("/{teamUid}/delete-approve")
     public ResponseEntity<Void> approveDeleteTeam(@PathVariable String teamUid) {
         teamService.approveDeleteTeam(teamUid);
@@ -239,6 +249,7 @@ public class TeamController {
     }
 
     @Operation(summary = "팀 삭제 거절 (관리자)", security = @SecurityRequirement(name = "bearerAuth"))
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
     @PostMapping("/{teamUid}/delete-reject")
     public ResponseEntity<Void> rejectDeleteTeam(@PathVariable String teamUid) {
         teamService.rejectDeleteTeam(teamUid);
