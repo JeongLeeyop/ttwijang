@@ -64,13 +64,21 @@ public class InicisApiClient implements PaymentGatewayClient {
         params.put("msg", cancelReason);
         params.put("hashData", hashData);
 
-        Map<String, Object> response = webClient.post()
-                .uri(REFUND_URL)
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .bodyValue(toFormUrlEncoded(params))
-                .retrieve()
-                .bodyToMono(Map.class)
-                .block();
+        Map<String, Object> response;
+        try {
+            response = webClient.post()
+                    .uri(REFUND_URL)
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .bodyValue(toFormUrlEncoded(params))
+                    .retrieve()
+                    .bodyToMono(Map.class)
+                    .block(java.time.Duration.ofSeconds(30));
+        } catch (RuntimeException e) {
+            // 타임아웃·연결 끊김 — 이니시스에서 취소가 됐는지 모른다. 우리는 실패로 처리(캐시 유지)하므로, 실제로 취소됐다면
+            // 카드 환불 + 캐시 잔존이 된다. 다시 환불을 누르면 이니시스가 "이미 취소"로 거절해 자동 정리되지 않으니 수동 대사 필요.
+            log.error("[Inicis] ⚠️ 환불 결과 불명 — 이니시스 관리자에서 tid 취소 여부 확인 필요. tid={}, error={}", tid, e.getMessage(), e);
+            throw new IllegalStateException("이니시스 환불 응답을 받지 못했습니다: " + e.getMessage(), e);
+        }
 
         String resultCode = response != null ? String.valueOf(response.get("resultCode")) : null;
         if (!"00".equals(resultCode)) {

@@ -38,13 +38,11 @@ public class CashController {
         return ResponseEntity.ok(cashService.getOrCreateWallet(userDetails.getUser().getUid()));
     }
 
-    @Operation(summary = "캐시 충전", security = @SecurityRequirement(name = "bearerAuth"))
-    @PostMapping("/charge")
-    public ResponseEntity<CashDto.TransactionResponse> charge(
-            @Valid @RequestBody CashDto.ChargeRequest request,
-            @AuthenticationPrincipal SinghaUser userDetails) {
-        return ResponseEntity.ok(cashService.charge(request, userDetails.getUser().getUid()));
-    }
+    // ⚠️ 캐시 충전(POST /charge)·사용(POST /use) API는 두지 않는다(2026-11-30 삭제).
+    //  - 충전은 이니시스 결제 승인 콜백(InicisPaymentServiceImpl) 안에서만 일어나야 한다. 클라이언트가 금액·결제키를
+    //    직접 보내 충전할 수 있으면 결제 없이 캐시가 생기고, 그 캐시가 광고비·가입비 정산으로 실제 현금이 되어 나간다.
+    //  - 사용은 매치·가입비·광고 등 각 서비스가 금액과 referenceType을 서버에서 정해 CashService.use()를 호출한다.
+    //    클라이언트가 referenceType을 정할 수 있으면 1원으로 가입비 납부 처리·임의 팀 정산 귀속이 가능했다.
 
     @Operation(summary = "캐시 충전 환불 신청", security = @SecurityRequirement(name = "bearerAuth"))
     @PostMapping("/refund")
@@ -52,14 +50,6 @@ public class CashController {
             @Valid @RequestBody CashDto.RefundRequest request,
             @AuthenticationPrincipal SinghaUser userDetails) {
         return ResponseEntity.ok(cashService.refundCharge(request.getTransactionUids(), userDetails.getUser().getUid()));
-    }
-
-    @Operation(summary = "캐시 사용", security = @SecurityRequirement(name = "bearerAuth"))
-    @PostMapping("/use")
-    public ResponseEntity<CashDto.TransactionResponse> use(
-            @Valid @RequestBody CashDto.UseRequest request,
-            @AuthenticationPrincipal SinghaUser userDetails) {
-        return ResponseEntity.ok(cashService.use(request, userDetails.getUser().getUid()));
     }
 
     @Operation(summary = "거래 내역 조회", security = @SecurityRequirement(name = "bearerAuth"))

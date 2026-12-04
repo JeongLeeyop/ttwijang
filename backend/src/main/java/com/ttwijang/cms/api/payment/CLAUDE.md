@@ -117,6 +117,29 @@ iOS 실기기에서 확인 필요.
    (INIPayPro 결제창은 팝업 방식이라 Toss처럼 단순 리다이렉트가 안 됨 — window.opener 사용)
 ```
 
+## 콜백 검증 · 망취소 (2026-11-30)
+
+콜백(P_NEXT_URL)은 사용자 브라우저가 보내는 POST라 **값을 전부 위조할 수 있다**(경로도 permitAll). 그래서 `InicisPaymentServiceImpl`은:
+
+- `P_IDCNAME`을 문서 값 **`fc`/`ks`/`stg`만 허용**. 예전엔 그대로 호스트에 끼워 넣어 `evil.com/x?` 같은 값으로 승인 요청을
+  공격자 서버로 보내고 가짜 `P_STATUS=00`으로 **무료 충전이 가능했다.**
+- 승인 요청의 `P_MID`는 `inicis.mid`, `P_AMT`는 `PaymentRequest.amount`(콜백 값 안 씀).
+- 승인 응답의 `P_OID`·`P_AMT`·`P_MID`를 대조(응답에 있을 때만 — 없으면 WARN), `P_APPL_TID`는 필수.
+- 승인 후 검증 실패·충전 실패 시 **망취소** `https://{P_IDCNAME}paypro.inicis.com/payment/v1/rest/payNetCancel.ini`
+  (P_MID, P_AUTH_TID, P_AMT, P_OID, P_CANCEL_MSG, P_TIMESTAMP, P_CHKFAKE=BASE64(SHA512(P_AMT+P_OID+P_TIMESTAMP+HashKey))).
+  가능 시간: 승인TID 기준 1분 이내. 망취소도 실패하면 `망취소 실패 — 이니시스 관리자에서 수동 취소 필요` ERROR 로그.
+- `PaymentRequest`는 `findByOrderIdForUpdate`로 잠가 같은 주문 콜백 동시 도착 시 한 번만 충전.
+  ⚠️ 잠금 직후 `entityManager.refresh(.., PESSIMISTIC_WRITE)` 필수(2026-12-01) — 컨트롤러가 같은 트랜잭션에서 주문을 먼저 읽어 두기 때문에,
+  refresh 없이는 Hibernate가 잠금 쿼리 결과를 무시하고 옛 객체(status=0)를 돌려줘 잠금이 무력했다.
+- 승인 응답 `P_TYPE=VBANK`(가상계좌)는 충전하지 않고 망취소 — 결제수단(`P_PAY_TYPE=CARD`)은 브라우저 값이라 바꿀 수 있고,
+  가상계좌 승인은 입금 전 "계좌 발급"이라 그대로 충전하면 돈 없이 캐시가 생긴다. 입금통보(P_NOTI_URL) 처리는 없음.
+- 주문번호 = MID + 밀리초 + 난수 4자리(2026-12-01). 밀리초만 쓰면 동시 요청끼리 겹쳤다(`order_id` 유니크 제약 없음).
+- 승인 요청 자체가 타임아웃·연결 끊김이면(응답 불명) 승인됐을 수 있으므로 **망취소 후 실패 처리**(2026-12-01).
+- 이 클래스와 `InicisApiClient`(환불)는 `WebClient.builder().build()`라 타임아웃 설정이 없다 → `.block(30초)`. 없으면 응답이 안 올 때
+  주문 행·지갑 잠금을 쥔 채 무기한 대기했다. 환불이 타임아웃이면 `환불 결과 불명` ERROR — 실제로 취소됐을 수 있어 수동 대사 필요.
+- ⚠️ 커밋(컨트롤러 트랜잭션 종료) 자체가 실패하면 망취소가 안 된다 — 남은 위험.
+- [ ] 망취소 실거래 미검증 — 테스트 MID로 승인 직후 강제 예외를 내 확인 필요.
+
 ## 결제 취소(환불) — `InicisApiClient`
 
 ```

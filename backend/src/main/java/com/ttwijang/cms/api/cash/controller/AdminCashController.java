@@ -44,8 +44,9 @@ public class AdminCashController {
     @GetMapping("/transactions/{userUid}")
     public ResponseEntity<Page<CashDto.TransactionResponse>> getUserTransactions(
             @PathVariable String userUid,
+            @RequestParam(required = false) com.ttwijang.cms.entity.CashTransaction.TransactionType type,
             @PageableDefault(direction = Direction.DESC, sort = "createdDate") Pageable pageable) {
-        return ResponseEntity.ok(cashService.getTransactionsByUserUid(userUid, pageable));
+        return ResponseEntity.ok(cashService.getTransactionsByUserUid(userUid, type, pageable));
     }
 
     @Operation(summary = "유저 지갑 조회", security = @SecurityRequirement(name = "bearerAuth"))
