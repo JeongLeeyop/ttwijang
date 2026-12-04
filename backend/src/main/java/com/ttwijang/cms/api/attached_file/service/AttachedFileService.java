@@ -69,12 +69,24 @@
 		@Transactional
 		@Override
 		public AttachedFile save(MultipartFile file, String moduleName) {
+			// 모든 업로드 경로(/attached-file, /team, /review 등)에서 로그인 필수(2026-12-04) — 예전엔 비로그인으로도 올릴 수 있었다
+			org.springframework.security.core.Authentication auth =
+					org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+			if (auth == null || !auth.isAuthenticated()
+					|| auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
+				throw new org.springframework.security.access.AccessDeniedException("로그인이 필요합니다.");
+			}
 			String fileName = StringUtils.cleanPath(file.getOriginalFilename());
 
 			try {
 				// 파일 이름 체크
 				if (fileName.contains("..")) {
 					throw new AttachedFileException("파일명에 부적합한 문자가 있습니다: " + fileName);
+				}
+				// moduleName은 저장 경로에 그대로 들어가므로 영문·숫자·-·_만 허용(2026-12-04) — 예전엔 "../.."로
+				// 업로드 폴더 밖 아무 경로에나 파일을 쓸 수 있었다
+				if (moduleName == null || !moduleName.matches("[A-Za-z0-9_-]{1,50}")) {
+					throw new AttachedFileException("잘못된 모듈명입니다: " + moduleName);
 				}
 
 				String fileUid = UUID.randomUUID().toString();

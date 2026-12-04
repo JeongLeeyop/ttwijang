@@ -45,6 +45,8 @@ class CommentServiceImpl implements CommentService {
     private final CommentRepository commentRepository;
     private final PostRepository postRepository;
     private final UserRepository userRepository;
+    private final com.ttwijang.cms.api.team.repository.TeamRepository teamRepository;
+    private final com.ttwijang.cms.api.team.repository.TeamMemberRepository teamMemberRepository;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @Override
@@ -102,10 +104,15 @@ class CommentServiceImpl implements CommentService {
 
         Comment comment = CommentMapper.INSTANCE.addDtoToEntity(addDto);
         Post post = postRepository.findById(addDto.getPostUid()).orElseThrow(() -> new PostNotFoundException());
+        // 팀 게시글 댓글은 그 팀 소속만(2026-12-04) — 예전엔 로그인만 하면 아무 팀 게시글에 댓글을 달 수 있었다
+        if (StringUtils.hasText(post.getTeamUid()) && !isTeamMember(post.getTeamUid(), user.getUid())) {
+            throw new PostAccessDenyException();
+        }
         comment.setUserUid(user.getUid());
         comment.setPostUid(post.getUid());
 
-        if (!StringUtils.hasText(addDto.getWriter())) comment.setWriter(user.getActualName());
+        // 작성자명은 실명 고정 — 클라이언트가 보낸 writer로 다른 사람(예: "운영자")을 사칭할 수 있었다
+        comment.setWriter(user.getActualName());
         if (StringUtils.hasText(addDto.getPassword())) comment.setPassword(passwordEncoder.encode(addDto.getPassword()));
 
         if (StringUtils.hasText(addDto.getParentUid())) {
@@ -133,7 +140,9 @@ class CommentServiceImpl implements CommentService {
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
             if (!isAdmin) throw new PostAccessDenyException();
         }
+        String keepWriter = comment.getWriter();
         comment = CommentMapper.INSTANCE.updateDtoToEntity(updateDto, comment);
+        comment.setWriter(keepWriter); // 수정으로 작성자명을 바꿀 수 없다
         commentRepository.save(comment);
     }
 
@@ -148,4 +157,13 @@ class CommentServiceImpl implements CommentService {
         commentRepository.delete(comment);
     }
 
+    private boolean isTeamMember(String teamUid, String userUid) {
+        com.ttwijang.cms.entity.Team team = teamRepository.findByUid(teamUid).orElse(null);
+        if (team == null) return false;
+        if (userUid.equals(team.getOwnerUid())) return true;
+        return teamMemberRepository.findByTeamUidAndUserUid(teamUid, userUid)
+                .map(m -> m.getStatus() == com.ttwijang.cms.entity.TeamMember.MemberStatus.APPROVED
+                        || m.getStatus() == com.ttwijang.cms.entity.TeamMember.MemberStatus.LEAVE_PENDING)
+                .orElse(false);
+    }
 }

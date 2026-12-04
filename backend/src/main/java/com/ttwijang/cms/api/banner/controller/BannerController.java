@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,12 +35,14 @@ public class BannerController {
     private final BannerService bannerService;
 
     @Operation(summary = "배너 생성", description = "새로운 배너를 생성합니다. (관리자)")
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
     @PostMapping
     public ResponseEntity<BannerDto.DetailResponse> createBanner(@RequestBody BannerDto.CreateRequest request) {
         return ResponseEntity.ok(bannerService.createBanner(request));
     }
 
     @Operation(summary = "배너 수정", description = "배너 정보를 수정합니다. (관리자)")
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
     @PutMapping("/{uid}")
     public ResponseEntity<BannerDto.DetailResponse> updateBanner(
             @PathVariable String uid,
@@ -48,6 +51,7 @@ public class BannerController {
     }
 
     @Operation(summary = "배너 삭제", description = "배너를 삭제합니다. (관리자)")
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
     @DeleteMapping("/{uid}")
     public ResponseEntity<Void> deleteBanner(@PathVariable String uid) {
         bannerService.deleteBanner(uid);
@@ -61,6 +65,7 @@ public class BannerController {
     }
 
     @Operation(summary = "배너 목록 조회", description = "배너 목록을 조회합니다. (관리자용)")
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
     @GetMapping
     public ResponseEntity<Page<BannerDto.ListResponse>> getBannerList(
             @RequestParam(required = false) Banner.BannerStatus status,

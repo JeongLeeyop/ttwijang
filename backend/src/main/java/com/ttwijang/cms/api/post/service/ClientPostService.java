@@ -55,6 +55,8 @@ class ClientPostServiceImpl implements ClientPostService {
 	private final UserRepository userRepository;
 	private final PostLikeRepository postLikeRepository;
 	private final PostQuery postQuery;
+	private final com.ttwijang.cms.api.team.repository.TeamRepository teamRepository;
+	private final com.ttwijang.cms.api.team.repository.TeamMemberRepository teamMemberRepository;
 
 	@Override
 	public Page<PostDto.ClientList> list(PostSearch search, Pageable pageable, SinghaUser authUser) {
@@ -169,6 +171,12 @@ class ClientPostServiceImpl implements ClientPostService {
 		// 팀 커뮤니티 게시글 (boardUid 없이 teamUid로 작성)
 		if (StringUtils.hasText(addDto.getTeamUid()) && !StringUtils.hasText(addDto.getBoardUid())) {
 			if (authUser == null) throw new PostAccessDenyException();
+			// 그 팀 소속(운영자·APPROVED·탈퇴 신청 중)만 작성, 공지는 운영자·매니저만, 작성자명은 실명 고정(2026-12-04).
+			// 예전엔 로그인만 하면 아무 팀 게시판에 쓸 수 있었고, 공지 지정·작성자명(writer)도 마음대로 보낼 수 있었다.
+			String role = teamRole(addDto.getTeamUid(), authUser.getUser().getUid());
+			if (role == null) throw new PostAccessDenyException();
+			if (!"OWNER".equals(role) && !"MANAGER".equals(role)) post.setNoticeStatus(false);
+			post.setWriter(authUser.getUser().getActualName());
 			post.setTeamUid(addDto.getTeamUid());
 			post.setParentUid(null);
 
@@ -227,7 +235,15 @@ class ClientPostServiceImpl implements ClientPostService {
 		postAuthCheck(post, authUser);
 		// Post updatedPost = update(post, postUpdateDto);
 
+		boolean keepNotice = post.isNoticeStatus();
+		String keepWriter = post.getWriter();
         post = PostMapper.INSTANCE.updateDtoToEntity(postUpdateDto, post);
+		// 팀 게시글: 공지 지정은 운영자·매니저만, 작성자명 변경 불가(2026-12-04)
+		if (StringUtils.hasText(post.getTeamUid())) {
+			String role = teamRole(post.getTeamUid(), authUser.getUser().getUid());
+			if (!"OWNER".equals(role) && !"MANAGER".equals(role)) post.setNoticeStatus(keepNotice);
+			post.setWriter(keepWriter);
+		}
 		post = postRepository.save(post);
 		return PostMapper.INSTANCE.entityToClientDetail(post);
 	}
@@ -313,6 +329,18 @@ class ClientPostServiceImpl implements ClientPostService {
 				throw new PostAccessDenyException();
 			}
 		}
+	}
+
+	/** 팀 안에서의 역할 — 운영자면 OWNER, 소속(APPROVED·LEAVE_PENDING)이면 그 역할, 아니면 null */
+	private String teamRole(String teamUid, String userUid) {
+		com.ttwijang.cms.entity.Team team = teamRepository.findByUid(teamUid).orElse(null);
+		if (team == null || team.getStatus() == com.ttwijang.cms.entity.Team.TeamStatus.DELETED) return null;
+		if (userUid.equals(team.getOwnerUid())) return "OWNER";
+		return teamMemberRepository.findByTeamUidAndUserUid(teamUid, userUid)
+				.filter(m -> m.getStatus() == com.ttwijang.cms.entity.TeamMember.MemberStatus.APPROVED
+						|| m.getStatus() == com.ttwijang.cms.entity.TeamMember.MemberStatus.LEAVE_PENDING)
+				.map(m -> m.getRole().name())
+				.orElse(null);
 	}
 
 	public void postAuthCheck(Post post, SinghaUser authUser) {

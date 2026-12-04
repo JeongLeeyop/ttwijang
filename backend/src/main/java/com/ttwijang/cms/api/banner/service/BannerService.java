@@ -30,6 +30,11 @@ public class BannerService {
      */
     @Transactional
     public BannerDto.DetailResponse createBanner(BannerDto.CreateRequest request) {
+        if (request.getStartDate() != null && request.getEndDate() != null
+                && request.getStartDate().isAfter(request.getEndDate())) {
+            // 시작일이 종료일보다 늦으면 저장은 되지만 영영 노출되지 않았다(2026-12-04)
+            throw new IllegalArgumentException("노출 시작일이 종료일보다 늦을 수 없습니다.");
+        }
         Banner banner = Banner.builder()
                 .title(request.getTitle())
                 .imageUrl(request.getImageUrl())
@@ -95,6 +100,10 @@ public class BannerService {
         }
         banner.setUpdatedDate(LocalDateTime.now());
 
+        if (banner.getStartDate() != null && banner.getEndDate() != null
+                && banner.getStartDate().isAfter(banner.getEndDate())) {
+            throw new IllegalArgumentException("노출 시작일이 종료일보다 늦을 수 없습니다.");
+        }
         banner = bannerRepository.save(banner);
         return toDetailResponse(banner);
     }
