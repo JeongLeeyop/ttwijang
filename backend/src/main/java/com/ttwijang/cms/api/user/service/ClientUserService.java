@@ -24,6 +24,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.ttwijang.cms.api.cash.service.CashService;
+import com.ttwijang.cms.api.comment.repository.CommentRepository;
 import com.ttwijang.cms.api.post.repository.PostRepository;
 import com.ttwijang.cms.api.team.service.TeamService;
 import com.ttwijang.cms.api.user.dto.ClientUserDto;
@@ -86,6 +87,8 @@ class ClientUserServiceImpl implements ClientUserService {
 	private final TokenStore tokenStore;
 
 	private final PostRepository postRepository;
+
+	private final CommentRepository commentRepository;
 	
 	private final UserFcmTokenRepository userFcmTokenRepository;
 
@@ -310,6 +313,7 @@ class ClientUserServiceImpl implements ClientUserService {
 
 		userRoleRepository.deleteByUserUid(userUid);
 		userFcmTokenRepository.deleteByUserUid(userUid);
+		commentRepository.deleteOnPostsOfWithdrawUser(userUid); // 먼저 — 남은 댓글이 지워진 글을 가리키면 댓글 작성이 500(2026-12-06)
 		postRepository.deleteWithdrawUser(userUid);
 
 		// 이름·아이디 등 개인정보는 남기지 않음(탈퇴 후 개인정보 파기) — uid와 사유만 기록

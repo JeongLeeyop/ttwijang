@@ -74,8 +74,8 @@ class CommentServiceImpl implements CommentService {
             comment.setDepth(parentComment.getDepth() + 1);
         } else {
             int viewOrder = 1;
-            Optional<Comment> optional = commentRepository.findTopByOrderByViewOrderDesc();
-            if (optional.isPresent()) viewOrder = comment.getViewOrder() + 1;
+            Integer maxOrder = commentRepository.findMaxViewOrder();
+            if (maxOrder != null) viewOrder = maxOrder + 1;
             comment.setParentUid(null);
             comment.setViewOrder(viewOrder);
             comment.setDepth(1);
@@ -122,8 +122,8 @@ class CommentServiceImpl implements CommentService {
             comment.setDepth(parentComment.getDepth() + 1);
         } else {
             int viewOrder = 1;
-            Optional<Comment> optional = commentRepository.findTopByOrderByViewOrderDesc();
-            if (optional.isPresent()) viewOrder = optional.get().getViewOrder() + 1;
+            Integer maxOrder = commentRepository.findMaxViewOrder();
+            if (maxOrder != null) viewOrder = maxOrder + 1;
             comment.setParentUid(null);
             comment.setViewOrder(viewOrder);
             comment.setDepth(1);
