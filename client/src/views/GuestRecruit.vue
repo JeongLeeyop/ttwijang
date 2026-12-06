@@ -184,7 +184,7 @@
           <textarea
             v-model="additionalInfo"
             class="form-textarea"
-            placeholder="게스트에게 전달할 추가 안내사항을 입력해주세요.&#10;(예: 주차 안내, 유니폼 색상, 집합 장소 등)"
+            :placeholder="'게스트에게 전달할 추가 안내사항을 입력해주세요.\n(예: 주차 안내, 유니폼 색상, 집합 장소 등)'"
             rows="5"
           ></textarea>
         </div>

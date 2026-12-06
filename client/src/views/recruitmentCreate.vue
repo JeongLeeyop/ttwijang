@@ -224,7 +224,7 @@
           v-model="recruitmentDescription"
           type="textarea"
           :rows="5"
-          placeholder="여기를 누르고 팀을 소개하세요.&#10;그 외 추가 사항을 입력해주세요."
+          :placeholder="'여기를 누르고 팀을 소개하세요.\n그 외 추가 사항을 입력해주세요.'"
         ></el-input>
       </div>
 
@@ -360,8 +360,10 @@ export default class RecruitmentCreate extends Vue {
   private isSubmitting = false
 
   async created() {
-    await this.loadMyTeam();
+    // 시/도 목록을 먼저 — 예전엔 팀 정보(지역)부터 불러와 loadSigunguBySido가 빈 시/도 목록에서 찾지 못해
+    // '지역' 선택창이 "데이터 없음"이었다(2026-12-06)
     await this.loadSidoList();
+    await this.loadMyTeam();
   }
 
   private async loadMyTeam(): Promise<void> {
