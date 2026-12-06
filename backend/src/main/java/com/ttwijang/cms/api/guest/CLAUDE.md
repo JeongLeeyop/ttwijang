@@ -47,6 +47,12 @@ RECRUITING → COMPLETED (currentGuests >= maxGuests 시 자동)
 - 참가비(`fee`) > 0 이면 신청 즉시 `CashService.use()`로 자동 차감
 - `currentGuests` 도달 시 자동으로 `COMPLETED` 상태 전환
 
+## 모집 성별·연령 코드 (2026-12-06)
+
+- `genderType`: **0=남자, 1=여자, 2=무관** (Team과 같은 기준). 등록 화면(`GuestRecruit.vue`)이 2026-02부터 남자=1·여자=2·무관=0으로 보내 성별이 뒤바뀌어 저장됐다 → 화면 수정 + 기존 9건 데이터 보정.
+- `ageGroups`: 비트마스크 10대=1, 20대=2, 30대=4, 40대=8, 50대 이상=16, **0=나이 무관**. 화면이 10·20·30…을 그대로 보냈었다.
+- 상세 조회(`toDetailResponse`)는 값이 **null일 때만** 팀 값으로 대체한다. 예전엔 0(무관)도 팀 연령대로 바꿔 보여줬다.
+
 ## currentGuests 관리
 
 `GuestRecruitment.currentGuests`는 직접 증가시킵니다:

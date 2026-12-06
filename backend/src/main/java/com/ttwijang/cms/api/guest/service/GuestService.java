@@ -487,7 +487,8 @@ public class GuestService {
         });
 
         FutsalMatch linkedMatch = recruitment.getMatch();
-        Integer ageGroups = (recruitment.getAgeGroups() != null && recruitment.getAgeGroups() != 0)
+        // 0은 "나이 무관"을 고른 값 — 팀 연령대로 대체하면 안 된다(값이 아예 없을 때만 팀 값 사용)
+        Integer ageGroups = recruitment.getAgeGroups() != null
                 ? recruitment.getAgeGroups()
                 : (team != null ? team.getAgeGroups() : null);
         Integer genderType = recruitment.getGenderType() != null ? recruitment.getGenderType()

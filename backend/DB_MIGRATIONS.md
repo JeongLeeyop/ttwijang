@@ -421,3 +421,17 @@ ALTER TABLE ttwijang.settlement
 
 같은 배포에서 **팀 광고비(`cash_transaction.reference_type='SPONSORSHIP'`)가 정산 대상에 추가**됐다(스키마 변경 없음).
 2026-11-01 이후 결제분만 담긴다 — 그 이전 광고비는 소급하지 않고 회사 수익으로 남는다(`SettlementRepository.SPONSORSHIP_SELECT`).
+
+## 2026-12-06 — 게스트 모집 성별·연령 값 보정 (데이터만, 실서버 적용 완료)
+
+게스트 모집 등록 화면이 성별을 남자=1·여자=2·무관=0, 연령을 10·20·30…으로 보내 서버 기준(0=남자·1=여자·2=무관, 비트마스크 1·2·4·8·16)과
+어긋나게 저장됐다. 화면 수정과 함께 기존 9건을 되돌렸다(updated_date 유지). 보정 전 값은 uid별로 아래와 같다.
+gender 1→0: fb23d55f, d7d38b88, 1ee730bd, 041dcd45, a43cbf06, 2dd43ef4 / 0→2: 7a5d7872, 0e910b0d / 2→1 + age 30→4: 21752645
+
+```sql
+UPDATE guest_recruitment
+SET gender_type = CASE gender_type WHEN 1 THEN 0 WHEN 2 THEN 1 WHEN 0 THEN 2 END,
+    age_groups  = CASE age_groups WHEN 10 THEN 1 WHEN 20 THEN 2 WHEN 30 THEN 4 WHEN 40 THEN 8 WHEN 50 THEN 16 ELSE age_groups END,
+    updated_date = updated_date
+WHERE uid IN (/* 위 9건 */);
+```

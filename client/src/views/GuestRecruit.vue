@@ -217,7 +217,7 @@ export default class GuestRecruit extends Vue {
   private selectedMatch: any = null
 
   // Step 2
-  private genderType = 0
+  private genderType = 2
 
   private ageGroups = 0
 
@@ -234,18 +234,21 @@ export default class GuestRecruit extends Vue {
 
   private teamInfo: any = null
 
+  // 서버(GuestRecruitment.genderType) 기준: 0=남자, 1=여자, 2=무관
+  // 2026-12-06까지 남자=1·여자=2·무관=0으로 보내 성별이 뒤바뀌어 저장됐다
   private genderOptions = [
-    { label: '남자', value: 1 },
-    { label: '여자', value: 2 },
-    { label: '남녀무관', value: 0 },
+    { label: '남자', value: 0 },
+    { label: '여자', value: 1 },
+    { label: '남녀무관', value: 2 },
   ]
 
+  // 서버 기준 비트마스크: 10대=1, 20대=2, 30대=4, 40대=8, 50대 이상=16, 무관=0
   private ageOptions = [
-    { label: '10대', value: 10 },
-    { label: '20대', value: 20 },
-    { label: '30대', value: 30 },
-    { label: '40대', value: 40 },
-    { label: '50대 이상', value: 50 },
+    { label: '10대', value: 1 },
+    { label: '20대', value: 2 },
+    { label: '30대', value: 4 },
+    { label: '40대', value: 8 },
+    { label: '50대 이상', value: 16 },
     { label: '나이 무관', value: 0 },
   ]
 
