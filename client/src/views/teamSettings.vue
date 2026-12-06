@@ -235,6 +235,7 @@ import {
   saveTeamPayoutAccount,
   PayoutAccount,
 } from '@/api/team';
+import { getUserInfo } from '@/api/user';
 import { BANKS, bankName, guessBankCode } from '@/utils/banks';
 
 @Component
@@ -314,7 +315,24 @@ export default class TeamSettings extends Vue {
     }
     if (this.teamUid) {
       await this.loadTeamInfo();
+      // 운영자 전용 화면 — 주소로 직접 들어온 팀원에게 위임·삭제·지급 계좌 메뉴가 그대로 보였다(2026-12-06, 서버는 거절)
+      if (!(await this.isCurrentUserOwner())) {
+        this.$message.warning('팀 운영자만 이용할 수 있습니다.');
+        const code = this.teamInfo && this.teamInfo.teamCode;
+        this.$router.replace(code ? `/team/${code}` : '/team').catch(() => undefined);
+        return;
+      }
       await Promise.all([this.loadPendingCount(), this.loadLeaveCount(), this.loadPayoutAccount()]);
+    }
+  }
+
+  private async isCurrentUserOwner(): Promise<boolean> {
+    if (!this.teamInfo || !this.teamInfo.ownerUid) return false;
+    try {
+      const res = await getUserInfo();
+      return !!res.data && res.data.uid === this.teamInfo.ownerUid;
+    } catch (e) {
+      return false;
     }
   }
 
