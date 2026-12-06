@@ -17,7 +17,8 @@
   <link rel="alternate icon" href="<%= BASE_URL %>favicon.ico">
   <title><%= htmlWebpackPlugin.options.title %></title>
   <!--<script src="//dapi.kakao.com/v2/maps/sdk.js?appkey=94a75b494eb5532ff5639a4e54242ae5&libraries=services"></script>-->
-  <script src="https://developers.kakao.com/sdk/js/kakao.js"></script>
+  <!-- defer: 카카오 CDN이 느리거나 끊기면 앱 전체가 흰 화면으로 멈췄다(2026-12-06). 로그인 버튼에서만 쓴다 -->
+  <script defer src="https://developers.kakao.com/sdk/js/kakao.js"></script>
   <script src="https://js.tosspayments.com/v1/payment-widget"></script>
   <script src="https://static.nid.naver.com/js/naverLogin_implicit-1.0.3.js" charset="utf-8"></script>
 </head>

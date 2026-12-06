@@ -101,11 +101,22 @@ export default class extends Vue {
   private kakaoLogin() {
     const clientId = process.env.VUE_APP_KAKAO_CLIENT_ID;
     const redirectUri = process.env.VUE_APP_KAKAO_REDIRECT_URL;
-    (window as any).Kakao.init(clientId);
+    const { Kakao } = window as any;
+    // kakao.js는 defer로 불러오므로 아직 안 왔을 수 있음.
+    // 주의: Kakao.Auth는 Kakao.init() 이후에야 생기므로 init 전에 Auth로 판단하면 안 됨
+    if (!Kakao || typeof Kakao.init !== 'function') {
+      this.$message.warning('카카오 로그인을 준비하고 있습니다. 잠시 후 다시 눌러주세요.');
+      return;
+    }
+    if (!Kakao.isInitialized()) Kakao.init(clientId);
+    if (!Kakao.Auth) {
+      this.$message.error('카카오 로그인을 시작하지 못했습니다. 잠시 후 다시 시도해주세요.');
+      return;
+    }
     // 앱(웹뷰)에서는 카카오톡 간편로그인을 끔 — 카톡 앱으로 넘어가면 인증 후 redirectUri가
     // 카톡 인앱 브라우저에서 열려 뛰장 앱으로 돌아오지 않음(iOS·Android 공통. Android에서는 카톡
     // 브라우저 안의 뛰장 화면이 확대돼 보여서 앱 화면이 깨진 것처럼 보였음). 웹뷰 안에서 카카오계정 로그인으로 처리.
-    (window as any).Kakao.Auth.authorize({
+    Kakao.Auth.authorize({
       redirectUri,
       throughTalk: !isNativeApp(),
     });
