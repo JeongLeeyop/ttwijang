@@ -77,11 +77,14 @@
       </div> -->
 
       <!-- League Schedule Section -->
+      <!-- touchstart.stop: 앱(Flutter)이 주입한 당겨서 새로고침 스크립트는 document의 touchstart로 제스처를 시작한다.
+           패널을 손을 뗐다가 다시 아래로 끌면 그 스크립트가 '당김'으로 판정해 새로고침되므로 여기서 전파를 막는다.
+           (패널 드래그 자체는 onDragStart가 document에 touchmove/touchend를 따로 붙여서 영향 없음) -->
       <div
         class="league-section"
         :class="{ 'expanded': isExpanded, 'dragging': isDragging }"
         :style="sectionStyle"
-        @touchstart="onDragStart"
+        @touchstart.stop="onDragStart"
         @mousedown="onDragStart"
       >
         <div
