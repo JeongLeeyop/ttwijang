@@ -422,6 +422,24 @@ ALTER TABLE ttwijang.settlement
 같은 배포에서 **팀 광고비(`cash_transaction.reference_type='SPONSORSHIP'`)가 정산 대상에 추가**됐다(스키마 변경 없음).
 2026-11-01 이후 결제분만 담긴다 — 그 이전 광고비는 소급하지 않고 회사 수익으로 남는다(`SettlementRepository.SPONSORSHIP_SELECT`).
 
+---
+
+## 2026-12-06 — 실서버 적용 상태 점검 (스키마 변경 없음)
+
+배포 전 점검. 실서버(`ttwijang`)를 로컬과 비교한 결과 위 항목은 모두 적용돼 있었다.
+- 컬럼 720개·인덱스 188개 일치(차이: `settlement_config.auto_settle_enabled` 기본값이 실서버만 0 — 무해, 그대로 둠)
+- 엔티티 필드 전체가 실서버 컬럼에 존재(`Post.ownerUid`·`likeCount`는 `@Formula`라 컬럼 아님)
+- 데이터 보정 확인: lot 불일치 지갑 0, 정산서-원장 불일치 0, 수수료 없는 지급 전 정산서 0, `auto_settle_day` = 10
+- 미적용이던 2026-09-16 코멘트 갱신(선택 항목)만 실행했다:
+
+```sql
+ALTER TABLE ttwijang.team_fee_subscription
+  MODIFY COLUMN status VARCHAR(20) NOT NULL
+  COMMENT 'PENDING:빌키발급 완료·첫 청구 전, ACTIVE:정기결제 진행중, CANCELLED:해지', ALGORITHM=INSTANT;
+```
+
+2026-11-30 ~ 12-04 코드 수정(브랜치 `fix/full-review-2026-12`)은 스키마 변경이 없다(`User.userPassword`에 `@JsonIgnore`만 추가).
+
 ## 2026-12-06 — 게스트 모집 성별·연령 값 보정 (데이터만, 실서버 적용 완료)
 
 게스트 모집 등록 화면이 성별을 남자=1·여자=2·무관=0, 연령을 10·20·30…으로 보내 서버 기준(0=남자·1=여자·2=무관, 비트마스크 1·2·4·8·16)과
