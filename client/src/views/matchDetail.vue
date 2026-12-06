@@ -1097,7 +1097,7 @@ export default class MatchDetail extends Vue {
     const month = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     const dayName = days[d.getDay()];
-    let result = `${year}월 ${month}월 ${day}일 (${dayName}요일)`;
+    let result = `${year}년 ${month}월 ${day}일 (${dayName}요일)`;
     const time = this.detailData?.matchTime;
     if (time) {
       const t = typeof time === 'string' && time.includes(':') ? time.substring(0, 5) : String(time);

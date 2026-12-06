@@ -72,7 +72,7 @@
                     <span class="tag">{{ match.teamSize }}</span>
                   </div>
                   <div class="team-match-info">
-                    {{ match.matchDate }} ({{ match.matchDay }}) {{ match.matchTime }}
+                    {{ match.matchDate }} ({{ match.matchDay }}) {{ hhmm(match.matchTime) }}
                   </div>
                   <div class="team-location">
                     {{ match.location }} <i class="el-icon-arrow-right"></i>
@@ -105,7 +105,7 @@
                     <span class="tag">{{ guest.teamSize }}</span>
                   </div>
                   <div class="team-match-info">
-                    {{ guest.matchDate }} ({{ guest.matchDay }}) {{ guest.matchTime }}
+                    {{ guest.matchDate }} ({{ guest.matchDay }}) {{ hhmm(guest.matchTime) }}
                   </div>
                   <div class="guest-location-row">
                     <div class="guest-location">
@@ -178,6 +178,7 @@
 </template>
 
 <script lang="ts">
+import { hhmm } from '@/utils/time';
 import { Vue, Component, Watch } from 'vue-property-decorator';
 import { getMyTeamMatches } from '@/api/match';
 import { getGuestRecruitmentsByDateRange } from '@/api/guest';
@@ -215,6 +216,8 @@ interface MatchItem {
 
 @Component
 export default class CalendarPage extends Vue {
+  private hhmm = hhmm;
+
   private activeTab = 'match'
 
   private currentYear = new Date().getFullYear()

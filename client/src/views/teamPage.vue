@@ -295,7 +295,7 @@
                   </div>
                 </div>
                 <div class="match-card-datetime">
-                  {{ match.matchDate }} ({{ match.matchDay }}) {{ match.matchTime }}
+                  {{ match.matchDate }} ({{ match.matchDay }}) {{ hhmm(match.matchTime) }}
                 </div>
                 <div class="match-card-bottom">
                   <div class="match-card-venue">
@@ -355,7 +355,7 @@
                 <div class="guest-card-info">
                   <div class="guest-info-row">
                     <span class="guest-info-label">날짜</span>
-                    <span class="guest-info-value">{{ formatGuestDate(recruitment.matchDate) }} {{ recruitment.matchTime }}</span>
+                    <span class="guest-info-value">{{ formatGuestDate(recruitment.matchDate) }} {{ hhmm(recruitment.matchTime) }}</span>
                   </div>
                   <div class="guest-info-row">
                     <span class="guest-info-label">포지션</span>
@@ -471,7 +471,7 @@
                 @click="goToLeagueMatchDetail(lm)"
               >
                 <div class="league-match-date">
-                  {{ formatLeagueMatchDate(lm.matchDate) }} {{ lm.matchTime || '' }}
+                  {{ formatLeagueMatchDate(lm.matchDate) }} {{ hhmm(lm.matchTime) }}
                 </div>
                 <div class="league-match-venue">
                   {{ lm.stadiumName || '' }}
@@ -799,6 +799,7 @@
 </template>
 
 <script lang="ts">
+import { hhmm } from '@/utils/time';
 import {
   Vue, Component, Watch, Prop,
 } from 'vue-property-decorator';
@@ -854,6 +855,8 @@ interface MemberStats {
   components: {},
 })
 export default class TeamPage extends Vue {
+  private hhmm = hhmm;
+
   @Prop({ default: '' }) private selectedRegion!: string
 
   // Layout state
@@ -1581,7 +1584,7 @@ export default class TeamPage extends Vue {
           uid: m.uid,
           matchDate: this.formatMatchDate(m.matchDate),
           matchDay: dayNames[matchDate.getDay()],
-          matchTime: `Pm ${this.formatTime(m.matchTime)}`,
+          matchTime: this.formatAmPm(m.matchTime), // 예전엔 'Pm 09:00'·'Pm 19:00'처럼 오전/24시간에도 Pm을 붙였다
           matchType: m.matchType,
           matchFormat: m.matchFormat || '',
           stadiumName: m.stadiumName || '',
@@ -2111,6 +2114,15 @@ export default class TeamPage extends Vue {
     const dayNames = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
     const dayName = dayNames[date.getDay()];
     return `${month}월 ${day}일 (${dayName})`;
+  }
+
+  private formatAmPm(time: string): string {
+    const hm = this.formatTime(time);
+    const [h, m] = hm.split(':');
+    const hour = parseInt(h, 10);
+    if (Number.isNaN(hour) || m === undefined) return hm;
+    const displayHour = hour > 12 ? hour - 12 : hour;
+    return `${hour < 12 ? 'Am' : 'Pm'} ${String(displayHour).padStart(2, '0')}:${m}`;
   }
 
   private formatTime(time: string): string {

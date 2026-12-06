@@ -213,6 +213,7 @@
 </template>
 
 <script lang="ts">
+import { hhmm } from '@/utils/time';
 import {
   Vue, Component, Watch, Prop,
 } from 'vue-property-decorator';
@@ -558,7 +559,7 @@ export default class extends Vue {
       uid: match.uid || '',
       date: this.formatDate(match.matchDate),
       day: this.getDayOfWeek(match.matchDate),
-      time: match.matchTime || '',
+      time: hhmm(match.matchTime),
       location: match.stadiumName || '',
       homeTeam: match.homeTeamName || '',
       awayTeam: match.awayTeamName || '',

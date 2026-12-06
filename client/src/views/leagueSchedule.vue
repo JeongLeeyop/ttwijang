@@ -54,6 +54,7 @@
 </template>
 
 <script lang="ts">
+import { hhmm } from '@/utils/time';
 import {
   Vue,
   Component,
@@ -177,7 +178,7 @@ export default class extends Vue {
             uid: match.uid,
             date: `${String(matchDate.getMonth() + 1).padStart(2, '0')}월 ${String(matchDate.getDate()).padStart(2, '0')}일`,
             day: dayNames[matchDate.getDay()],
-            time: match.matchTime,
+            time: hhmm(match.matchTime),
             location: match.stadiumName,
             homeTeam: match.homeTeamName,
             awayTeam: match.awayTeamName,

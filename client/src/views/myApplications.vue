@@ -66,7 +66,7 @@
             </div>
             <div class="info-row">
               <i class="el-icon-date"></i>
-              <span>{{ item.matchDate }} {{ item.matchTime }}</span>
+              <span>{{ item.matchDate }} {{ hhmm(item.matchTime) }}</span>
             </div>
             <div class="info-row">
               <i class="el-icon-trophy"></i>
@@ -227,6 +227,7 @@
 </template>
 
 <script lang="ts">
+import { hhmm } from '@/utils/time';
 import { Vue, Component, Watch } from 'vue-property-decorator';
 import { getMyMatchApplications, cancelMyMatchApplication, getMatchConfig } from '@/api/match';
 import { getMyLeagueMatchApplications, cancelLeagueMatchApplication } from '@/api/league';
@@ -262,6 +263,8 @@ interface MatchApplication {
 
 @Component
 export default class MyApplicationsPage extends Vue {
+  private hhmm = hhmm;
+
   private activeTab: 'match' | 'league' | 'team' = 'match';
 
   private isLoading = false;
