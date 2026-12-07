@@ -20,7 +20,7 @@
               <span v-else>{{ userStats.mannerscore }}</span>
             </div>
           </div>
-          <div class="stat-button" :class="{ 'clickable': myTeamCode }" @click="goToMyTeam">
+          <div class="stat-button" :class="{ 'clickable': myTeamCode || isJoinPending }" @click="goToMyTeam">
             <div class="stat-label">
               <i v-if="isLoadingTeam" class="el-icon-loading"></i>
               <span v-else>{{ userStats.teamLabel }}</span>
@@ -346,6 +346,8 @@ export default class MyPage extends Vue {
 
   private myTeamCode = ''
 
+  private isJoinPending = false
+
   private myTeamUid = ''
 
   private isTeamOwner = false
@@ -502,6 +504,14 @@ export default class MyPage extends Vue {
           this.userStats.team = '-';
           this.userStats.teamLabel = '소속 팀';
           this.userStats.mannerscore = 0;
+          // 가입 신청 후 승인 전이면 '-'·'소속된 팀이 없습니다' 대신 대기 중으로 안내(2026-12-07)
+          try {
+            const statusRes = await checkMembershipStatus();
+            this.isJoinPending = !!(statusRes.data as any)?.hasPendingRequest;
+            if (this.isJoinPending) this.userStats.team = '가입 대기 중';
+          } catch (statusError) {
+            console.warn('가입 대기 여부 확인 실패:', statusError);
+          }
         }
       } catch (teamError) {
         console.warn('팀 정보 로드 실패:', teamError);
@@ -585,6 +595,8 @@ export default class MyPage extends Vue {
   private goToMyTeam(): void {
     if (this.myTeamCode) {
       this.$router.push({ name: 'TeamPage', params: { teamCode: this.myTeamCode } });
+    } else if (this.isJoinPending) {
+      this.$router.push('/pending-approval');
     } else {
       this.$message.info('소속된 팀이 없습니다.');
     }

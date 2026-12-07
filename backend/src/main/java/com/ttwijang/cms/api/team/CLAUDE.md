@@ -113,3 +113,10 @@ if (!team.getOwnerUid().equals(userUid)) {
 - [ ] 운영자 위임 후에도 정산 지급 계좌(이니시스 서브몰)는 이전 운영자 계좌 그대로 — 위임 시 지급 계좌 재등록을 강제할지 결정 필요
 - [ ] 팀 삭제 요청(`requestDeleteTeam`)이 서버에서 진행 중 매치·게스트 모집 여부(`checkDeleteEligibility`)를 확인하지 않음 — 화면에서만 확인
 - [ ] 결제 대기 중 가입 취소 시 이미 낸 가입비 환불 정책 없음
+
+## 알림 링크(actionUrl) 규칙 (2026-12-07)
+- `/team-recruit-detail/:teamUid` 화면은 **uid**로 팀을 조회한다. 팀 코드(teamCode)를 넣으면 '팀 정보를 찾을 수 없습니다'가 뜬다
+  (화면이 실패 시 코드로 한 번 더 찾도록 보완은 했지만, 새 링크는 uid로 만든다).
+- 가입 신청 완료(신청자에게) → `/pending-approval` (승인 대기 화면)
+- 가입 승인 → `/team/{teamCode}` (팀 페이지 라우트는 teamCode 기준이라 그대로)
+- 가입 거절 → `/team-recruit-detail/{teamUid}`

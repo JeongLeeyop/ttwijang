@@ -343,7 +343,9 @@ public class TeamService {
                 team.getName() + " 팀에 가입 신청이 완료되었습니다. 팀 운영자의 승인을 기다려주세요.",
                 team.getUid(),
                 "TEAM",
-                "/team-recruit-detail/" + team.getTeamCode()
+                // 승인 대기 화면으로 — 예전엔 /team-recruit-detail/{teamCode}였는데 그 화면은 uid로 조회해서
+                // 알림을 누르면 '팀 정보를 불러오지 못했습니다'가 떴다(2026-12-07)
+                "/pending-approval"
         );
 
         // 팀 운영자에게 알림
@@ -487,7 +489,7 @@ public class TeamService {
                     team.getName() + " 팀 가입 신청이 거절되었습니다.",
                     team.getUid(),
                     "TEAM",
-                    "/team-recruit-detail/" + team.getTeamCode()
+                    "/team-recruit-detail/" + team.getUid()
             );
         }
 

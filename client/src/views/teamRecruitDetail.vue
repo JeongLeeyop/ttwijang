@@ -235,17 +235,22 @@ export default class TeamRecruitDetail extends Vue {
         team = res.data || res;
       } else {
         const uid = this.$route.params.teamUid;
-        const res = await getTeamDetail(uid);
-        team = res.data || res;
+        try {
+          const res = await getTeamDetail(uid);
+          team = res.data || res;
+        } catch (e) {
+          // 예전 알림('가입 신청 완료'·'팀 가입 거절')은 uid 대신 팀 코드로 링크돼 있었다 — 코드로 한 번 더 찾는다(2026-12-07)
+          const res = await getTeamByCode(uid);
+          team = res.data || res;
+        }
       }
       this.team = team;
-      if (!this.invitationCode) {
-        try {
-          const statusRes = await checkMembershipStatus();
-          this.hasPendingRequest = statusRes.data?.hasPendingRequest || false;
-        } catch (e) {
-          // 상태 조회 실패 무시
-        }
+      // 초대 링크로 들어와도 승인 대기 중이면 '바로 가입하기' 대신 대기 상태를 보여준다(2026-12-07)
+      try {
+        const statusRes = await checkMembershipStatus();
+        this.hasPendingRequest = statusRes.data?.hasPendingRequest || false;
+      } catch (e) {
+        // 상태 조회 실패 무시
       }
     } catch (error) {
       Message.error('팀 정보를 불러오지 못했습니다.');
