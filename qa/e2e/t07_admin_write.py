@@ -222,13 +222,18 @@ def league(s: Session):
         dlg(s).locator("button:has-text('취소')").first.click()
     if ok:
         s.goto(ADMIN_BASE + "/#/league")
-        row = s.page.locator("tr, .league-card, div", has_text=name).locator("button:has-text('삭제')").last
-        if row.count():
-            row.click()
-            confirm(s)
-            done(s, "리그 삭제", ["삭제"], "리그삭제")
-        else:
-            s.report.add("[admin] 리그 목록에서 삭제 버튼", False, "", s.shot("리그삭제_버튼없음"))
+        # ⚠️ 2026-12-06 사고: 예전 선택자("tr, .league-card, div" + has_text + .last)가 페이지 전체 div에 걸려
+        #    실제 리그의 삭제 버튼을 눌렀다(실서버 리그 2개 삭제 → binlog로 복구).
+        #    반드시 '[QA]' 이름이 든 표의 한 줄 안에서만 누르고, 한 줄이 아니면 누르지 않는다.
+        rows = s.page.locator(".el-table__body-wrapper .el-table__body tr").filter(has_text=name)
+        n = rows.count()
+        text = rows.first.inner_text() if n else ""
+        if n != 1 or "[QA]" not in text or name not in text:
+            s.report.add("[admin] 리그 삭제 — QA 리그 한 줄만 찾지 못해 누르지 않음", False, f"찾은 줄 {n}", s.shot("리그삭제_건너뜀"))
+            return
+        rows.first.locator("button", has_text="삭제").first.click()
+        confirm(s)
+        done(s, "리그 삭제 ([QA] 리그만)", ["삭제"], "리그삭제")
 
 
 def report(s: Session):

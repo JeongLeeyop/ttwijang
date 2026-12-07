@@ -453,3 +453,14 @@ SET gender_type = CASE gender_type WHEN 1 THEN 0 WHEN 2 THEN 1 WHEN 0 THEN 2 END
     updated_date = updated_date
 WHERE uid IN (/* 위 9건 */);
 ```
+
+## 2026-12-06 — 실서버 리그 2개 복구 (데이터만, 실서버 적용 완료)
+
+QA 자동 점검 스크립트(`qa/e2e/t07_admin_write.py`)의 관리자 '리그 삭제' 단계가 선택자를 너무 넓게 잡아
+[QA] 리그 대신 **실제 리그의 삭제 버튼**을 눌렀다(12:43 `[2026년] 제 1회 뛰장 리그`, 14:18 `2027 진주 월드 리그`).
+`deleteLeague`는 하드 삭제라 binlog(`binlog.000337`)의 삭제 전 행 이미지로 INSERT를 만들어 되살렸다(uid 그대로).
+- 제 1회: league 1 · league_team 4 · league_match 24 · league_match_score_submission 36
+- 2027 진주 월드 리그: league 1 (배너 `[진주] 2027년 1회 뛰장 리그`의 league_uid가 다시 연결됨)
+- 같은 날 13:35~13:51 관리자 화면에서 지워진 `[월드배] 목요일 제 1회 리그`·`[2026년] 제 2회 뛰장 리그`·리그 배너 3개·팀 광고 배너 3개는
+  테스트가 아니라 수동 작업으로 보여 복구하지 않았다.
+- 스크립트는 '[QA]'가 든 표 한 줄을 정확히 하나 찾았을 때만 삭제하도록 고쳤다.
