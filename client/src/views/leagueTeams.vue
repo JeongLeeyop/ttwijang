@@ -330,7 +330,7 @@ export default class LeagueTeams extends Vue {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: #f5f5f5;
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + var(--sab));
 }
 
 .page-header {

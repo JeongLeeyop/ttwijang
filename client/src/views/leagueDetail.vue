@@ -185,7 +185,7 @@ export default class extends Vue {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: #f5f7fa;
-  padding-bottom: 100px;
+  padding-bottom: calc(100px + var(--sab));
 }
 
 .page-header {
@@ -294,7 +294,7 @@ export default class extends Vue {
   transform: translateX(-50%);
   width: 100%;
   max-width: 480px;
-  padding: 16px;
+  padding: 16px 16px calc(16px + var(--sab));
   box-sizing: border-box;
   background: #fff;
   border-top: 1px solid #eee;

@@ -75,7 +75,7 @@ export default class FooterNav extends Vue {
   display: flex;
   justify-content: space-around;
   align-items: center;
-  padding: 12px 20px;
+  padding: 12px 20px calc(12px + var(--sab));
   background: rgba(255, 255, 255, 0.95);
   border-top: solid 3px #c5cad5;
   flex-shrink: 0;

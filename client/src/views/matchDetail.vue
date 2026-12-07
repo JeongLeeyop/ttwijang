@@ -1846,7 +1846,7 @@ export default class MatchDetail extends Vue {
 .match-detail-page {
   min-height: 100vh;
   background: #f5f5f7;
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + var(--sab));
 }
 
 /* Loading / Error */

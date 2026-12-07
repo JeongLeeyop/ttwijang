@@ -3620,7 +3620,7 @@ export default class TeamPage extends Vue {
    ======================================== */
 .team-fab {
   position: fixed;
-  bottom: 100px;
+  bottom: calc(100px + var(--sab));
   right: 20px;
   width: 56px;
   height: 56px;

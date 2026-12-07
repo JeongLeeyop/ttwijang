@@ -490,7 +490,7 @@ export default class MatchCreate extends Vue {
   -webkit-overflow-scrolling: touch;
   max-width: 600px;
   margin: 0 auto;
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + var(--sab));
 }
 
 .form-container {

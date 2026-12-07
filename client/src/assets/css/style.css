@@ -1,3 +1,9 @@
+/* 아이폰 홈 인디케이터 영역 높이. 앱(웹뷰)이 viewport-fit=cover를 넣을 때만 값이 생기고
+   일반 브라우저에서는 0이라 웹 화면은 그대로다(2026-12-07, 하단바가 떠 보이던 문제). */
+:root {
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+
 /* ===========================
    Futsal App Shared Styles
    ========================== */
@@ -376,7 +382,7 @@
   /* 배너 영역 바로 아래에 붙도록 top 값 조정 (헤더 73px + 배너 콘텐츠 약 170px) */
   top: 290px;
   /* footer 높이(약 70px)를 고려하여 bottom 설정 */
-  bottom: 70px;
+  bottom: calc(70px + var(--sab));
   left: 0;
   right: 0;
   margin: 0 auto;
@@ -1040,7 +1046,7 @@
   display: flex;
   justify-content: space-around;
   align-items: center;
-  padding: 12px 20px;
+  padding: 12px 20px calc(12px + var(--sab));
   background: rgba(255, 255, 255, 1);
   border-top: solid 3px #c5cad5;
   flex-shrink: 0;
@@ -2583,7 +2589,7 @@
 
 .mypage-page .mypage-wrapper {
   margin-top: 73px;
-  padding-bottom: 120px;
+  padding-bottom: calc(120px + var(--sab));
   background: #0a24a0;
   min-height: 100vh;
 }
@@ -2934,14 +2940,14 @@
 
 /* Footer Spacing */
 .footer-spacing {
-  height: 120px;
+  height: calc(120px + var(--sab));
 }
 
 /* Responsive MyPage */
 @media (max-width: 600px) {
   .mypage-wrapper {
     margin-top: 68px;
-    padding-bottom: 70px;
+    padding-bottom: calc(70px + var(--sab));
   }
 
   .stats-grid {

@@ -313,7 +313,7 @@ export default class TeamRecruitDetail extends Vue {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: #fff;
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + var(--sab));
   margin-top: 60px;
 }
 
@@ -498,7 +498,7 @@ export default class TeamRecruitDetail extends Vue {
   bottom: 0;
   left: 0;
   right: 0;
-  padding: 12px 20px;
+  padding: 12px 20px calc(12px + var(--sab));
   background: #fff;
   border-top: 1px solid #eee;
   z-index: 100;
