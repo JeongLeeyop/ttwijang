@@ -70,6 +70,15 @@ class _WebViewScreenState extends State<WebViewScreen> {
   // iOS는 __TTWIJANG_NATIVE_APPLE__도 주입 — 웹(index.vue)이 이 값을 보고 Apple 로그인을
   // 웹 리다이렉트 대신 네이티브 창(_handleAppleSignIn)으로 띄움(App Store 심사 4.8 대응).
   static final List<UserScript> _initialUserScripts = [
+    // iOS: 웹뷰를 홈 인디케이터 영역까지 그리고(아래 SafeArea bottom:false), 웹이 그 높이만큼
+    // 하단바에 여백을 주게 한다(client style.css의 --sab = env(safe-area-inset-bottom)).
+    // 이게 없으면 하단바 밑에 빈 띠가 생겨 하단바가 떠 보였다(2026-12-07).
+    // 웹 index.html의 viewport는 건드리지 않고 앱에서만 viewport-fit=cover를 덧붙인다.
+    if (Platform.isIOS)
+      UserScript(
+        source: _viewportFitCoverScript,
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+      ),
     UserScript(
       source: Platform.isIOS
           ? "window.__TTWIJANG_APP__ = true; window.__TTWIJANG_NATIVE_APPLE__ = true;"
@@ -81,6 +90,36 @@ class _WebViewScreenState extends State<WebViewScreen> {
       injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
     ),
   ];
+
+  static const String _viewportFitCoverScript = r"""
+(function () {
+  var m = document.querySelector('meta[name="viewport"]');
+  if (!m) return;
+  var c = m.getAttribute('content') || '';
+  if (c.indexOf('viewport-fit') === -1) m.setAttribute('content', c + ',viewport-fit=cover');
+})();
+""";
+
+  /// 진짜 네트워크 문제일 때만 '네트워크 연결을 확인해주세요' 화면을 띄운다.
+  /// iOS에서 뒤로 가기(스와이프·버튼) 중 이전 로드가 취소되면 CANCELLED나
+  /// 'Frame load interrupted'(UNKNOWN)가 메인 프레임 오류로 들어와서, 멀쩡한데도 오류 화면이
+  /// 뜨고, SPA 안의 뒤로 가기는 페이지를 새로 읽지 않아 그 화면이 계속 남았다(2026-12-07).
+  static final Set<WebResourceErrorType> _networkErrorTypes = {
+    WebResourceErrorType.HOST_LOOKUP,
+    WebResourceErrorType.CANNOT_CONNECT_TO_HOST,
+    WebResourceErrorType.TIMEOUT,
+    WebResourceErrorType.NETWORK_CONNECTION_LOST,
+    WebResourceErrorType.NOT_CONNECTED_TO_INTERNET,
+    WebResourceErrorType.CANNOT_LOAD_FROM_NETWORK,
+    WebResourceErrorType.SERVER_UNREACHABLE,
+    WebResourceErrorType.CONNECTION_ABORTED,
+    WebResourceErrorType.INTERNATIONAL_ROAMING_OFF,
+    WebResourceErrorType.DATA_NOT_ALLOWED,
+    WebResourceErrorType.CALL_IS_ACTIVE,
+    WebResourceErrorType.SECURE_CONNECTION_FAILED,
+    WebResourceErrorType.FAILED_SSL_HANDSHAKE,
+    WebResourceErrorType.IO,
+  };
 
   /// 당겨서 새로고침 — 제스처 판정은 웹(JS)에서, 표시·새로고침은 Flutter에서 한다.
   ///
@@ -219,6 +258,8 @@ class _WebViewScreenState extends State<WebViewScreen> {
 
   Future<bool> _handleBackPress() async {
     final controller = _controller;
+    // 오류 화면이 떠 있으면 먼저 걷어낸다 — 웹 안의 뒤로 가기는 onLoadStart가 안 와서 안 사라졌다.
+    if (_hasError && mounted) setState(() => _hasError = false);
     if (controller != null && await controller.canGoBack()) {
       await controller.goBack();
       return false;
@@ -265,6 +306,8 @@ class _WebViewScreenState extends State<WebViewScreen> {
       },
       child: Scaffold(
         body: SafeArea(
+          // iOS는 홈 인디케이터 영역까지 웹뷰를 그린다(여백은 웹이 --sab로 처리). 위 _viewportFitCoverScript 참고.
+          bottom: !Platform.isIOS,
           child: Stack(
             children: [
               Positioned.fill(
@@ -289,6 +332,11 @@ class _WebViewScreenState extends State<WebViewScreen> {
                       _currentUri = uri;
                     });
                   },
+                  onUpdateVisitedHistory: (controller, uri, isReload) {
+                    // 웹(SPA) 안에서 화면이 바뀌면 페이지가 정상이라는 뜻 — 남은 오류 화면을 걷어낸다.
+                    _currentUri = uri;
+                    if (_hasError && mounted) setState(() => _hasError = false);
+                  },
                   onLoadStop: (controller, uri) async {
                     _currentUri = uri;
                     _endPullRefresh();
@@ -304,6 +352,11 @@ class _WebViewScreenState extends State<WebViewScreen> {
                   },
                   onReceivedError: (controller, request, error) {
                     if (request.isForMainFrame != true) return;
+                    if (!_networkErrorTypes.contains(error.type)) {
+                      debugPrint('[webview] 무시한 오류 ${error.type}: ${error.description}');
+                      _endPullRefresh();
+                      return;
+                    }
                     setState(() => _hasError = true);
                     _endPullRefresh();
                   },
