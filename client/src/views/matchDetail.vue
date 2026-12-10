@@ -345,6 +345,9 @@
         class="section-block"
       >
         <h3 class="section-title">참여자 명단</h3>
+        <p v-if="detailData?.isTeamOwner && participants.length > 0" class="participant-hint">
+          우리 팀 참여자를 누르면 연락처를 볼 수 있습니다 (팀 운영진 전용)
+        </p>
         <div v-if="participants.length > 0">
           <!-- 홈팀 -->
           <div class="team-participant-group">
@@ -365,6 +368,8 @@
                 v-for="p in homeParticipants"
                 :key="p.uid || p.name"
                 class="participant-item"
+                :class="{ 'is-clickable': canViewContact(p) }"
+                @click="openContact(p)"
               >
                 <div
                   class="participant-avatar"
@@ -411,6 +416,8 @@
                 v-for="p in awayParticipants"
                 :key="p.uid || p.name"
                 class="participant-item"
+                :class="{ 'is-clickable': canViewContact(p) }"
+                @click="openContact(p)"
               >
                 <div
                   class="participant-avatar"
@@ -449,6 +456,9 @@
         class="section-block"
       >
         <h3 class="section-title">참여자 명단</h3>
+        <p v-if="detailData?.isTeamOwner && participants.length > 0" class="participant-hint">
+          참여자를 누르면 연락처를 볼 수 있습니다 (팀 운영진 전용)
+        </p>
         <div
           v-if="participants.length > 0"
           class="participant-grid"
@@ -457,6 +467,8 @@
             v-for="p in participants"
             :key="p.uid || p.name"
             class="participant-item"
+            :class="{ 'is-clickable': canViewContact(p) }"
+            @click="openContact(p)"
           >
             <div
               class="participant-avatar"
@@ -481,6 +493,48 @@
           <span>아직 참여자가 없습니다.</span>
         </div>
       </div>
+
+      <!-- 참여자 연락처 (팀 운영진 전용) -->
+      <el-dialog
+        :visible.sync="contactVisible"
+        title="참여자 정보"
+        width="320px"
+        custom-class="contact-dialog"
+        append-to-body
+      >
+        <div v-if="contactLoading" class="contact-loading"><i class="el-icon-loading"></i></div>
+        <div v-else-if="contact" class="contact-body">
+          <div class="contact-head">
+            <div
+              class="participant-avatar"
+              :style="contact.profileImageUrl ? {} : { background: getAvatarColor(contact.name) }"
+            >
+              <img
+                v-if="contact.profileImageUrl"
+                :src="contact.profileImageUrl | thumb"
+                :alt="contact.name"
+                class="participant-avatar-img"
+              />
+              <template v-else>{{ getInitial(contact.name) }}</template>
+            </div>
+            <div>
+              <div class="contact-name">{{ contact.name }}</div>
+              <div v-if="contact.role" class="contact-role">{{ contact.role }}</div>
+            </div>
+          </div>
+          <ul class="contact-list">
+            <li><span>성별</span><b>{{ contact.gender === 0 ? '남자' : contact.gender === 1 ? '여자' : '-' }}</b></li>
+            <li><span>나이</span><b>{{ contact.age ? `${contact.age}세` : '-' }}</b></li>
+            <li v-if="contact.position"><span>포지션</span><b>{{ contact.position }}</b></li>
+            <li><span>연락처</span><b>{{ formatPhone(contact.phone) || '등록된 번호 없음' }}</b></li>
+          </ul>
+          <div v-if="contact.phone" class="contact-actions">
+            <a class="contact-btn" :href="`tel:${contact.phone}`"><i class="el-icon-phone-outline"></i> 전화</a>
+            <a class="contact-btn" :href="`sms:${contact.phone}`"><i class="el-icon-chat-dot-round"></i> 문자</a>
+          </div>
+          <p class="contact-notice">경기 진행 연락 목적으로만 사용해 주세요.</p>
+        </div>
+      </el-dialog>
 
       <!-- =============== Accordions (공통) =============== -->
       <!-- 모집 정보 (게스트만) -->
@@ -958,6 +1012,7 @@ import {
   getMatchDetail, applyToMatch, completeMatch, rateTeamManner, getMatchConfig,
 } from '@/api/match';
 import { getGuestRecruitmentDetail, applyAsGuest, cancelMyGuestApplication } from '@/api/guest';
+import { getParticipantContact, ParticipantContact, ParticipantContextType } from '@/api/participant';
 import {
   getLeagueDetail, getLeagueMatchDetail, updateMatchResult, applyToLeagueMatch,
   submitLeagueMatchScore,
@@ -982,6 +1037,15 @@ export default class MatchDetail extends Vue {
   private isLoading = true
 
   private isCancellingGuest = false;
+
+  private contactVisible = false;
+
+  private contactLoading = false;
+
+  private contact: ParticipantContact | null = null;
+
+  /** 신청 확인창에 붙이는 연락처 제공 안내 (가입 시 받은 제3자 제공 동의의 고지) */
+  private readonly contactNotice = '\n\n※ 신청하면 경기 진행 연락을 위해 운영 팀(팀 운영자)에게 이름·연락처·성별·나이가 제공됩니다.';
 
   /** 신청 취소 기한(경기 N일 전) — 서버 MatchConfig.cancelDaysBeforeMatch */
   private cancelDaysBeforeMatch = 1;
@@ -1405,6 +1469,45 @@ export default class MatchDetail extends Vue {
     return `${ranking}위`;
   }
 
+  /** 팀 운영진만, 리그는 우리 팀 참여자만 연락처를 볼 수 있다(서버도 같은 규칙으로 검사) */
+  private canViewContact(p: any): boolean {
+    if (!this.detailData?.isTeamOwner || !p?.uid) return false;
+    if (this.detailType === 'league') {
+      const myTeam = this.detailData?.myTeamUid;
+      return !myTeam || p.teamUid === myTeam;
+    }
+    return true;
+  }
+
+  private async openContact(p: any): Promise<void> {
+    if (!this.canViewContact(p)) return;
+    const typeMap: Record<string, ParticipantContextType> = {
+      guest: 'GUEST', friendly: 'MATCH', free: 'MATCH', league: 'LEAGUE',
+    };
+    const type = typeMap[this.detailType];
+    if (!type) return;
+    this.contact = null;
+    this.contactLoading = true;
+    this.contactVisible = true;
+    try {
+      const res = await getParticipantContact(type, this.matchUid, p.uid);
+      this.contact = res.data;
+    } catch (e: any) {
+      this.contactVisible = false;
+      this.$message.error(e?.response?.data?.message || '참여자 정보를 불러오지 못했습니다.');
+    } finally {
+      this.contactLoading = false;
+    }
+  }
+
+  private formatPhone(phone?: string): string {
+    if (!phone) return '';
+    const d = phone.replace(/\D/g, '');
+    if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+    if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+    return phone;
+  }
+
   get participants(): any[] {
     const d = this.detailData;
     if (!d) return [];
@@ -1702,7 +1805,7 @@ export default class MatchDetail extends Vue {
       // 무료 매치 확인 다이얼로그
       try {
         await this.$confirm(
-          '정말 신청하시겠습니까?',
+          `정말 신청하시겠습니까?${this.contactNotice}`,
           '매치 신청',
           {
             confirmButtonText: '신청',
@@ -1735,7 +1838,7 @@ export default class MatchDetail extends Vue {
         const remainCash = currentCash - fee;
         try {
           await this.$confirm(
-            `참가비 ${fee.toLocaleString()}원이 차감됩니다.\n\n보유 캐시: ${currentCash.toLocaleString()}원\n차감 금액: -${fee.toLocaleString()}원\n결제 후 잔액: ${remainCash.toLocaleString()}원`,
+            `참가비 ${fee.toLocaleString()}원이 차감됩니다.\n\n보유 캐시: ${currentCash.toLocaleString()}원\n차감 금액: -${fee.toLocaleString()}원\n결제 후 잔액: ${remainCash.toLocaleString()}원${this.contactNotice}`,
             '매치 참가비 결제',
             {
               confirmButtonText: '결제 후 신청',
@@ -1793,7 +1896,7 @@ export default class MatchDetail extends Vue {
 
     try {
       await this.$confirm(
-        `${leagueName} 경기에 참가 신청하시겠습니까?`,
+        `${leagueName} 경기에 참가 신청하시겠습니까?${this.contactNotice}`,
         '리그 경기 참가 신청',
         { confirmButtonText: '신청', cancelButtonText: '취소', type: 'info' },
       );
@@ -2407,6 +2510,100 @@ export default class MatchDetail extends Vue {
 .apply-button--applied:hover {
   background: #67c23a !important;
   border-color: #67c23a !important;
+}
+
+/* 참여자 연락처 */
+.participant-hint {
+  margin: -4px 0 10px;
+  font-size: 12px;
+  color: #8a94b0;
+}
+
+.participant-item.is-clickable {
+  cursor: pointer;
+}
+
+.participant-item.is-clickable .participant-avatar {
+  box-shadow: 0 0 0 2px #061da1;
+}
+
+.contact-loading {
+  text-align: center;
+  font-size: 24px;
+  padding: 20px 0;
+}
+
+.contact-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.contact-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #1a2340;
+}
+
+.contact-role {
+  font-size: 12px;
+  color: #6b7699;
+  margin-top: 2px;
+}
+
+.contact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.contact-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 0;
+  border-bottom: 1px solid #f0f2fa;
+  font-size: 14px;
+}
+
+.contact-list li span {
+  color: #8a94b0;
+}
+
+.contact-list li b {
+  color: #1a2340;
+  font-weight: 600;
+}
+
+.contact-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.contact-btn {
+  flex: 1;
+  text-align: center;
+  padding: 11px 0;
+  border-radius: 10px;
+  background: #061da1;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.contact-btn + .contact-btn {
+  background: #fff;
+  color: #061da1;
+  border: 1px solid #061da1;
+}
+
+.contact-notice {
+  margin: 12px 0 0;
+  font-size: 11px;
+  color: #aab2cc;
+  text-align: center;
 }
 
 /* 신청 완료 + 신청 취소 나란히 */
