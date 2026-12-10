@@ -98,6 +98,14 @@ export function processGuestApplication(data: ProcessGuestApplicationRequest) {
   });
 }
 
+// 내 게스트 신청 취소 (경기 N일 전까지, 참가비 환불)
+export function cancelMyGuestApplication(recruitmentUid: string) {
+  return request({
+    url: `/guest/${recruitmentUid}/cancel-application`,
+    method: 'post',
+  });
+}
+
 // 내 게스트 신청 목록 조회
 export function getMyGuestApplications() {
   return request({
@@ -161,4 +169,11 @@ export interface GuestApplication {
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED'
   paymentCompleted: boolean
   createdDate: string
+  // 내 신청 목록에서만 채워짐
+  teamName?: string
+  matchDate?: string
+  matchTime?: string
+  stadiumName?: string
+  fee?: number
+  recruitmentStatus?: 'RECRUITING' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED'
 }

@@ -19,6 +19,13 @@
       </button>
       <button
         class="tab-btn"
+        :class="{ active: activeTab === 'guest' }"
+        @click="activeTab = 'guest'"
+      >
+        게스트
+      </button>
+      <button
+        class="tab-btn"
         :class="{ active: activeTab === 'league' }"
         @click="activeTab = 'league'"
       >
@@ -79,6 +86,53 @@
               v-if="isCancellable(item)"
               class="btn-cancel-app"
               @click="handleCancelApplication(item, $event)"
+            >신청 취소</button>
+            <i v-else class="el-icon-arrow-right"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 게스트 탭 (게스트 신청 내역) -->
+    <div v-else-if="activeTab === 'guest'" class="list-wrap">
+      <div v-if="guestApplications.length === 0" class="state-center">
+        <div class="empty-icon"><i class="el-icon-user"></i></div>
+        <p class="empty-text">신청한 게스트가 없습니다</p>
+      </div>
+      <div v-else class="card-list">
+        <div
+          v-for="(item, idx) in guestApplications"
+          :key="item.uid"
+          class="app-card"
+          :style="{ animationDelay: idx * 40 + 'ms' }"
+          @click="goToGuest(item.recruitmentUid)"
+        >
+          <div class="card-top">
+            <div class="team-name">{{ item.teamName || '게스트 모집' }}</div>
+            <span class="status-chip" :class="guestStatusClass(item)">
+              {{ guestStatusLabel(item) }}
+            </span>
+          </div>
+          <div class="card-mid">
+            <div class="info-row">
+              <i class="el-icon-location-outline"></i>
+              <span>{{ item.stadiumName }}</span>
+            </div>
+            <div class="info-row">
+              <i class="el-icon-date"></i>
+              <span>{{ item.matchDate }} {{ hhmm(item.matchTime) }}</span>
+            </div>
+            <div class="info-row">
+              <i class="el-icon-wallet"></i>
+              <span>참가비 {{ item.fee ? `${formatNumber(item.fee)}원` : '무료' }}</span>
+            </div>
+          </div>
+          <div class="card-bottom">
+            <span class="applied-at">신청일 {{ formatDate(item.createdDate) }}</span>
+            <button
+              v-if="isGuestCancellable(item)"
+              class="btn-cancel-app"
+              @click="handleCancelGuestApplication(item, $event)"
             >신청 취소</button>
             <i v-else class="el-icon-arrow-right"></i>
           </div>
@@ -232,6 +286,7 @@ import { Vue, Component, Watch } from 'vue-property-decorator';
 import { getMyMatchApplications, cancelMyMatchApplication, getMatchConfig } from '@/api/match';
 import { getMyLeagueMatchApplications, cancelLeagueMatchApplication } from '@/api/league';
 import { getMyApplicationStatus, cancelJoinRequest, MyApplicationStatus } from '@/api/team';
+import { getMyGuestApplications, cancelMyGuestApplication, GuestApplication } from '@/api/guest';
 
 interface LeagueMatchApplicationItem {
   applicationUid: string
@@ -265,7 +320,11 @@ interface MatchApplication {
 export default class MyApplicationsPage extends Vue {
   private hhmm = hhmm;
 
-  private activeTab: 'match' | 'league' | 'team' = 'match';
+  private activeTab: 'match' | 'guest' | 'league' | 'team' = 'match';
+
+  private guestApplications: GuestApplication[] = [];
+
+  private guestLoaded = false;
 
   private isLoading = false;
 
@@ -321,6 +380,9 @@ export default class MyApplicationsPage extends Vue {
 
   @Watch('activeTab')
   onTabChange(): void {
+    if (this.activeTab === 'guest' && !this.guestLoaded) {
+      this.loadGuests();
+    }
     if (this.activeTab === 'league' && this.leagueApplications.length === 0) {
       this.loadLeagues();
     }
@@ -354,6 +416,76 @@ export default class MyApplicationsPage extends Vue {
       this.matchApplications = (res.data || []).slice().sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)));
     } catch (e) {
       // ignore
+    }
+  }
+
+  private async loadGuests(): Promise<void> {
+    this.isLoading = true;
+    try {
+      const res = await getMyGuestApplications();
+      const sortKey = (i: any) => `${i.matchDate || '9999-12-31'} ${i.matchTime || '99:99'}`;
+      this.guestApplications = (res.data || []).slice().sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)));
+      this.guestLoaded = true;
+    } catch (e) {
+      // ignore
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  private goToGuest(recruitmentUid: string): void {
+    this.$router.push({ path: `/match-detail/${recruitmentUid}`, query: { type: 'guest' } });
+  }
+
+  private isGuestCancellable(item: GuestApplication): boolean {
+    if (item.status !== 'APPROVED') return false;
+    if (item.recruitmentStatus !== 'RECRUITING' && item.recruitmentStatus !== 'COMPLETED') return false;
+    if (!item.matchDate) return false;
+    return this.isAfterCancelDeadline(item.matchDate);
+  }
+
+  private guestStatusClass(item: GuestApplication): string {
+    if (item.status === 'CANCELLED' || item.status === 'REJECTED' || item.recruitmentStatus === 'CANCELLED') {
+      return 'status-cancelled';
+    }
+    if (item.recruitmentStatus === 'EXPIRED') return 'status-completed';
+    return 'status-matched';
+  }
+
+  private guestStatusLabel(item: GuestApplication): string {
+    if (item.recruitmentStatus === 'CANCELLED') return '모집 취소';
+    if (item.status === 'CANCELLED') return '취소 완료';
+    if (item.status === 'REJECTED') return '신청 거절';
+    if (item.status === 'PENDING') return '승인 대기';
+    if (item.recruitmentStatus === 'EXPIRED' || this.isPast(item.matchDate)) return '경기 종료';
+    return '참가 확정';
+  }
+
+  private isPast(matchDate?: string): boolean {
+    if (!matchDate) return false;
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return String(matchDate).slice(0, 10) < today;
+  }
+
+  private async handleCancelGuestApplication(item: GuestApplication, event: Event): Promise<void> {
+    event.stopPropagation();
+    const feeText = item.fee ? ` 참가비 ${this.formatNumber(item.fee)}원은 캐시로 환불됩니다.` : '';
+    try {
+      await this.$confirm(
+        `경기 ${this.cancelDaysBeforeMatch}일 전까지만 취소 가능합니다.${feeText} 게스트 신청을 취소하시겠습니까?`,
+        '게스트 신청 취소',
+        { confirmButtonText: '취소하기', cancelButtonText: '닫기', type: 'warning' },
+      );
+    } catch {
+      return;
+    }
+    try {
+      await cancelMyGuestApplication(item.recruitmentUid);
+      this.$message.success('게스트 신청이 취소되었습니다.');
+      await this.loadGuests();
+    } catch (e: any) {
+      this.$message.error(e?.response?.data?.message || '취소 중 오류가 발생했습니다.');
     }
   }
 
@@ -687,7 +819,7 @@ export default class MyApplicationsPage extends Vue {
   position: absolute;
   bottom: 0;
   height: 2px;
-  width: 33.333%;
+  width: 25%;
   background: #3949ab;
   border-radius: 2px 2px 0 0;
   transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -697,12 +829,16 @@ export default class MyApplicationsPage extends Vue {
   left: 0;
 }
 
+.tab-indicator.guest {
+  left: 25%;
+}
+
 .tab-indicator.league {
-  left: 33.333%;
+  left: 50%;
 }
 
 .tab-indicator.team {
-  left: 66.666%;
+  left: 75%;
 }
 
 /* 공통 상태 */

@@ -645,14 +645,32 @@
           매너점수 입력
         </el-button>
         <el-button
-          v-else-if="detailData?.status === 'COMPLETED'"
+          v-else-if="isGameEnded"
           class="apply-button apply-button--closed"
           disabled
         >
           경기 종료
         </el-button>
+        <div
+          v-else-if="canCancelGuest"
+          class="apply-button-row"
+        >
+          <el-button
+            class="apply-button apply-button--applied"
+            disabled
+          >
+            신청 완료
+          </el-button>
+          <el-button
+            class="apply-button apply-button--cancel"
+            :loading="isCancellingGuest"
+            @click="handleCancelGuest"
+          >
+            신청 취소
+          </el-button>
+        </div>
         <el-button
-          v-else-if="alreadyApplied && !detailData?.hasRatedManner && detailData?.status !== 'COMPLETED'"
+          v-else-if="alreadyApplied && !detailData?.hasRatedManner && !isGameEnded"
           class="apply-button apply-button--applied"
           disabled
         >
@@ -669,7 +687,7 @@
           {{ applyButtonText }}
         </el-button>
         <el-button
-          v-else-if="isRecruitmentClosed && detailData?.status !== 'COMPLETED'"
+          v-else-if="isRecruitmentClosed && !isGameEnded"
           class="apply-button apply-button--closed"
           disabled
         >
@@ -937,9 +955,9 @@ import {
   Vue, Component,
 } from 'vue-property-decorator';
 import {
-  getMatchDetail, applyToMatch, completeMatch, rateTeamManner,
+  getMatchDetail, applyToMatch, completeMatch, rateTeamManner, getMatchConfig,
 } from '@/api/match';
-import { getGuestRecruitmentDetail, applyAsGuest } from '@/api/guest';
+import { getGuestRecruitmentDetail, applyAsGuest, cancelMyGuestApplication } from '@/api/guest';
 import {
   getLeagueDetail, getLeagueMatchDetail, updateMatchResult, applyToLeagueMatch,
   submitLeagueMatchScore,
@@ -962,6 +980,11 @@ interface AccordionState {
 @Component
 export default class MatchDetail extends Vue {
   private isLoading = true
+
+  private isCancellingGuest = false;
+
+  /** 신청 취소 기한(경기 N일 전) — 서버 MatchConfig.cancelDaysBeforeMatch */
+  private cancelDaysBeforeMatch = 1;
 
   private isApplying = false
 
@@ -1065,9 +1088,22 @@ export default class MatchDetail extends Vue {
     return this.detailData?.matchFormat || '';
   }
 
+  /**
+   * 경기가 끝났는가. 게스트 모집의 COMPLETED는 "정원 마감"일 뿐이라(경기 종료 아님) 경기 날짜로 판단한다(2026-12-09).
+   * 예전엔 게스트가 다 차면 경기 전인데도 "경기 종료"로 보이고, 신청자가 취소할 수 없었다.
+   */
+  get isGameEnded(): boolean {
+    if (this.detailType === 'guest') return this.isMatchDatePassed;
+    return this.detailData?.status === 'COMPLETED';
+  }
+
   get statusBadge(): string {
     const status = this.detailData?.status;
     if (!status) return '';
+    if (this.detailType === 'guest' && status !== 'CANCELLED') {
+      if (this.isMatchDatePassed) return '경기종료';
+      if (status === 'COMPLETED') return '모집완료';
+    }
     const statusMap: { [key: string]: string } = {
       RECRUITING: '모집중',
       MATCHED: '매칭완료',
@@ -1258,6 +1294,21 @@ export default class MatchDetail extends Vue {
 
   get alreadyApplied(): boolean {
     return this.detailData?.alreadyApplied === true;
+  }
+
+  /**
+   * 게스트 신청 취소 가능 — 서버와 같은 날짜 단위 비교: 경기일 > (오늘 + N일)
+   */
+  get canCancelGuest(): boolean {
+    if (this.detailType !== 'guest' || !this.alreadyApplied) return false;
+    const status = this.detailData?.status;
+    if (status !== 'RECRUITING' && status !== 'COMPLETED') return false;
+    const matchDate = String(this.detailData?.matchDate || '').slice(0, 10);
+    if (!matchDate) return false;
+    const d = new Date();
+    d.setDate(d.getDate() + this.cancelDaysBeforeMatch);
+    const deadline = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return matchDate > deadline;
   }
 
   get canApply(): boolean {
@@ -1525,6 +1576,36 @@ export default class MatchDetail extends Vue {
     const response = await getGuestRecruitmentDetail(uid);
     this.detailData = response.data;
     this.detailType = 'guest';
+    try {
+      const res = await getMatchConfig();
+      this.cancelDaysBeforeMatch = res.data?.cancelDaysBeforeMatch ?? 1;
+    } catch (e) {
+      // 기본값 유지
+    }
+  }
+
+  private async handleCancelGuest(): Promise<void> {
+    if (this.isCancellingGuest) return;
+    const fee = this.detailData?.fee || 0;
+    try {
+      await this.$confirm(
+        `경기 ${this.cancelDaysBeforeMatch}일 전까지만 취소할 수 있습니다.${fee > 0 ? ` 참가비 ${fee.toLocaleString()}원은 캐시로 환불됩니다.` : ''} 게스트 신청을 취소하시겠습니까?`,
+        '게스트 신청 취소',
+        { confirmButtonText: '취소하기', cancelButtonText: '닫기', type: 'warning' },
+      );
+    } catch {
+      return;
+    }
+    this.isCancellingGuest = true;
+    try {
+      await cancelMyGuestApplication(this.matchUid);
+      this.$message.success('게스트 신청이 취소되었습니다.');
+      await this.loadDetail();
+    } catch (e: any) {
+      this.$message.error(e?.response?.data?.message || '취소 중 오류가 발생했습니다.');
+    } finally {
+      this.isCancellingGuest = false;
+    }
   }
 
   private async loadLeagueMatchDetail(uid: string): Promise<void> {
@@ -2326,6 +2407,25 @@ export default class MatchDetail extends Vue {
 .apply-button--applied:hover {
   background: #67c23a !important;
   border-color: #67c23a !important;
+}
+
+/* 신청 완료 + 신청 취소 나란히 */
+.apply-button-row {
+  display: flex;
+  gap: 8px;
+}
+
+.apply-button-row .apply-button {
+  flex: 1;
+  margin-left: 0 !important;
+}
+
+.apply-button--cancel,
+.apply-button--cancel:hover,
+.apply-button--cancel:focus {
+  background: #fff !important;
+  border-color: #f56c6c !important;
+  color: #f56c6c !important;
 }
 
 /* Manner Button */
