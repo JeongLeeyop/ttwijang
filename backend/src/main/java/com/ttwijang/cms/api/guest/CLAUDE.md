@@ -26,6 +26,17 @@ RECRUITING → COMPLETED (currentGuests >= maxGuests 시 자동)
   **CANCELLED가 아니면 모두 취소**(2026-12-01) — 예전엔 RECRUITING만 취소해서, 정원이 찬(COMPLETED) 모집의 게스트는 매치가 취소돼도 참가비를 돌려받지 못했다.
 - 공통 로직(`doCancelRecruitment`): 승인된 게스트 신청자 참가비 환불 + "게스트 모집이 취소되었습니다" 알림 + `GuestApplication`/`GuestRecruitment` 상태를 `CANCELLED`로 변경
 
+## 게스트 신청 취소 — 신청자 본인 (2026-12-09)
+
+- `cancelMyApplication(recruitmentUid, userUid)` / `POST /api/guest/{recruitmentUid}/cancel-application`
+- 기한: 매치 신청 취소와 같은 `MatchConfig.cancelDaysBeforeMatch` — 경기일 > 오늘 + N일 일 때만(관리자 설정, 매치와 공용)
+- 순납부액(USE − REFUND, `netPaidByUser`) 환불 → 캐시 내역 "게스트 신청 취소 환불 (구장)" (referenceType GUEST)
+- 신청 CANCELLED, `currentGuests` −1, 모집이 COMPLETED(정원 마감)면 RECRUITING으로 복귀
+- 모집 팀 운영자에게 알림 "게스트 신청이 취소되었습니다" (actionUrl `/match-detail/{recruitmentUid}?type=guest`)
+- 재신청: `(recruitmentUid, userUid)` 유니크 제약이라 CANCELLED/REJECTED 행을 다시 APPROVED로 재사용. `alreadyApplied`는 APPROVED/PENDING만 true
+- 모집 취소(`doCancelRecruitment`) 환불도 순납부액 기준 — 취소 후 재신청한 사람에게 이중 환불하지 않게
+- 화면: 경기 상세(신청 완료 + 신청 취소 버튼), 신청 내역 "게스트" 탭. 게스트 모집의 COMPLETED는 "모집완료"(정원 마감)로 표시하고 경기 종료는 경기 날짜로 판단
+
 ## 신청 상태 (ApplicationStatus)
 
 - 신청 즉시 **APPROVED** (별도 승인 플로우 없음)

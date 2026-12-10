@@ -290,6 +290,25 @@ public class GuestDto {
 
         @Schema(description = "신청일")
         private LocalDateTime createdDate;
+
+        // 아래는 내 신청 목록(/guest/my-applications)에서만 채운다
+        @Schema(description = "모집 팀 이름")
+        private String teamName;
+
+        @Schema(description = "경기 날짜")
+        private LocalDate matchDate;
+
+        @Schema(description = "경기 시간")
+        private String matchTime;
+
+        @Schema(description = "구장명")
+        private String stadiumName;
+
+        @Schema(description = "참가비")
+        private Integer fee;
+
+        @Schema(description = "모집 상태")
+        private String recruitmentStatus;
     }
 
     @Data
