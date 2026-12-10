@@ -138,8 +138,10 @@ public class GuestService {
             response.setAlreadyApplied(applicationRepository.findByRecruitmentUidAndUserUid(recruitment.getUid(), userUid)
                     .map(a -> isActive(a.getStatus()))
                     .orElse(false));
+            response.setIsTeamOwner(isTeamManager(recruitment.getTeamUid(), userUid));
         } else {
             response.setAlreadyApplied(false);
+            response.setIsTeamOwner(false);
         }
         return response;
     }
@@ -449,6 +451,18 @@ public class GuestService {
             net.merge(tx.getUserUid(), -tx.getAmount(), Integer::sum);
         }
         return net;
+    }
+
+    /** 팀 운영자(ownerUid) 또는 APPROVED OWNER·MANAGER 역할 팀원 */
+    private boolean isTeamManager(String teamUid, String userUid) {
+        if (teamUid == null || userUid == null) return false;
+        Team team = teamRepository.findByUid(teamUid).orElse(null);
+        if (team == null) return false;
+        if (userUid.equals(team.getOwnerUid())) return true;
+        return teamMemberRepository.findByTeamUidAndUserUid(teamUid, userUid)
+                .filter(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED)
+                .map(m -> m.getRole() == TeamMember.MemberRole.OWNER || m.getRole() == TeamMember.MemberRole.MANAGER)
+                .orElse(false);
     }
 
     private static boolean isActive(GuestApplication.ApplicationStatus status) {

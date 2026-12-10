@@ -218,6 +218,9 @@ public class GuestDto {
         @Schema(description = "이미 신청했는지 여부")
         private Boolean alreadyApplied;
 
+        @Schema(description = "조회자가 모집 팀 운영자·매니저인지 (참여자 연락처 보기)")
+        private Boolean isTeamOwner;
+
         @Schema(description = "생성일")
         private LocalDateTime createdDate;
     }
