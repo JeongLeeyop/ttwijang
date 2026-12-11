@@ -168,6 +168,7 @@ import {
 import { getMyTeamMatches } from '@/api/match';
 import { getGuestRecruitmentsByDateRange } from '@/api/guest';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { isMatchEnded } from '@/utils/matchTime';
 
 interface MatchCard {
   uid: string
@@ -665,7 +666,10 @@ export default class extends Vue {
             matchDate.setMinutes(parseInt(timeParts[1], 10) || 0);
           }
         }
-        const isCompleted = match.status === 'COMPLETED' || match.status === 'CANCELLED';
+        // 운영진이 종료를 누르기 전이라도 경기 끝 시각(시작 + 소요 시간)이 지나면 종료로 보인다(2026-12-11)
+        const isEnded = match.status === 'COMPLETED'
+          || (match.status !== 'CANCELLED' && isMatchEnded(match.matchDate, match.matchTime, match.durationHours));
+        const isCompleted = isEnded || match.status === 'CANCELLED';
 
         return {
           uid: match.uid,
@@ -682,8 +686,8 @@ export default class extends Vue {
           matchDay: dayNames[matchDate.getDay()],
           matchTime: this.formatTime(match.matchTime),
           stadiumName: match.stadiumName || '',
-          statusLabel: this.formatStatus(match.status),
-          statusKey: (match.status || '').toLowerCase(),
+          statusLabel: isEnded ? '경기종료' : this.formatStatus(match.status),
+          statusKey: isEnded ? 'completed' : (match.status || '').toLowerCase(),
           isCompleted,
           hasGuestRecruitment: match.hasGuestRecruitment || false,
           guestCurrentMembers: match.guestCurrentMembers || 0,

@@ -221,9 +221,10 @@ import VueSlickCarousel from 'vue-slick-carousel';
 import 'vue-slick-carousel/dist/vue-slick-carousel.css';
 import 'vue-slick-carousel/dist/vue-slick-carousel-theme.css';
 import { getLeagueList, getLeagueStandings, getLeagueSchedule } from '@/api/league';
-import { getMatchList } from '@/api/match';
+import { getMyTeamMatches } from '@/api/match';
+import { isMatchEnded } from '@/utils/matchTime';
 import { getGuestRecruitmentList } from '@/api/guest';
-import { getRecruitingTeams } from '@/api/team';
+import { getRecruitingTeams, getMyTeams } from '@/api/team';
 import { storageKey } from '@/enums/localStorage';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
 
@@ -416,6 +417,27 @@ export default class extends Vue {
     }
   }
 
+  /** 내 팀의 다가오는 매치 (로그인 안 했거나 팀이 없으면 빈 목록) */
+  private async loadMyTeamUpcomingMatches(): Promise<any[]> {
+    try {
+      const teamRes = await getMyTeams();
+      const teamData = teamRes.data;
+      const team = Array.isArray(teamData) ? teamData[0] : teamData;
+      if (!team || !team.uid) return [];
+      const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = new Date();
+      const until = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const res = await getMyTeamMatches(team.uid, { startDate: fmt(today), endDate: fmt(until), size: 50 });
+      const list = res.data?.content || res.data || [];
+      return list
+        .filter((m: any) => m.status !== 'COMPLETED' && m.status !== 'CANCELLED')
+        .filter((m: any) => !isMatchEnded(m.matchDate, m.matchTime, m.durationHours))
+        .slice(0, 10);
+    } catch (e) {
+      return [];
+    }
+  }
+
   private async loadTeamCards(): Promise<void> {
     try {
       const regionParams: any = {};
@@ -423,13 +445,14 @@ export default class extends Vue {
         regionParams.regionCode = this.effectiveRegion;
       }
 
-      // 일반 매치 + 게스트 모집 동시 호출
-      const [matchRes, guestRes] = await Promise.all([
-        getMatchList({ ...regionParams, status: 'RECRUITING', size: 10 }),
+      // 일반 매치(친선·자체)는 팀 안에서 하는 경기라 **내 팀 매치만** 보여준다(2026-12-12).
+      // 예전엔 지역의 모든 팀 매치가 떠서 다른 팀 사람이 남의 팀 경기에 신청할 수 있었다. 게스트 모집은 그대로 모두에게 보인다.
+      const [myMatches, guestRes] = await Promise.all([
+        this.loadMyTeamUpcomingMatches(),
         getGuestRecruitmentList({ ...regionParams, status: 'RECRUITING', size: 10 }),
       ]);
 
-      const matchCards: HomeCard[] = (matchRes.data?.content || []).map((m: any): HomeCard => {
+      const matchCards: HomeCard[] = myMatches.map((m: any): HomeCard => {
         const dateInfo = this.formatMatchDate(m.matchDate);
         return {
           uid: m.uid,

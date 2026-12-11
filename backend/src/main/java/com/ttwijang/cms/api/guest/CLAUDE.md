@@ -37,6 +37,12 @@ RECRUITING → COMPLETED (currentGuests >= maxGuests 시 자동)
 - 모집 취소(`doCancelRecruitment`) 환불도 순납부액 기준 — 취소 후 재신청한 사람에게 이중 환불하지 않게
 - 화면: 경기 상세(신청 완료 + 신청 취소 버튼), 신청 내역 "게스트" 탭. 게스트 모집의 COMPLETED는 "모집완료"(정원 마감)로 표시하고 경기 종료는 경기 날짜로 판단
 
+## 경기 종료 표시·종료 버튼 (2026-12-11)
+
+- 모집 상태에는 '경기 종료'가 없다. 화면은 **경기 끝 시각(경기일 + 시작 시간 + 연결 매치 `durationHours`)**이 지나면 "경기종료"로 보인다(`client/src/utils/matchTime.ts`).
+- 상세 응답 `matchStatus` = 연결된 매치 상태. 모집 팀 운영진은 게스트 모집 화면에서도 끝 시각 이후 '경기종료' 버튼으로 연결 매치를 종료(`completeMatch`)할 수 있다.
+- 연결 매치가 없는 모집은 종료 버튼이 없다(종료할 매치가 없음).
+
 ## 신청 상태 (ApplicationStatus)
 
 - 신청 즉시 **APPROVED** (별도 승인 플로우 없음)

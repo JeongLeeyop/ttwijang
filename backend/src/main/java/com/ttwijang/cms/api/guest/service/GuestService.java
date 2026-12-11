@@ -598,6 +598,7 @@ public class GuestService {
                 .teamMannerScore(team != null ? team.getMannerScore() : 0.0)
                 .durationHours(linkedMatch != null ? linkedMatch.getDurationHours() : null)
                 .matchRules(linkedMatch != null ? linkedMatch.getMatchRules() : null)
+                .matchStatus(linkedMatch != null ? linkedMatch.getStatus() : null)
                 .matchUid(recruitment.getMatchUid())
                 .matchDate(recruitment.getMatchDate())
                 .matchTime(recruitment.getMatchTime())

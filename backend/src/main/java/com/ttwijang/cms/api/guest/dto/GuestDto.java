@@ -8,6 +8,7 @@ import java.util.List;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 
+import com.ttwijang.cms.entity.FutsalMatch;
 import com.ttwijang.cms.entity.GuestApplication;
 import com.ttwijang.cms.entity.GuestRecruitment;
 
@@ -220,6 +221,9 @@ public class GuestDto {
 
         @Schema(description = "조회자가 모집 팀 운영자·매니저인지 (참여자 연락처 보기)")
         private Boolean isTeamOwner;
+
+        @Schema(description = "연결된 매치의 상태 — 게스트 모집 화면에서 운영진이 매치를 종료할 수 있는지 판단")
+        private FutsalMatch.FutsalMatchStatus matchStatus;
 
         @Schema(description = "생성일")
         private LocalDateTime createdDate;

@@ -103,6 +103,9 @@ public class MatchDto {
         @Schema(description = "경기 시간")
         private LocalTime matchTime;
 
+        @Schema(description = "경기 소요 시간 (시간) — 화면이 경기 끝 시각을 계산할 때 쓴다")
+        private Integer durationHours;
+
         @Schema(description = "구장명")
         private String stadiumName;
 

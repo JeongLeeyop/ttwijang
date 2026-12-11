@@ -308,9 +308,10 @@ public class MatchService {
             // throw new IllegalArgumentException("매치 신청 권한이 없습니다.");
         }
 
-        // 자기 팀에 신청하는지 확인
-        if (match.getHostTeamUid().equals(request.getApplicantTeamUid())) {
-            // throw new IllegalArgumentException("자신의 팀에는 신청할 수 없습니다.");
+        // 친선·자체경기 모두 팀 안에서 하는 경기 — 주최 팀 소속만 신청할 수 있다(2026-12-12).
+        // 예전엔 홈 화면에 모든 팀 매치가 떠서 다른 팀 사람이 신청할 수 있었다. 외부 인원은 게스트 모집으로 받는다.
+        if (!match.getHostTeamUid().equals(applicantTeam.getUid())) {
+            throw new IllegalArgumentException("우리 팀 매치에만 신청할 수 있습니다.");
         }
 
         // 친선경기(팀 당 참가비)는 팀당 한 건 — 자유 경기(개인 당)는 같은 팀 여러 명이 신청하므로 위의 사용자 기준 확인만 한다(2026-12-03).
@@ -769,6 +770,7 @@ public class MatchService {
                 .matchFormat(match.getMatchFormat())
                 .matchDate(match.getMatchDate())
                 .matchTime(match.getMatchTime())
+                .durationHours(match.getDurationHours())
                 .stadiumName(match.getStadiumName())
                 .region(region.trim())
                 .fee(match.getFee())

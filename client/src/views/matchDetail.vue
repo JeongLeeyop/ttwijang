@@ -1018,6 +1018,7 @@ import {
   submitLeagueMatchScore,
 } from '@/api/league';
 import { UserModule } from '@/store/modules/user';
+import { isMatchEnded } from '@/utils/matchTime';
 import { getWallet } from '@/api/cash';
 import { getMyTeams } from '@/api/team';
 import { ElButton } from 'element-ui/types/button';
@@ -1153,21 +1154,29 @@ export default class MatchDetail extends Vue {
   }
 
   /**
-   * 경기가 끝났는가. 게스트 모집의 COMPLETED는 "정원 마감"일 뿐이라(경기 종료 아님) 경기 날짜로 판단한다(2026-12-09).
-   * 예전엔 게스트가 다 차면 경기 전인데도 "경기 종료"로 보이고, 신청자가 취소할 수 없었다.
+   * 경기가 끝났는가. 게스트 모집의 COMPLETED는 "정원 마감"일 뿐이라(경기 종료 아님) 경기 시간으로 판단한다(2026-12-09).
+   * 일반 매치도 운영진이 종료를 누르기 전이라도 경기 끝 시각(시작 + 소요 시간)이 지나면 종료로 보인다(2026-12-11).
+   * 서버 상태는 그대로 — 정산은 운영진이 종료한 매치만 대상이다.
    */
   get isGameEnded(): boolean {
-    if (this.detailType === 'guest') return this.isMatchDatePassed;
-    return this.detailData?.status === 'COMPLETED';
+    const status = this.detailData?.status;
+    if (status === 'CANCELLED') return false;
+    if (this.detailType === 'guest') return this.isMatchTimeOver;
+    if (status === 'COMPLETED') return true;
+    return this.detailType !== 'league' && this.isMatchTimeOver;
+  }
+
+  /** 경기 끝 시각(시작 + 소요 시간)이 지났는가 */
+  get isMatchTimeOver(): boolean {
+    const d = this.detailData;
+    return isMatchEnded(d?.matchDate, d?.matchTime, d?.durationHours);
   }
 
   get statusBadge(): string {
     const status = this.detailData?.status;
     if (!status) return '';
-    if (this.detailType === 'guest' && status !== 'CANCELLED') {
-      if (this.isMatchDatePassed) return '경기종료';
-      if (status === 'COMPLETED') return '모집완료';
-    }
+    if (status !== 'CANCELLED' && this.isGameEnded) return '경기종료';
+    if (this.detailType === 'guest' && status === 'COMPLETED') return '모집완료';
     const statusMap: { [key: string]: string } = {
       RECRUITING: '모집중',
       MATCHED: '매칭완료',
@@ -1183,6 +1192,7 @@ export default class MatchDetail extends Vue {
   get statusBadgeClass(): string {
     const status = this.detailData?.status;
     if (!status) return '';
+    if (this.isGameEnded) return 'status--inactive';
     if (status === 'RECRUITING' || status === 'SCHEDULED') return 'status--active';
     if (status === 'COMPLETED' || status === 'EXPIRED' || status === 'CANCELLED') return 'status--inactive';
     return 'status--progress';
@@ -1540,15 +1550,26 @@ export default class MatchDetail extends Vue {
   }
 
   /**
-   * 경기 날짜가 지났고, 현재 사용자가 팀 운영자이며, 아직 완료되지 않은 경우 경기종료 버튼 표시
+   * 경기 끝 시각이 지났고, 현재 사용자가 팀 운영진이며, 아직 종료하지 않은 경우 경기종료 버튼 표시.
+   * 게스트 모집 화면에서도 연결된 매치를 종료할 수 있다(2026-12-11) — 예전엔 게스트 모집 화면에 버튼이 없어
+   * 운영진이 매치 화면을 따로 찾아 들어가야 했다.
    */
   get showCompleteButton(): boolean {
-    if (this.detailType === 'guest') return false;
     if (this.detailType === 'league') return false;
-    const isOwner = this.detailData?.isTeamOwner === true;
+    if (this.detailData?.isTeamOwner !== true || !this.isMatchTimeOver) return false;
+    if (this.detailType === 'guest') {
+      if (!this.detailData?.matchUid || !this.detailData?.matchStatus) return false;
+      const matchStatus = this.detailData.matchStatus;
+      return matchStatus !== 'COMPLETED' && matchStatus !== 'CANCELLED' && this.detailData?.status !== 'CANCELLED';
+    }
     const status = this.detailData?.status;
-    const isPastMatch = this.isMatchDatePassed;
-    return isOwner && isPastMatch && status !== 'COMPLETED' && status !== 'CANCELLED';
+    return status !== 'COMPLETED' && status !== 'CANCELLED';
+  }
+
+  /** 종료할 매치 — 게스트 모집 화면이면 연결된 매치 */
+  get completeTargetMatchUid(): string {
+    if (this.detailType === 'guest') return this.detailData?.matchUid || '';
+    return this.matchUid;
   }
 
   get isMatchDatePassed(): boolean {
@@ -1956,7 +1977,7 @@ export default class MatchDetail extends Vue {
     this.isSubmittingResult = true;
     try {
       await completeMatch({
-        matchUid: this.matchUid,
+        matchUid: this.completeTargetMatchUid,
         homeScore: this.inputHomeScore,
         awayScore: this.inputAwayScore,
       });
