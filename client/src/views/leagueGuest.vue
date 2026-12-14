@@ -132,7 +132,7 @@
                   </div>
                 </div>
                 <div v-if="guest.isRecruitmentClosed" class="recruitment-overlay">
-                  <div class="recruitment-status">모집완료</div>
+                  <div class="recruitment-status">{{ guest.closedLabel }}</div>
                   <img v-if="guest.teamLogo" :src="guest.teamLogo | thumb" :alt="guest.name" class="small-team-logo">
                 </div>
               </div>
@@ -160,7 +160,7 @@ import {
   getGuestRecruitmentsByDateRange,
 } from '@/api/guest';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
-import { byNearest } from '@/utils/sortByNearest';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface GuestItem {
   uid: string
@@ -187,6 +187,7 @@ interface Match {
   currentMembers: number
   maxMembers: number
   isRecruitmentClosed: boolean
+  closedLabel: string
 }
 
 @Component({
@@ -260,7 +261,10 @@ export default class extends Vue {
   }
 
   get upcomingGuestCards(): any[] {
-    return this.guestData.slice().sort(byNearest((g: any) => this.guestTimestamp(g)));
+    // 추천 슬라이드엔 아직 신청할 수 있는 모집만
+    return this.guestData
+      .filter((g: any) => !g.isRecruitmentClosed)
+      .sort(byNearest((g: any) => this.guestTimestamp(g)));
   }
 
   private guestData: GuestItem[] = []
@@ -335,6 +339,8 @@ export default class extends Vue {
         const isFull = (guest.currentGuests || 0) >= (guest.maxGuests || 1)
           || guest.status === 'COMPLETED'
           || guest.status === 'CLOSED';
+        // 경기 시작 시각이 지나면 정원과 상관없이 마감 — 모집 상태값은 RECRUITING으로 남아 있어 목록에서 열린 모집처럼 보였다(2026-12)
+        const isStarted = matchTimestamp(guest.matchDate, guest.matchTime) <= Date.now();
 
         const logoUrl = (() => {
           const url = guest.teamLogoUrl;
@@ -361,7 +367,8 @@ export default class extends Vue {
           maxMembers: guest.maxGuests || 0,
           teamMemberCount: guest.teamMemberCount || 0,
           maxPlayers: guest.maxPlayers || 0,
-          isRecruitmentClosed: isFull,
+          isRecruitmentClosed: isFull || isStarted,
+          closedLabel: isStarted ? '모집마감' : '모집완료',
         };
       });
     } catch (error) {

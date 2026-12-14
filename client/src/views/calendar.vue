@@ -123,7 +123,7 @@
                   </div>
                 </div>
                 <div v-if="guest.isRecruitmentClosed" class="recruitment-overlay">
-                  <div class="recruitment-status">모집완료</div>
+                  <div class="recruitment-status">{{ guest.closedLabel || '모집완료' }}</div>
                 </div>
               </div>
             </div>
@@ -185,6 +185,7 @@ import { getGuestRecruitmentsByDateRange } from '@/api/guest';
 import { getMyTeams } from '@/api/team';
 import { getToken } from '@/utils/cookies';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { matchTimestamp } from '@/utils/sortByNearest';
 
 interface CalendarDay {
   day: number
@@ -212,6 +213,7 @@ interface MatchItem {
   currentMembers?: number
   maxMembers?: number
   isRecruitmentClosed?: boolean
+  closedLabel?: string
 }
 
 @Component
@@ -337,6 +339,8 @@ export default class CalendarPage extends Vue {
         this.guestData = guests.map((g: any) => {
           const d = new Date(g.matchDate);
           const isFull = g.currentGuests >= g.maxGuests;
+          // 경기 시작 시각이 지나면 마감(2026-12)
+          const isStarted = matchTimestamp(g.matchDate, g.matchTime) <= Date.now();
           const guestLogo = this.resolveLogoUrl(g.teamLogoUrl, g.teamName);
           return {
             uid: g.uid,
@@ -352,7 +356,8 @@ export default class CalendarPage extends Vue {
             teamLogo: guestLogo,
             currentMembers: g.currentGuests,
             maxMembers: g.maxGuests,
-            isRecruitmentClosed: isFull,
+            isRecruitmentClosed: isFull || isStarted,
+            closedLabel: isStarted ? '모집마감' : '모집완료',
           };
         });
       } catch (e) {

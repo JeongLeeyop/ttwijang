@@ -478,7 +478,10 @@ export default class extends Vue {
         };
       });
 
-      const guestCards: HomeCard[] = (guestRes.data?.content || []).map((g: any): HomeCard => {
+      // 경기 시작 시각이 지난 모집은 상태값이 RECRUITING이어도 신청할 수 없으니 빼고 보여준다(2026-12)
+      const guestCards: HomeCard[] = (guestRes.data?.content || [])
+        .filter((g: any) => !(matchTimestamp(g.matchDate, g.matchTime) <= Date.now()))
+        .map((g: any): HomeCard => {
         const dateInfo = this.formatMatchDate(g.matchDate);
         const posLabels: Record<string, string> = { FIELD: '필드', GK: '골키퍼', ANY: '포지션 무관' };
         return {
