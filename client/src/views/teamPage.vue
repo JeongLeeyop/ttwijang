@@ -866,6 +866,9 @@ export default class TeamPage extends Vue {
 
   private fromHandle = false
 
+  /** 끌기 시작 위치 — 손잡이를 거의 움직이지 않고 떼면 누른 것으로 본다 */
+  private dragStartSectionTop: number | null = null
+
   private dragStartY = 0
 
   private dragStartTop = 0
@@ -1054,6 +1057,19 @@ export default class TeamPage extends Vue {
   }
 
   // ===== Lifecycle =====
+  /** 창이 펼쳐져 있을 때만 문서 전체 클릭을 듣는다 — 창 위 빈 곳은 레이아웃의 헤더라 이 페이지의 @click이 닿지 않는다(2026-12) */
+  @Watch('isExpanded')
+  onSectionExpandedChanged(expanded: boolean): void {
+    document.removeEventListener('click', this.onOutsideTap);
+    if (!expanded) return;
+    // 펼친 그 클릭이 곧바로 닫기로 잡히지 않게 다음 틱에 붙인다
+    setTimeout(() => {
+      if (!this.isExpanded) return;
+      document.addEventListener('click', this.onOutsideTap);
+      this.$once('hook:beforeDestroy', () => document.removeEventListener('click', this.onOutsideTap));
+    }, 0);
+  }
+
   async created() {
     const teamCode = this.$route.params.teamCode
       || this.$route.query.teamCode as string || '';
@@ -2053,6 +2069,24 @@ export default class TeamPage extends Vue {
   }
 
   // ===== Drag Handlers =====
+  /** 펼친 창의 빈 곳(창 바깥)을 누르면 닫는다 — 버튼·입력·헤더 아이콘 등 누를 수 있는 곳은 제외(2026-12) */
+  private onOutsideTap(e: MouseEvent): void {
+    if (!this.isExpanded) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.league-section, button, a, input, select, textarea, i, img, svg, .el-select, .el-popover, .el-dialog, .el-message-box, .footer, [role="button"]')) return;
+    this.collapseSection();
+  }
+
+  private collapseSection(): void {
+    this.sectionTop = this.collapsedTop;
+    this.isExpanded = false;
+  }
+
+  private expandSection(): void {
+    this.sectionTop = this.expandedTop;
+    this.isExpanded = true;
+  }
+
   private onDragStart(e: TouchEvent | MouseEvent): void {
     this.fromHandle = !!(e.target as HTMLElement).closest('.league-section-handle');
     this.isDragging = true;
@@ -2061,6 +2095,7 @@ export default class TeamPage extends Vue {
     if (el) {
       this.dragStartTop = el.getBoundingClientRect().top;
     }
+    this.dragStartSectionTop = this.sectionTop;
     if (this.fromHandle) {
       document.addEventListener('touchmove', this.onDragMove, { passive: false });
     } else {
@@ -2088,6 +2123,15 @@ export default class TeamPage extends Vue {
     document.removeEventListener('mousemove', this.onDragMove);
     document.removeEventListener('touchend', this.onDragEnd);
     document.removeEventListener('mouseup', this.onDragEnd);
+    // 손잡이를 끌지 않고 누르기만 하면 열고 닫기(2026-12)
+    const moved = this.sectionTop === null || this.dragStartSectionTop === null
+      ? this.sectionTop !== this.dragStartSectionTop
+      : Math.abs(this.sectionTop - this.dragStartSectionTop) >= 6;
+    if (this.fromHandle && !moved) {
+      if (this.isExpanded) this.collapseSection();
+      else this.expandSection();
+      return;
+    }
     if (this.sectionTop === null) return;
     const mid = (this.collapsedTop + this.expandedTop) / 2;
     if (this.sectionTop < mid) {
