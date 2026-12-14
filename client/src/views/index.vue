@@ -221,7 +221,7 @@ export default class extends Vue {
   position: relative;
   z-index: 2;
   text-align: center;
-  font-size: 13px;
+  font-size: 15px;
   color: rgba(255, 255, 255, 0.6);
   padding: 16px 20px;
 }

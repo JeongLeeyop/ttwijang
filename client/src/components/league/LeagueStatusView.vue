@@ -430,7 +430,7 @@ export default class LeagueStatusView extends Vue {
   border-radius: 8px;
   background-color: #f2f2f2;
   color: #999;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .current-month--toggle {

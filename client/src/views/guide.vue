@@ -224,7 +224,7 @@ export default class GuidePage extends Vue {
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 20px;
   padding: 4px 14px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 1.5px;
   margin-bottom: 16px;
@@ -287,7 +287,7 @@ export default class GuidePage extends Vue {
 }
 
 .section-tag {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
   color: #061da1;
   background: rgba(6, 29, 161, 0.08);
@@ -482,7 +482,7 @@ export default class GuidePage extends Vue {
 }
 
 .usage-desc {
-  font-size: 13px;
+  font-size: 15px;
   color: #888;
   line-height: 1.5;
 }

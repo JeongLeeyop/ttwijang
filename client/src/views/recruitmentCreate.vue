@@ -745,7 +745,7 @@ export default class RecruitmentCreate extends Vue {
 }
 
 .time-range {
-  font-size: 13px;
+  font-size: 15px;
   color: #999;
 }
 

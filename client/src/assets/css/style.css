@@ -153,7 +153,7 @@
 .alarm-badge-wrapper .el-badge__content {
   background-color: #ff4d4f;
   border: none;
-  font-size: 13px;
+  font-size: 15px;
   min-width: 18px;
   height: 18px;
   line-height: 18px;
@@ -1204,7 +1204,7 @@
 }
 
 .calendar-grid .calendar-days .calendar-day .today-label {
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   color: #061da1;
   position: absolute;
@@ -1212,7 +1212,7 @@
 }
 
 .calendar-grid .calendar-days .calendar-day .day-counter {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   color: #ff6b6b;
   margin-top: 1px;
@@ -2336,7 +2336,7 @@
   left: 50%;
   transform: translateX(-50%);
   color: #fff;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 10px;
@@ -2935,7 +2935,7 @@
   }
 
   .stat-title {
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .stat-number {
@@ -2962,7 +2962,7 @@
   }
 
   .guide-content p {
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .menu-icon {
@@ -3025,7 +3025,7 @@
 
   .wallet-btn {
     padding: 10px 12px;
-    font-size: 13px;
+    font-size: 15px;
     gap: 4px;
   }
 
@@ -3058,7 +3058,7 @@
   }
 
   .guide-content p {
-    font-size: 12px;
+    font-size: 15px;
   }
 
   .menu-item {
@@ -3286,7 +3286,7 @@
   }
 
   .create-team-page .form-hint {
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .create-team-page .color-selector {
@@ -3797,7 +3797,7 @@
 
   .team-info-page .option-button {
     padding: 8px 12px;
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .team-info-page .submit-button {
@@ -4821,7 +4821,7 @@
   border-radius: 4px;
   background: #ffeaea;
   color: #d9363e;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   vertical-align: middle;
 }
@@ -5147,7 +5147,7 @@
   border-radius: 4px;
   background: #ffeaea;
   color: #d9363e;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   vertical-align: middle;
 }
@@ -5605,7 +5605,7 @@
 }
 .cash-history-page .breakdown-note {
   margin-left: 4px;
-  font-size: 14px;
+  font-size: 15px;
   color: #9aa0ab;
 }
 .cash-history-page .breakdown-value {

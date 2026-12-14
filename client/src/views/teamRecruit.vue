@@ -601,7 +601,7 @@ export default class TeamRecruit extends Vue {
   background: #f0f2ff;
   color: #061da1;
   border-radius: 12px;
-  font-size: 13px;
+  font-size: 15px;
   white-space: nowrap;
 }
 
@@ -617,7 +617,7 @@ export default class TeamRecruit extends Vue {
   background: #f5f5f5;
   color: #666;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 15px;
   white-space: nowrap;
 }
 

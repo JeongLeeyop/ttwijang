@@ -2384,7 +2384,7 @@ export default class MatchDetail extends Vue {
 }
 
 .participant-name {
-  font-size: 14px;
+  font-size: 15px;
   color: #555;
   text-align: center;
   white-space: nowrap;
@@ -2394,7 +2394,7 @@ export default class MatchDetail extends Vue {
 }
 
 .participant-team {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   text-align: center;
   white-space: nowrap;
@@ -2627,7 +2627,7 @@ export default class MatchDetail extends Vue {
 
 .contact-notice {
   margin: 12px 0 0;
-  font-size: 14px;
+  font-size: 15px;
   color: #aab2cc;
   text-align: center;
 }

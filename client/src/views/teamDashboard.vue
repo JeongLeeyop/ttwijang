@@ -659,7 +659,7 @@ export default class TeamDashboardView extends Vue {
 }
 
 .donut-label {
-  font-size: 13px;
+  font-size: 15px;
   color: #aab2cc;
   font-weight: 500;
 }
@@ -772,7 +772,7 @@ export default class TeamDashboardView extends Vue {
 }
 
 .viz-stat-lbl {
-  font-size: 13px;
+  font-size: 15px;
   color: #aab2cc;
   font-weight: 500;
 }
@@ -883,7 +883,7 @@ export default class TeamDashboardView extends Vue {
 .goal-diff-card.negative .goal-diff-val { color: #c62828; }
 
 .goal-diff-lbl {
-  font-size: 13px;
+  font-size: 15px;
   color: #aab2cc;
 }
 

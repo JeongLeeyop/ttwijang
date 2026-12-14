@@ -796,7 +796,7 @@ export default class extends Vue {
 }
 
 .vs-badge {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   color: #ff6600;
   background: rgba(255, 102, 0, 0.1);

@@ -420,7 +420,7 @@ export default class TeamFeeManage extends Vue {
 }
 
 .fee-step-balance {
-  font-size: 13px;
+  font-size: 15px;
   color: #8a8fa3;
   margin-top: 2px;
 }

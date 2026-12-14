@@ -291,7 +291,7 @@ export default class AboutPage extends Vue {
 }
 
 .stat-label {
-  font-size: 13px;
+  font-size: 15px;
   color: rgba(255,255,255,0.7);
 }
 
@@ -316,7 +316,7 @@ export default class AboutPage extends Vue {
 }
 
 .section-tag {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 800;
   color: #061da1;
   background: rgba(6,29,161,0.08);
@@ -510,7 +510,7 @@ export default class AboutPage extends Vue {
 }
 
 .value-desc {
-  font-size: 13px;
+  font-size: 15px;
   color: #888;
   line-height: 1.4;
 }

@@ -557,7 +557,7 @@ export default class GuestRecruit extends Vue {
 
 .recruitment-badge {
   margin-left: auto;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 4px;
@@ -574,7 +574,7 @@ export default class GuestRecruit extends Vue {
 
 .match-type-badge {
   display: inline-block;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 4px;

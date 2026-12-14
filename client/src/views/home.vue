@@ -872,7 +872,7 @@ export default class extends Vue {
 }
 
 .vs-badge {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   color: #ff6600;
   background: rgba(255, 102, 0, 0.1);
@@ -888,7 +888,7 @@ export default class extends Vue {
 }
 
 .team-tags .tag {
-  font-size: 12px;
+  font-size: 15px;
   padding: 2px 6px;
   line-height: 1.2;
 }
@@ -911,7 +911,7 @@ export default class extends Vue {
 }
 
 .team-location {
-  font-size: 13px;
+  font-size: 15px;
   color: #999;
   display: flex;
   align-items: center;
@@ -1044,7 +1044,7 @@ export default class extends Vue {
 }
 
 .recruit-mini-region {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   text-align: center;
   white-space: nowrap;

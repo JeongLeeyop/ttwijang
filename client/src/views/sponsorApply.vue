@@ -425,7 +425,7 @@ export default class SponsorApply extends Vue {
 }
 
 .owner-badge {
-  font-size: 13px;
+  font-size: 15px;
   padding: 2px 8px;
   border-radius: 10px;
   font-weight: 600;

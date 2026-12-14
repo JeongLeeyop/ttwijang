@@ -944,7 +944,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .status-chip {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 20px;

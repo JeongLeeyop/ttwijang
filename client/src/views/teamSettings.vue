@@ -694,7 +694,7 @@ export default class TeamSettings extends Vue {
   border-radius: 10px;
   background: #ff4757;
   color: #fff;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   margin-left: 8px;
   top: -2px;
@@ -751,7 +751,7 @@ export default class TeamSettings extends Vue {
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -779,7 +779,7 @@ export default class TeamSettings extends Vue {
 
 .bank-hint {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: 15px;
   color: #999;
 }
 
