@@ -63,6 +63,7 @@ import {
 } from 'vue-property-decorator';
 import { getLeagueList, getLeagueAllMatches } from '@/api/league';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface LeagueTeam {
   name: string
@@ -171,7 +172,7 @@ export default class extends Vue {
       const sortKey = (m: any) => `${m.matchDate || '9999-12-31'} ${m.matchTime || '99:99'}`;
       this.upcomingMatches = matches
         .slice()
-        .sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)))
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)))
         .map((match: any) => {
           const matchDate = new Date(match.matchDate);
           return {

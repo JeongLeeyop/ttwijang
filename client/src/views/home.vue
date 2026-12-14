@@ -227,6 +227,7 @@ import { getGuestRecruitmentList } from '@/api/guest';
 import { getRecruitingTeams, getMyTeams } from '@/api/team';
 import { storageKey } from '@/enums/localStorage';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface HomeCard {
   uid: string
@@ -568,12 +569,12 @@ export default class extends Vue {
 
       this.recentMatches = allMatches
         .filter((m: any) => m.status === 'COMPLETED')
-        .sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)))
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)))
         .map((match: any) => this.transformMatch(match, true));
 
       this.upcomingMatches = allMatches
         .filter((m: any) => m.status !== 'COMPLETED')
-        .sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)))
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)))
         .map((match: any) => this.transformMatch(match, false));
     } catch (error) {
       console.warn('일정 로드 실패:', error);

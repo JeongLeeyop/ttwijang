@@ -287,6 +287,7 @@ import { getMyMatchApplications, cancelMyMatchApplication, getMatchConfig } from
 import { getMyLeagueMatchApplications, cancelLeagueMatchApplication } from '@/api/league';
 import { getMyApplicationStatus, cancelJoinRequest, MyApplicationStatus } from '@/api/team';
 import { getMyGuestApplications, cancelMyGuestApplication, GuestApplication } from '@/api/guest';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface LeagueMatchApplicationItem {
   applicationUid: string
@@ -412,8 +413,7 @@ export default class MyApplicationsPage extends Vue {
   private async loadMatches(): Promise<void> {
     try {
       const res = await getMyMatchApplications();
-      const sortKey = (i: any) => `${i.matchDate || '9999-12-31'} ${i.matchTime || '99:99'}`;
-      this.matchApplications = (res.data || []).slice().sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)));
+      this.matchApplications = (res.data || []).slice().sort(byNearest((i: any) => matchTimestamp(i.matchDate, i.matchTime)));
     } catch (e) {
       // ignore
     }
@@ -423,8 +423,7 @@ export default class MyApplicationsPage extends Vue {
     this.isLoading = true;
     try {
       const res = await getMyGuestApplications();
-      const sortKey = (i: any) => `${i.matchDate || '9999-12-31'} ${i.matchTime || '99:99'}`;
-      this.guestApplications = (res.data || []).slice().sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)));
+      this.guestApplications = (res.data || []).slice().sort(byNearest((i: any) => matchTimestamp(i.matchDate, i.matchTime)));
       this.guestLoaded = true;
     } catch (e) {
       // ignore
@@ -493,8 +492,7 @@ export default class MyApplicationsPage extends Vue {
     this.isLoading = true;
     try {
       const res = await getMyLeagueMatchApplications();
-      const sortKey = (i: any) => `${i.matchDate || '9999-12-31'} ${i.matchTime || '99:99'}`;
-      this.leagueApplications = (res.data || []).slice().sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)));
+      this.leagueApplications = (res.data || []).slice().sort(byNearest((i: any) => matchTimestamp(i.matchDate, i.matchTime)));
     } catch (e) {
       // ignore
     } finally {

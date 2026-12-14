@@ -830,6 +830,7 @@ import { getUserInfo } from '@/api/user';
 import { reportContent, blockUser, ReportTargetType } from '@/api/report';
 import { uploadFile } from '@/api/attachedFile';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface TabItem {
   key: string
@@ -1021,12 +1022,8 @@ export default class TeamPage extends Vue {
     const list = this.matchFilter === 'ALL'
       ? [...this.matchData]
       : this.matchData.filter((m) => m.matchType === this.matchFilter);
-    // 날짜 순 정렬 (가까운 날짜 먼저)
-    return list.sort((a, b) => {
-      const dateA = new Date(a.matchDate).getTime();
-      const dateB = new Date(b.matchDate).getTime();
-      return dateA - dateB;
-    });
+    // 가까운 일정이 위(지난 경기는 그 아래 최근 순) — utils/sortByNearest. matchDate·matchTime은 화면용으로 바꾼 값이라 sortTime을 쓴다
+    return list.sort(byNearest((m: any) => m.sortTime));
   }
 
   get noticePosts(): any[] {
@@ -1600,6 +1597,7 @@ export default class TeamPage extends Vue {
           uid: m.uid,
           matchDate: this.formatMatchDate(m.matchDate),
           matchDay: dayNames[matchDate.getDay()],
+          sortTime: matchTimestamp(m.matchDate, m.matchTime),
           matchTime: this.formatAmPm(m.matchTime), // 예전엔 'Pm 09:00'·'Pm 19:00'처럼 오전/24시간에도 Pm을 붙였다
           matchType: m.matchType,
           matchFormat: m.matchFormat || '',
@@ -1813,14 +1811,10 @@ export default class TeamPage extends Vue {
       ]);
       this.leagueStandings = standingsRes.data || [];
       const schedule = scheduleRes.data || [];
-      // 이 팀의 경기만 필터링 후 날짜 순 정렬
+      // 이 팀의 경기만 — 가까운 일정이 위
       this.leagueSchedule = schedule
         .filter((m: any) => m.homeTeamUid === this.teamUid || m.awayTeamUid === this.teamUid)
-        .sort((a: any, b: any) => {
-          const dateA = new Date(a.matchDate).getTime();
-          const dateB = new Date(b.matchDate).getTime();
-          return dateA - dateB;
-        });
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)));
     } catch (error) {
       console.warn('리그 데이터 로드 실패:', error);
     }

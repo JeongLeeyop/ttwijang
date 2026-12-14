@@ -105,6 +105,7 @@ import {
 } from '@/api/league';
 import { getMyTeams } from '@/api/team';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface LeagueTeam {
   teamUid: string
@@ -335,7 +336,7 @@ export default class extends Vue {
     this.leagueTable = this.computeMonthlyStandings(filtered);
     this.recentMatches = filtered
       .slice()
-      .sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)))
+      .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)))
       .map((m) => this.toMatchEntry(m));
   }
 

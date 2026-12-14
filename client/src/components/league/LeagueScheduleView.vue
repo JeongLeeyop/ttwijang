@@ -61,6 +61,7 @@ import {
 } from 'vue-property-decorator';
 import { getLeagueList, getLeagueSchedule } from '@/api/league';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface Match {
   uid: string
@@ -185,6 +186,7 @@ export default class LeagueScheduleView extends Vue {
 
       this.upcomingMatches = matches
         .filter((match: any) => match.status === 'SCHEDULED')
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)))
         .map((match: any) => {
           const matchDate = new Date(match.matchDate);
           return {

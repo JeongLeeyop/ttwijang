@@ -110,6 +110,7 @@ import {
   getLeagueList, getLeagueStandings, getLeagueStandingsByMonth, getLeagueSchedule, getLeagueAllMatches, getLeagueDetail,
 } from '@/api/league';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface LeagueTeam {
   teamCode?: string
@@ -324,7 +325,7 @@ export default class LeagueStatusView extends Vue {
       this.recentMatches = matches
         .filter((match: any) => match.status === 'COMPLETED')
         .slice()
-        .sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)))
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)))
         .map((match: any) => {
           const matchDate = new Date(match.matchDate);
           return {

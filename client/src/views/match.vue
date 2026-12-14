@@ -169,6 +169,7 @@ import { getMyTeamMatches } from '@/api/match';
 import { getGuestRecruitmentsByDateRange } from '@/api/guest';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
 import { isMatchEnded } from '@/utils/matchTime';
+import { byNearest } from '@/utils/sortByNearest';
 
 interface MatchCard {
   uid: string
@@ -299,7 +300,8 @@ export default class extends Vue {
 
   get filteredMatches(): MatchCard[] {
     const now = Date.now();
-    const byProximity = (a: MatchCard, b: MatchCard) => a.date.getTime() - b.date.getTime();
+    // 가까운 일정이 위(지난 경기는 그 아래 최근 순) — utils/sortByNearest
+    const byProximity = byNearest((m: MatchCard) => m.date.getTime());
 
     if (this.showAllMonth) {
       return this.matchData

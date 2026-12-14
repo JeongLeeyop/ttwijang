@@ -160,6 +160,7 @@ import {
   getGuestRecruitmentsByDateRange,
 } from '@/api/guest';
 import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest } from '@/utils/sortByNearest';
 
 interface GuestItem {
   uid: string
@@ -259,11 +260,7 @@ export default class extends Vue {
   }
 
   get upcomingGuestCards(): any[] {
-    return this.guestData.slice().sort((a: any, b: any) => {
-      const dateDiff = a.date.getTime() - b.date.getTime();
-      if (dateDiff !== 0) return dateDiff;
-      return (a.rawMatchTime || '').localeCompare(b.rawMatchTime || '');
-    });
+    return this.guestData.slice().sort(byNearest((g: any) => this.guestTimestamp(g)));
   }
 
   private guestData: GuestItem[] = []
@@ -690,16 +687,21 @@ export default class extends Vue {
     return days;
   }
 
+  /** 모집 카드의 경기 시작 시각(ms) — date(Date) + rawMatchTime('HH:mm:ss') */
+  private guestTimestamp(g: any): number {
+    if (!g.date) return NaN;
+    const d: Date = g.date;
+    const [hh, mm] = (g.rawMatchTime || '00:00').split(':').map(Number);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh || 0, mm || 0).getTime();
+  }
+
   private hasGuestOnDay(day: number): boolean {
     return this.guestDaysSet.has(day);
   }
 
   get filteredGuests(): any[] {
-    const byDateTime = (a: any, b: any) => {
-      const dateDiff = a.date.getTime() - b.date.getTime();
-      if (dateDiff !== 0) return dateDiff;
-      return (a.rawMatchTime || '').localeCompare(b.rawMatchTime || '');
-    };
+    // 가까운 일정이 위(지난 모집은 그 아래 최근 순) — utils/sortByNearest
+    const byDateTime = byNearest((g: any) => this.guestTimestamp(g));
     if (this.showAllMonth) {
       return this.guestData
         .filter((g: any) => g.date
