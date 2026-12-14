@@ -41,6 +41,10 @@
           <span class="info-value">{{ ageLabel }}</span>
         </div>
         <div class="info-row">
+          <span class="info-label">연령대</span>
+          <span class="info-value">{{ ageGroupLabel }}</span>
+        </div>
+        <div class="info-row">
           <span class="info-label">생년월일</span>
           <span class="info-value">{{ birthLabel }}</span>
         </div>
@@ -127,6 +131,13 @@ export default class MemberDetail extends Vue {
       age -= 1;
     }
     return `${age}세`;
+  }
+
+  /** 나이(만)와 따로 보여주는 연령대 — '32세'와 '30대'가 한 칸에 섞여 보이지 않게(2026-12) */
+  get ageGroupLabel(): string {
+    const age = parseInt(this.ageLabel, 10);
+    if (Number.isNaN(age) || age <= 0) return '-';
+    return `${Math.floor(age / 10) * 10}대`;
   }
 
   get birthLabel(): string {

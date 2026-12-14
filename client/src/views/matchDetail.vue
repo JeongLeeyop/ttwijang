@@ -525,6 +525,7 @@
           <ul class="contact-list">
             <li><span>성별</span><b>{{ contact.gender === 0 ? '남자' : contact.gender === 1 ? '여자' : '-' }}</b></li>
             <li><span>나이</span><b>{{ contact.age ? `${contact.age}세` : '-' }}</b></li>
+            <li><span>연령대</span><b>{{ contact.age ? `${Math.floor(contact.age / 10) * 10}대` : '-' }}</b></li>
             <li v-if="contact.position"><span>포지션</span><b>{{ contact.position }}</b></li>
             <li><span>연락처</span><b>{{ formatPhone(contact.phone) || '등록된 번호 없음' }}</b></li>
           </ul>
