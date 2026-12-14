@@ -513,11 +513,11 @@
             <p class="stat-line">
               <span class="stat-bullet">·</span>
               전체 회원수 : {{ members.length }}명
-              (남자 {{ memberStats.male }}명 여자/ {{ memberStats.female }}명)
+              (남자 {{ memberStats.male }}명 / 여자 {{ memberStats.female }}명)
             </p>
             <p class="stat-line">
               <span class="stat-bullet">·</span>
-              평균 연령대 : {{ memberStats.avgAge }}세
+              평균 나이 : {{ memberStats.avgAge > 0 ? `${memberStats.avgAge}세` : '-' }}
             </p>
           </div>
 
@@ -1863,8 +1863,7 @@ export default class TeamPage extends Vue {
     let female = 0;
     let totalAge = 0;
     let ageCount = 0;
-    const now = new Date();
-    const currentYear = now.getFullYear();
+    const today = new Date();
 
     this.members.forEach((m: any) => {
       if (m.gender === 0 || m.userGender === 0) male += 1;
@@ -1872,8 +1871,11 @@ export default class TeamPage extends Vue {
 
       const birth = m.birth || m.userBirth;
       if (birth) {
-        const birthYear = new Date(birth).getFullYear();
-        const age = currentYear - birthYear;
+        // 회원 상세와 같은 방식(만 나이)으로 계산
+        const b = new Date(birth);
+        let age = today.getFullYear() - b.getFullYear();
+        const monthDiff = today.getMonth() - b.getMonth();
+        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < b.getDate())) age -= 1;
         if (age > 0 && age < 100) {
           totalAge += age;
           ageCount += 1;
@@ -1885,7 +1887,7 @@ export default class TeamPage extends Vue {
       total,
       male,
       female,
-      avgAge: ageCount > 0 ? Math.round((totalAge / ageCount) * 10) / 10 : 0,
+      avgAge: ageCount > 0 ? Math.round(totalAge / ageCount) : 0,
     };
   }
 
