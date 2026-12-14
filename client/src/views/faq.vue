@@ -144,7 +144,7 @@ export default class FaqPage extends Vue {
   background: #f4f6fb;
   border: none;
   color: #3d4a6b;
-  font-size: 18px;
+  font-size: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -157,7 +157,7 @@ export default class FaqPage extends Vue {
 }
 
 .page-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a2340;
   letter-spacing: -0.3px;
@@ -191,7 +191,7 @@ export default class FaqPage extends Vue {
   border: 1px solid #e8ecf5;
   background: transparent;
   color: #aab2cc;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
@@ -240,7 +240,7 @@ export default class FaqPage extends Vue {
 }
 
 .empty-text {
-  font-size: 14px;
+  font-size: 17px;
   color: #aab2cc;
   margin: 0;
 }
@@ -294,7 +294,7 @@ export default class FaqPage extends Vue {
   border-radius: 8px;
   background: linear-gradient(135deg, #3949ab, #5c6bc0);
   color: #fff;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -304,7 +304,7 @@ export default class FaqPage extends Vue {
 
 .question-text {
   flex: 1;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #1a2340;
   line-height: 1.5;
@@ -320,7 +320,7 @@ export default class FaqPage extends Vue {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 15px;
   color: #aab2cc;
   margin-top: 1px;
   transition: background 0.2s, color 0.2s;
@@ -347,7 +347,7 @@ export default class FaqPage extends Vue {
   border-radius: 8px;
   background: #e8eaf6;
   color: #3949ab;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -356,7 +356,7 @@ export default class FaqPage extends Vue {
 }
 
 .answer-text {
-  font-size: 14px;
+  font-size: 17px;
   color: #4a5473;
   line-height: 1.8;
   white-space: pre-wrap;

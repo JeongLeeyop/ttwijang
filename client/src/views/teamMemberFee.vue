@@ -458,7 +458,7 @@ export default class TeamMemberFee extends Vue {
 .empty-text {
   text-align: center;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
   padding: 48px 0;
 }
 
@@ -477,7 +477,7 @@ export default class TeamMemberFee extends Vue {
   border: none;
   background: none;
   padding: 10px 0;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #888;
   border-radius: 8px;
@@ -508,12 +508,12 @@ export default class TeamMemberFee extends Vue {
 }
 
 .fee-summary-label {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
 }
 
 .fee-summary-value {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #222;
 }
@@ -533,7 +533,7 @@ export default class TeamMemberFee extends Vue {
   background: #fff;
   border-radius: 16px;
   padding: 6px 14px;
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   cursor: pointer;
 }
@@ -578,7 +578,7 @@ export default class TeamMemberFee extends Vue {
 }
 
 .member-name {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #222;
   display: flex;
@@ -588,13 +588,13 @@ export default class TeamMemberFee extends Vue {
 }
 
 .member-joined {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   margin-top: 2px;
 }
 
 .badge {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 4px;
@@ -627,7 +627,7 @@ export default class TeamMemberFee extends Vue {
   color: #e53935;
   border-radius: 6px;
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -644,7 +644,7 @@ export default class TeamMemberFee extends Vue {
 }
 
 .fee-chip {
-  font-size: 12px;
+  font-size: 15px;
   padding: 3px 8px;
   border-radius: 12px;
   font-weight: 600;
@@ -666,7 +666,7 @@ export default class TeamMemberFee extends Vue {
 }
 
 .last-paid {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
   margin-top: 8px;
 }
@@ -686,7 +686,7 @@ export default class TeamMemberFee extends Vue {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  font-size: 16px;
+  font-size: 19px;
   color: #333;
   cursor: pointer;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
@@ -698,7 +698,7 @@ export default class TeamMemberFee extends Vue {
 }
 
 .month-label {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
   color: #222;
 }
@@ -712,7 +712,7 @@ export default class TeamMemberFee extends Vue {
 }
 
 .total-label {
-  font-size: 13px;
+  font-size: 16px;
   opacity: 0.9;
   display: flex;
   align-items: center;
@@ -726,7 +726,7 @@ export default class TeamMemberFee extends Vue {
 }
 
 .settle-tag {
-  font-size: 11px;
+  font-size: 13px;
   padding: 2px 8px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.2);
@@ -740,7 +740,7 @@ export default class TeamMemberFee extends Vue {
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.25);
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .payout-line {
@@ -753,7 +753,7 @@ export default class TeamMemberFee extends Vue {
 .payout-line--total {
   opacity: 1;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 18px;
   margin-top: 8px;
 }
 
@@ -773,12 +773,12 @@ export default class TeamMemberFee extends Vue {
 }
 
 .type-label {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
 }
 
 .type-amount {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #222;
   margin-top: 4px;
@@ -786,13 +786,13 @@ export default class TeamMemberFee extends Vue {
 }
 
 .type-count {
-  font-size: 11px;
+  font-size: 13px;
   color: #aaa;
   margin-top: 2px;
 }
 
 .report-note {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   margin: 4px 2px 12px;
   line-height: 1.5;
@@ -826,7 +826,7 @@ export default class TeamMemberFee extends Vue {
 }
 
 .item-type {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
@@ -850,14 +850,14 @@ export default class TeamMemberFee extends Vue {
 }
 
 .item-name {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #222;
 }
 
 .item-desc {
   width: 100%;
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
 }
 
@@ -869,13 +869,13 @@ export default class TeamMemberFee extends Vue {
 }
 
 .item-amount {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #222;
 }
 
 .item-date {
-  font-size: 11px;
+  font-size: 13px;
   color: #aaa;
   margin-top: 2px;
 }

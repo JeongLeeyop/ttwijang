@@ -2048,6 +2048,11 @@ export default class MatchDetail extends Vue {
 </script>
 
 <style scoped>
+/* 상세페이지 본문 기본 굵기 — 굵기를 따로 주지 않은 글자도 한 단계 굵게(2026-12, 플랩 참고) */
+.match-detail-page {
+  font-weight: 500;
+}
+
 .match-detail-page {
   min-height: 100vh;
   background: #f5f5f7;
@@ -2062,7 +2067,7 @@ export default class MatchDetail extends Vue {
   justify-content: center;
   min-height: 60vh;
   color: #999;
-  font-size: 14px;
+  font-size: 18px;
 }
 
 .loading-container i {
@@ -2079,15 +2084,15 @@ export default class MatchDetail extends Vue {
 .back-button {
   background: none;
   border: none;
-  font-size: 22px;
+  font-size: 25px;
   color: #333;
   cursor: pointer;
   padding: 4px;
 }
 
 .header-title {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 21px;
+  font-weight: 700;
   color: #333;
 }
 
@@ -2135,7 +2140,7 @@ export default class MatchDetail extends Vue {
 .badge {
   padding: 4px 14px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 700;
   color: #fff;
 }
@@ -2159,7 +2164,7 @@ export default class MatchDetail extends Vue {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 18px;
   color: #333;
   margin-bottom: 6px;
 }
@@ -2170,7 +2175,7 @@ export default class MatchDetail extends Vue {
 
 .info-row i {
   color: #061da1;
-  font-size: 16px;
+  font-size: 20px;
   width: 18px;
   text-align: center;
   flex-shrink: 0;
@@ -2178,7 +2183,7 @@ export default class MatchDetail extends Vue {
 
 .info-row--sub {
   padding-left: 26px;
-  font-size: 13px;
+  font-size: 17px;
   color: #888;
 }
 
@@ -2189,23 +2194,23 @@ export default class MatchDetail extends Vue {
 }
 
 .fee-value {
-  font-size: 20px;
+  font-size: 23px;
   font-weight: 800;
   color: #061da1;
 }
 
 .fee-label {
-  font-size: 13px;
+  font-size: 17px;
   color: #888;
   margin-left: 4px;
 }
 
 .status-chip {
   margin-left: auto;
-  padding: 3px 10px;
-  border-radius: 12px;
-  font-size: 11px;
-  font-weight: 600;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 700;
   color: #fff;
 }
 
@@ -2229,7 +2234,7 @@ export default class MatchDetail extends Vue {
 }
 
 .section-title {
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 700;
   color: #333;
   margin: 0 0 14px;
@@ -2260,14 +2265,14 @@ export default class MatchDetail extends Vue {
 }
 
 .versus-name {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   color: #333;
   text-align: center;
 }
 
 .versus-vs {
-  font-size: 18px;
+  font-size: 21px;
   font-weight: 800;
   color: #ccc;
   flex-shrink: 0;
@@ -2299,15 +2304,15 @@ export default class MatchDetail extends Vue {
 }
 
 .host-name {
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 700;
   color: #333;
 }
 
 .host-manner {
-  font-size: 12px;
+  font-size: 16px;
   color: #061da1;
-  font-weight: 600;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2331,13 +2336,13 @@ export default class MatchDetail extends Vue {
 }
 
 .info-list-label {
-  font-size: 13px;
+  font-size: 17px;
   color: #666;
 }
 
 .info-list-value {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   color: #333;
   text-align: right;
   max-width: 60%;
@@ -2366,7 +2371,7 @@ export default class MatchDetail extends Vue {
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
   overflow: hidden;
 }
@@ -2379,7 +2384,7 @@ export default class MatchDetail extends Vue {
 }
 
 .participant-name {
-  font-size: 11px;
+  font-size: 14px;
   color: #555;
   text-align: center;
   white-space: nowrap;
@@ -2389,7 +2394,7 @@ export default class MatchDetail extends Vue {
 }
 
 .participant-team {
-  font-size: 10px;
+  font-size: 12px;
   color: #999;
   text-align: center;
   white-space: nowrap;
@@ -2402,7 +2407,7 @@ export default class MatchDetail extends Vue {
 .empty-participants {
   text-align: center;
   padding: 20px 0;
-  font-size: 13px;
+  font-size: 17px;
   color: #bbb;
 }
 
@@ -2428,14 +2433,14 @@ export default class MatchDetail extends Vue {
 }
 
 .team-participant-team-name {
-  font-size: 13px;
+  font-size: 17px;
   font-weight: 700;
   color: #333;
   flex: 1;
 }
 
 .team-participant-count {
-  font-size: 12px;
+  font-size: 16px;
   color: #888;
   background: #f0f2ff;
   padding: 2px 8px;
@@ -2460,14 +2465,14 @@ export default class MatchDetail extends Vue {
   align-items: center;
   padding: 16px 20px;
   cursor: pointer;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 19px;
+  font-weight: 700;
   color: #333;
   user-select: none;
 }
 
 .accordion-arrow {
-  font-size: 14px;
+  font-size: 18px;
   color: #999;
   transition: transform 0.25s ease;
 }
@@ -2481,7 +2486,7 @@ export default class MatchDetail extends Vue {
 }
 
 .accordion-text {
-  font-size: 14px;
+  font-size: 18px;
   color: #555;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -2499,7 +2504,7 @@ export default class MatchDetail extends Vue {
   width: 100%;
   height: 50px;
   border-radius: 10px;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
   background: #061da1 !important;
   border-color: #061da1 !important;
@@ -2536,7 +2541,7 @@ export default class MatchDetail extends Vue {
 /* 참여자 연락처 */
 .participant-hint {
   margin: -4px 0 10px;
-  font-size: 12px;
+  font-size: 16px;
   color: #8a94b0;
 }
 
@@ -2550,7 +2555,7 @@ export default class MatchDetail extends Vue {
 
 .contact-loading {
   text-align: center;
-  font-size: 24px;
+  font-size: 27px;
   padding: 20px 0;
 }
 
@@ -2562,13 +2567,13 @@ export default class MatchDetail extends Vue {
 }
 
 .contact-name {
-  font-size: 17px;
+  font-size: 21px;
   font-weight: 700;
   color: #1a2340;
 }
 
 .contact-role {
-  font-size: 12px;
+  font-size: 16px;
   color: #6b7699;
   margin-top: 2px;
 }
@@ -2584,7 +2589,7 @@ export default class MatchDetail extends Vue {
   justify-content: space-between;
   padding: 9px 0;
   border-bottom: 1px solid #f0f2fa;
-  font-size: 14px;
+  font-size: 18px;
 }
 
 .contact-list li span {
@@ -2593,7 +2598,7 @@ export default class MatchDetail extends Vue {
 
 .contact-list li b {
   color: #1a2340;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .contact-actions {
@@ -2610,7 +2615,7 @@ export default class MatchDetail extends Vue {
   background: #061da1;
   color: #fff;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 18px;
   text-decoration: none;
 }
 
@@ -2622,7 +2627,7 @@ export default class MatchDetail extends Vue {
 
 .contact-notice {
   margin: 12px 0 0;
-  font-size: 11px;
+  font-size: 14px;
   color: #aab2cc;
   text-align: center;
 }
@@ -2677,20 +2682,20 @@ export default class MatchDetail extends Vue {
 }
 
 .result-modal-title {
-  font-size: 18px;
+  font-size: 21px;
   font-weight: 700;
   color: #333;
   margin-bottom: 8px;
 }
 
 .result-modal-date {
-  font-size: 13px;
+  font-size: 17px;
   color: #888;
   margin-bottom: 2px;
 }
 
 .result-modal-stadium {
-  font-size: 13px;
+  font-size: 17px;
   color: #888;
   margin-bottom: 20px;
 }
@@ -2720,13 +2725,13 @@ export default class MatchDetail extends Vue {
 }
 
 .result-team-name {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   color: #333;
 }
 
 .result-vs {
-  font-size: 18px;
+  font-size: 21px;
   font-weight: 800;
   color: #061da1;
 }
@@ -2747,8 +2752,8 @@ export default class MatchDetail extends Vue {
 }
 
 .score-team-label {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   color: #555;
   text-align: center;
   max-width: 100px;
@@ -2789,7 +2794,7 @@ export default class MatchDetail extends Vue {
   width: 100%;
   height: 46px;
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 700;
   background: #061da1 !important;
   border-color: #061da1 !important;
@@ -2802,14 +2807,14 @@ export default class MatchDetail extends Vue {
 }
 
 .manner-modal-title {
-  font-size: 18px;
+  font-size: 21px;
   font-weight: 700;
   color: #333;
   margin-bottom: 12px;
 }
 
 .manner-modal-desc {
-  font-size: 13px;
+  font-size: 17px;
   color: #666;
   line-height: 1.5;
   margin-bottom: 20px;
@@ -2833,7 +2838,7 @@ export default class MatchDetail extends Vue {
 }
 
 .manner-team-name {
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 700;
   color: #333;
 }
@@ -2857,7 +2862,7 @@ export default class MatchDetail extends Vue {
 }
 
 .manner-score-text {
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
   color: #f7b731;
   margin-bottom: 24px;
@@ -2867,7 +2872,7 @@ export default class MatchDetail extends Vue {
   width: 100%;
   height: 46px;
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 19px;
   font-weight: 700;
   background: #061da1 !important;
   border-color: #061da1 !important;
@@ -2885,14 +2890,14 @@ export default class MatchDetail extends Vue {
 }
 
 .score-team-name {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 19px;
+  font-weight: 700;
   color: #333;
   flex: 1;
 }
 
 .manager-score-notice {
-  font-size: 12px;
+  font-size: 16px;
   color: #e6a23c;
   margin-top: 4px;
 }

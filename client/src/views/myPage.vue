@@ -716,7 +716,7 @@ export default class MyPage extends Vue {
 }
 
 .blocked-name {
-  font-size: 14px;
+  font-size: 17px;
 }
 
 /* Styles are in style.css */
@@ -727,7 +727,7 @@ export default class MyPage extends Vue {
 .withdraw-notice {
   margin: 0 0 14px;
   padding-left: 18px;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.7;
   color: #555;
 }
@@ -742,7 +742,7 @@ export default class MyPage extends Vue {
 }
 
 .withdraw-blocked {
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.7;
   color: #555;
 }

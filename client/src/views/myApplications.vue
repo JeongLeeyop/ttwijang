@@ -771,7 +771,7 @@ export default class MyApplicationsPage extends Vue {
   background: #f4f6fb;
   border: none;
   color: #3d4a6b;
-  font-size: 18px;
+  font-size: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -783,7 +783,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .page-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a2340;
   letter-spacing: -0.3px;
@@ -804,7 +804,7 @@ export default class MyApplicationsPage extends Vue {
   padding: 14px 0;
   border: none;
   background: transparent;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #aab2cc;
   cursor: pointer;
@@ -877,7 +877,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .empty-text {
-  font-size: 14px;
+  font-size: 17px;
   color: #aab2cc;
   margin: 0;
 }
@@ -937,14 +937,14 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .team-name {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #1a2340;
   letter-spacing: -0.3px;
 }
 
 .status-chip {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 20px;
@@ -971,7 +971,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .rank-chip {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   background: linear-gradient(135deg, #3949ab, #5c6bc0);
   color: #fff;
@@ -990,12 +990,12 @@ export default class MyApplicationsPage extends Vue {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: 16px;
   color: #6b7699;
 }
 
 .info-row i {
-  font-size: 13px;
+  font-size: 16px;
   color: #aab2cc;
   flex-shrink: 0;
 }
@@ -1009,17 +1009,17 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .applied-at {
-  font-size: 12px;
+  font-size: 15px;
   color: #aab2cc;
 }
 
 .card-bottom i {
-  font-size: 13px;
+  font-size: 16px;
   color: #c5cae9;
 }
 
 .btn-cancel-app {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #c62828;
   background: #fce4ec;
@@ -1041,7 +1041,7 @@ export default class MyApplicationsPage extends Vue {
   color: #fff;
   border: none;
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1060,7 +1060,7 @@ export default class MyApplicationsPage extends Vue {
   gap: 6px;
   padding: 6px 16px;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   margin-bottom: 16px;
 }
@@ -1115,7 +1115,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .team-info .team-name {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   margin: 0 0 4px;
   text-align: left;
@@ -1127,7 +1127,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .meta-item {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
   display: flex;
   align-items: center;
@@ -1135,7 +1135,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .team-status-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #888;
   line-height: 1.6;
   margin: 0 0 14px;
@@ -1146,7 +1146,7 @@ export default class MyApplicationsPage extends Vue {
   justify-content: space-between;
   padding: 8px 0;
   border-bottom: 1px solid #f8f8f8;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .info-label {
@@ -1182,18 +1182,18 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .fee-step-label {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
 }
 
 .fee-step-amount {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #222;
 }
 
 .fee-step-done {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #2e7d32;
   white-space: nowrap;
@@ -1206,7 +1206,7 @@ export default class MyApplicationsPage extends Vue {
   color: #fff;
   border: none;
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 4px;
@@ -1219,7 +1219,7 @@ export default class MyApplicationsPage extends Vue {
   color: #c62828;
   border: 1px solid #fce4ec;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   margin-top: 8px;

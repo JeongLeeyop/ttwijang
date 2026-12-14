@@ -134,7 +134,7 @@ export default class NoticePage extends Vue {
   background: #f4f6fb;
   border: none;
   color: #3d4a6b;
-  font-size: 18px;
+  font-size: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -147,7 +147,7 @@ export default class NoticePage extends Vue {
 }
 
 .page-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a2340;
   letter-spacing: -0.3px;
@@ -191,7 +191,7 @@ export default class NoticePage extends Vue {
 }
 
 .empty-text {
-  font-size: 14px;
+  font-size: 17px;
   color: #aab2cc;
   margin: 0;
 }
@@ -239,7 +239,7 @@ export default class NoticePage extends Vue {
 }
 
 .card-num {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   color: #e8ecf5;
   font-variant-numeric: tabular-nums;
@@ -253,7 +253,7 @@ export default class NoticePage extends Vue {
 }
 
 .card-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #1a2340;
   margin: 0 0 5px;
@@ -264,13 +264,13 @@ export default class NoticePage extends Vue {
 }
 
 .card-date {
-  font-size: 12px;
+  font-size: 15px;
   color: #aab2cc;
   margin: 0;
 }
 
 .card-arrow {
-  font-size: 13px;
+  font-size: 16px;
   color: #c5cae9;
   flex-shrink: 0;
 }
@@ -309,7 +309,7 @@ export default class NoticePage extends Vue {
 }
 
 .detail-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a2340;
   line-height: 1.4;
@@ -318,7 +318,7 @@ export default class NoticePage extends Vue {
 }
 
 .detail-date {
-  font-size: 12px;
+  font-size: 15px;
   color: #aab2cc;
   margin: 0;
 }
@@ -330,7 +330,7 @@ export default class NoticePage extends Vue {
 }
 
 .detail-content {
-  font-size: 14px;
+  font-size: 17px;
   color: #4a5473;
   line-height: 1.8;
   white-space: pre-wrap;
@@ -345,7 +345,7 @@ export default class NoticePage extends Vue {
   background: #f4f6fb;
   border: 1px solid #edf0f7;
   color: #6b7699;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s;

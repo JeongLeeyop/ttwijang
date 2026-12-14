@@ -217,7 +217,7 @@ export default class MemberDetail extends Vue {
   background: #f4f6fb;
   border: none;
   color: #3d4a6b;
-  font-size: 18px;
+  font-size: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -230,7 +230,7 @@ export default class MemberDetail extends Vue {
 }
 
 .page-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a2340;
   letter-spacing: -0.3px;
@@ -272,7 +272,7 @@ export default class MemberDetail extends Vue {
 }
 
 .empty-text {
-  font-size: 14px;
+  font-size: 17px;
   color: #aab2cc;
   margin: 0;
 }
@@ -283,7 +283,7 @@ export default class MemberDetail extends Vue {
   color: #fff;
   border: none;
   border-radius: 10px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -320,7 +320,7 @@ export default class MemberDetail extends Vue {
 }
 
 .profile-name {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   color: #1a2340;
   margin: 0;
@@ -328,7 +328,7 @@ export default class MemberDetail extends Vue {
 }
 
 .role-badge {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   padding: 4px 14px;
   border-radius: 20px;
@@ -360,7 +360,7 @@ export default class MemberDetail extends Vue {
 }
 
 .card-title {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   color: #aab2cc;
   margin: 0 0 14px;
@@ -386,12 +386,12 @@ export default class MemberDetail extends Vue {
 }
 
 .info-label {
-  font-size: 14px;
+  font-size: 17px;
   color: #6b7699;
 }
 
 .info-value {
-  font-size: 14px;
+  font-size: 17px;
   color: #1a2340;
   font-weight: 600;
 }

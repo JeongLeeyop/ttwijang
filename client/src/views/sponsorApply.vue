@@ -320,14 +320,14 @@ export default class SponsorApply extends Vue {
 .back-button {
   background: none;
   border: none;
-  font-size: 22px;
+  font-size: 24px;
   color: #333;
   cursor: pointer;
   padding: 4px;
 }
 
 .header-title {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
   color: #222;
   margin: 0;
@@ -356,12 +356,12 @@ export default class SponsorApply extends Vue {
 }
 
 .balance-label {
-  font-size: 14px;
+  font-size: 17px;
   color: #666;
 }
 
 .balance-amount {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #061da1;
 }
@@ -373,14 +373,14 @@ export default class SponsorApply extends Vue {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 13px;
+  font-size: 16px;
   color: #333;
   line-height: 1.5;
 }
 
 .owner-info-card i {
   color: #ffc107;
-  font-size: 16px;
+  font-size: 19px;
   margin-top: 1px;
 }
 
@@ -395,7 +395,7 @@ export default class SponsorApply extends Vue {
 }
 
 .form-label {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #555;
 }
@@ -419,13 +419,13 @@ export default class SponsorApply extends Vue {
 }
 
 .team-name {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #222;
 }
 
 .owner-badge {
-  font-size: 11px;
+  font-size: 13px;
   padding: 2px 8px;
   border-radius: 10px;
   font-weight: 600;
@@ -442,12 +442,12 @@ export default class SponsorApply extends Vue {
 }
 
 .team-manner {
-  font-size: 12px;
+  font-size: 15px;
   color: #aaa;
 }
 
 .amount-hint {
-  font-size: 12px;
+  font-size: 15px;
   margin-top: 2px;
 }
 
@@ -461,7 +461,7 @@ export default class SponsorApply extends Vue {
 }
 
 .banner-hint {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   margin: 0;
 }
@@ -480,7 +480,7 @@ export default class SponsorApply extends Vue {
   border: 1px dashed #ccc;
   border-radius: 10px;
   color: #999;
-  font-size: 13px;
+  font-size: 16px;
   cursor: pointer;
 }
 
@@ -515,7 +515,7 @@ export default class SponsorApply extends Vue {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .submit-btn {
@@ -525,7 +525,7 @@ export default class SponsorApply extends Vue {
   color: #fff;
   border: none;
   border-radius: 12px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   cursor: pointer;
   transition: opacity 0.2s;

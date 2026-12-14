@@ -261,11 +261,11 @@ export default class extends Vue {
     color: #4285ec;
     display: inline-block;
   }
-.notice-answer pre { padding: 20px; font-size: 16px; }
-.notice-title { width: 100%; font-size: 20px; font-weight: 400; padding: 20px 20px; border-top: 4px solid #0269b4; }
+.notice-answer pre { padding: 20px; font-size: 19px; }
+.notice-title { width: 100%; font-size: 22px; font-weight: 400; padding: 20px 20px; border-top: 4px solid #0269b4; }
 .notice-info {
   padding: 0 20px 30px; font-weight: 400; display: flex; height: 100%; border-bottom: 1px solid #c8c8c8; flex-wrap: wrap;
-  p { font-size: 15px;  display: flex; align-items: center; margin: 0 20px 10px 0; font-weight: 400; span { color: #fff; padding: 10px 20px; border-radius: 30px; margin-right: 10px; }  &:first-child span{background: #0097d8;} &:last-child span { background: #006bb1; } } }
+  p { font-size: 18px;  display: flex; align-items: center; margin: 0 20px 10px 0; font-weight: 400; span { color: #fff; padding: 10px 20px; border-radius: 30px; margin-right: 10px; }  &:first-child span{background: #0097d8;} &:last-child span { background: #006bb1; } } }
 .notice-download {
   padding: 10px 10px; background-color: #f7f7f7; width: 100%!important; border-top: 1px solid #c8c8c8;
   display: flex; flex-wrap: wrap; justify-content: center; list-style-type: none; &__item { padding: 20px 10px; text-align: center; }

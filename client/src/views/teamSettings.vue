@@ -590,7 +590,7 @@ export default class TeamSettings extends Vue {
 .back-button {
   background: none;
   border: none;
-  font-size: 22px;
+  font-size: 24px;
   color: #333;
   cursor: pointer;
   padding: 4px;
@@ -633,7 +633,7 @@ export default class TeamSettings extends Vue {
 }
 
 .team-name-text {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #222;
   letter-spacing: -0.3px;
@@ -667,7 +667,7 @@ export default class TeamSettings extends Vue {
 }
 
 .menu-label {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #333;
 }
@@ -681,7 +681,7 @@ export default class TeamSettings extends Vue {
 
 .menu-arrow {
   color: #ccc;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 .pending-badge {
@@ -694,7 +694,7 @@ export default class TeamSettings extends Vue {
   border-radius: 10px;
   background: #ff4757;
   color: #fff;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   margin-left: 8px;
   top: -2px;
@@ -708,7 +708,7 @@ export default class TeamSettings extends Vue {
 .menu-tag {
   padding: 4px 12px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -730,7 +730,7 @@ export default class TeamSettings extends Vue {
 }
 
 .danger-link {
-  font-size: 14px;
+  font-size: 17px;
   color: #ff4757;
   font-weight: 600;
   cursor: pointer;
@@ -742,7 +742,7 @@ export default class TeamSettings extends Vue {
 }
 
 .bank-summary {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
   font-weight: 400;
 }
@@ -751,7 +751,7 @@ export default class TeamSettings extends Vue {
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -762,7 +762,7 @@ export default class TeamSettings extends Vue {
 
 .bank-desc {
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   line-height: 1.6;
 }
@@ -773,19 +773,19 @@ export default class TeamSettings extends Vue {
   border-radius: 6px;
   background: #fdecea;
   color: #c62828;
-  font-size: 12px;
+  font-size: 15px;
   line-height: 1.5;
 }
 
 .bank-hint {
   margin: 4px 0 0;
-  font-size: 11px;
+  font-size: 13px;
   color: #999;
 }
 
 /* Delegate Dialog */
 .delegate-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
   line-height: 1.6;
   margin-bottom: 14px;
@@ -796,7 +796,7 @@ export default class TeamSettings extends Vue {
   text-align: center;
   padding: 24px 0;
   color: #aaa;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .member-list {
@@ -829,7 +829,7 @@ export default class TeamSettings extends Vue {
   border-radius: 50%;
   background: #061da1;
   color: #fff;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -845,18 +845,18 @@ export default class TeamSettings extends Vue {
 }
 
 .member-name {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #222;
 }
 
 .member-position {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
 }
 
 .member-select-btn {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   color: #FF9800;
   padding: 4px 10px;
@@ -877,7 +877,7 @@ export default class TeamSettings extends Vue {
 }
 
 .confirm-msg {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #222;
   line-height: 1.7;
@@ -885,7 +885,7 @@ export default class TeamSettings extends Vue {
 }
 
 .confirm-warn {
-  font-size: 12px;
+  font-size: 15px;
   color: #ff4757;
 }
 </style>

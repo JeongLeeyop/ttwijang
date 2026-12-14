@@ -68,7 +68,7 @@
 }
 
 .el-popover.el-popper .el-popover__title{
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   padding: 20px;
 }
@@ -113,7 +113,7 @@
 .alarm-item-day{
   padding:8px;
   margin-left: 5px;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #56bcd2;
   font-family: Pretendard;
@@ -132,19 +132,19 @@
 }
 .alarm-info .title {
   font-family: Pretendard;
-  font-size:16px;
+  font-size:19px;
   font-weight: 700;
   color:#000;
 }
 .alarm-info .date {
   font-family: Pretendard;
-  font-size:13px;
+  font-size:16px;
   font-weight: 300;
   color:#c6c6c6;
   line-height: 8px;;
 }
 .alarm-content {
-  font-size: 14px;
+  font-size: 17px;
   padding:8px 8px 5px;
   font-weight: 300;
 }
@@ -153,7 +153,7 @@
 .alarm-badge-wrapper .el-badge__content {
   background-color: #ff4d4f;
   border: none;
-  font-size: 11px;
+  font-size: 13px;
   min-width: 18px;
   height: 18px;
   line-height: 18px;
@@ -171,7 +171,7 @@
   margin-bottom: 8px;
 }
 .alarm-read-all-btn {
-  font-size: 13px;
+  font-size: 16px;
   color: #56bcd2 !important;
   padding: 0;
 }
@@ -193,14 +193,14 @@
   text-align: center;
   padding: 12px 0;
   color: #56bcd2;
-  font-size: 20px;
+  font-size: 22px;
 }
 
 /* 마지막 페이지 메시지 */
 .alarm-end {
   text-align: center;
   padding: 10px 0 4px;
-  font-size: 12px;
+  font-size: 15px;
   color: #c6c6c6;
   font-family: Pretendard;
 }
@@ -253,7 +253,7 @@
 }
 
 .header .header-title {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 600;
   color: #ffffff;
 }
@@ -332,7 +332,7 @@
 .team-card .team-card-right .team-tags .tag {
   padding: 4px 10px;
   border-radius: 12px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -358,14 +358,14 @@
 }
 
 .team-card .team-card-right .team-match-info {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #333;
   text-align: left;
 }
 
 .team-card .team-card-right .team-location {
-  font-size: 15px;
+  font-size: 18px;
   color: #000;
   display: flex;
   align-items: center;
@@ -373,7 +373,7 @@
 }
 
 .team-card .team-card-right .team-location i {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 /* League Section */
@@ -535,9 +535,9 @@
 }
 
 .guest-page .team-section .slick-slider .slick-slide .team-card {
-  width: 350px !important;
-  min-width: 350px;
-  max-width: 350px;
+  width: 100% !important;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Slick Dots 스타일 */
@@ -694,7 +694,7 @@
   padding: 8px 16px;
   background: #fff;
   border: none;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -708,7 +708,7 @@
 }
 
 .league-status-expanded .status-title {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 600;
   color: #333;
   margin: 0 0 16px 0;
@@ -739,7 +739,7 @@
 }
 
 .calendar-nav i {
-  font-size: 24px;
+  font-size: 26px;
   color: #061da1;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -755,7 +755,7 @@
   background: #061da1;
   color: #ffffff;
   border-radius: 6px;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
 }
 
@@ -780,7 +780,7 @@
 .league-table table thead th {
   padding: 12px 8px;
   text-align: center;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #666;
 }
@@ -800,7 +800,7 @@
 .league-table table tbody tr td {
   padding: 12px 8px;
   text-align: center;
-  font-size: 16px;
+  font-size: 19px;
   color: #333;
 }
 
@@ -815,7 +815,7 @@
   font-weight: 600;
   color: #666;
   min-width: 20px;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 .league-table table tbody tr td.rank-cell .team-mini-logo {
@@ -828,7 +828,7 @@
   font-weight: 600;
   color: #333;
   text-align: left;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 .league-table table tbody tr td.points {
@@ -845,7 +845,7 @@
 }
 
 .past-matches .matches-title {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 600;
   color: #333;
   margin-bottom: 8px;
@@ -860,7 +860,7 @@
 }
 
 .past-matches .past-match-card .past-match-date {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
   color: #333;
   margin-bottom: 8px;
@@ -880,7 +880,7 @@
 }
 
 .past-matches .past-match-card .past-match-teams .past-team .past-team-name {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 600;
   color: #333;
 }
@@ -910,13 +910,13 @@
 }
 
 .past-matches .past-match-card .past-match-teams .past-match-score .score-number {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #061da1;
 }
 
 .past-matches .past-match-card .past-match-teams .past-match-score .score-divider {
-  font-size: 18px;
+  font-size: 20px;
   color: #999;
 }
 
@@ -930,7 +930,7 @@
 }
 
 .match-cards .matches-title {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 600;
   color: #333;
   margin-bottom: 8px;
@@ -969,19 +969,19 @@
   position: absolute;
   top: 16px;
   right: 16px;
-  font-size: 18px;
+  font-size: 20px;
   color: #999;
 }
 
 .match-card .match-date-time {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
   color: #333;
   margin-bottom: 4px;
 }
 
 .match-card .match-location {
-  font-size: 15px;
+  font-size: 18px;
   color: #666;
   margin-bottom: 6px;
 }
@@ -1002,7 +1002,7 @@
 
 
 .match-card .match-versus .match-team .match-team-name {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 600;
   color: #333;
   text-align: right;
@@ -1062,18 +1062,18 @@
 }
 
 .footer .footer-item i {
-  font-size: 30px;
+  font-size: 36px;
   color: #666;
 }
 
 .footer .footer-item .footer-icon {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   color: #666;
 }
 
 .footer .footer-item span {
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
 }
 
@@ -1089,7 +1089,7 @@
 }
 
 .footer .footer-item.footer-home i {
-  font-size: 48px;
+  font-size: 54px;
   color: #ffffff;
   background: #061da1;
   border-radius: 50%;
@@ -1141,12 +1141,12 @@
 }
 
 .calendar-section .calendar-nav i {
-  font-size: 20px;
+  font-size: 22px;
 }
 
 .calendar-section .calendar-nav .current-month {
   padding: 6px 16px;
-  font-size: 14px;
+  font-size: 17px;
   cursor: pointer;
   transition: all 0.3s ease;
 }
@@ -1165,7 +1165,7 @@
 
 .calendar-grid .calendar-weekdays .weekday {
   text-align: center;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #666;
   padding: 4px 0;
@@ -1198,13 +1198,13 @@
 }
 
 .calendar-grid .calendar-days .calendar-day .day-number {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 500;
   color: #333;
 }
 
 .calendar-grid .calendar-days .calendar-day .today-label {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   color: #061da1;
   position: absolute;
@@ -1212,7 +1212,7 @@
 }
 
 .calendar-grid .calendar-days .calendar-day .day-counter {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   color: #ff6b6b;
   margin-top: 1px;
@@ -1270,7 +1270,7 @@
 }
 
 .tabs-section .el-tabs .el-tabs__item {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   color: #666;
   text-align: center;
@@ -1325,7 +1325,7 @@
 }
 
 .team-card .team-card-right .guest-location-row .guest-location {
-  font-size: 15px;
+  font-size: 18px;
   color: #000;
   display: flex;
   align-items: center;
@@ -1340,7 +1340,7 @@
 }
 
 .team-card .team-card-right .guest-location-row .guest-location i {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .team-card .team-card-right .guest-location-row .guest-members {
@@ -1350,22 +1350,23 @@
   padding: 4px 10px;
   background: #061da1;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #fff;
 }
 
 .team-card .team-card-right .guest-location-row .guest-members i {
-  font-size: 14px;
+  font-size: 17px;
 }
 
+/* 경기 종료 덮개 — 카드 테두리(3px)까지 덮어야 회색 테두리가 비치지 않고 모서리 곡선이 카드와 맞는다(2026-12) */
 .team-card .recruitment-overlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(6, 29, 161, 0.6);
+  top: -3px;
+  left: -3px;
+  right: -3px;
+  bottom: -3px;
+  background: rgba(6, 29, 161, 0.88);
   border-radius: 20px;
   display: flex;
   flex-direction: column;
@@ -1375,10 +1376,13 @@
 }
 
 .team-card .recruitment-overlay .recruitment-status {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 26px;
+  font-weight: 800;
   color: #fff;
-  margin-bottom: 8px;
+  letter-spacing: -0.5px;
+  padding: 6px 20px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
 }
 
 .team-card .recruitment-overlay .small-team-logo {
@@ -1418,7 +1422,7 @@
 }
 
 .year-month-picker .picker-section h3 {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   color: #333;
   margin: 0 0 12px 0;
@@ -1438,7 +1442,7 @@
 .year-month-picker .picker-section .picker-item {
   padding: 12px 16px;
   text-align: center;
-  font-size: 16px;
+  font-size: 19px;
   color: #666;
   cursor: pointer;
   border-radius: 8px;
@@ -1464,7 +1468,7 @@
 
 .dialog-footer .el-button {
   padding: 10px 24px;
-  font-size: 16px;
+  font-size: 19px;
   border-radius: 8px;
 }
 
@@ -1496,7 +1500,7 @@
 .auth-layout .form-group label {
   text-align: left;
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333333;
   margin-bottom: 8px;
@@ -1507,7 +1511,7 @@
   padding: 12px 16px;
   border: 1px solid #d0d0d0;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   box-sizing: border-box;
 }
@@ -1535,7 +1539,7 @@
 }
 
 .auth-layout .remember-me label {
-  font-size: 14px;
+  font-size: 17px;
   color: #666666;
   cursor: pointer;
   -webkit-user-select: none;
@@ -1549,7 +1553,7 @@
   color: #ffffff;
   border: none;
   border-radius: 4px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1566,7 +1570,7 @@
 .auth-layout .footer-links {
   margin-top: 24px;
   text-align: center;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .auth-layout .footer-links a {
@@ -1587,7 +1591,7 @@
 /* Find ID Page - specific styles only */
 
 .auth-layout .find-id-page .page-title {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 600;
   color: #000000;
   margin-bottom: 40px;
@@ -1605,7 +1609,7 @@
 
 .auth-layout .find-id-page .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333333;
   margin-bottom: 8px;
@@ -1616,7 +1620,7 @@
   padding: 12px 16px;
   border: 1px solid #d0d0d0;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   box-sizing: border-box;
 }
@@ -1644,7 +1648,7 @@
   color: #061da1;
   border: 1px solid #061da1;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1663,7 +1667,7 @@
   color: #ffffff;
   border: none;
   border-radius: 4px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1687,7 +1691,7 @@
 /* Find Password Page - specific styles only */
 
 .auth-layout .find-password-page .page-title {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 600;
   color: #000000;
   margin-bottom: 40px;
@@ -1705,7 +1709,7 @@
 
 .auth-layout .find-password-page .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333333;
   margin-bottom: 8px;
@@ -1716,7 +1720,7 @@
   padding: 12px 16px;
   border: 1px solid #d0d0d0;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   box-sizing: border-box;
 }
@@ -1744,7 +1748,7 @@
   color: #061da1;
   border: 1px solid #061da1;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1763,7 +1767,7 @@
   color: #ffffff;
   border: none;
   border-radius: 4px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1783,7 +1787,7 @@
 /* Reset Password Page - specific styles only */
 
 .auth-layout .reset-password-page .page-title {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 600;
   color: #000000;
   margin-bottom: 40px;
@@ -1801,7 +1805,7 @@
 
 .auth-layout .reset-password-page .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333333;
   margin-bottom: 8px;
@@ -1812,7 +1816,7 @@
   padding: 12px 16px;
   border: 1px solid #d0d0d0;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   box-sizing: border-box;
 }
@@ -1832,7 +1836,7 @@
   color: #ffffff;
   border: none;
   border-radius: 4px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1862,7 +1866,7 @@
 
 .auth-layout .register-page .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333333;
   margin-bottom: 8px;
@@ -1875,7 +1879,7 @@
   padding: 12px 16px;
   border: 1px solid #d0d0d0;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   box-sizing: border-box;
 }
@@ -1902,7 +1906,7 @@
   padding: 12px 16px;
   border: 1px solid #d0d0d0;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   background-color: #ffffff;
   cursor: pointer;
@@ -1924,7 +1928,7 @@
   color: #666666;
   border: 1px solid #d0d0d0;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -1955,7 +1959,7 @@
   color: #061da1;
   border: 1px solid #061da1;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1993,7 +1997,7 @@
 }
 
 .auth-layout .register-page .terms-section .term-item label {
-  font-size: 14px;
+  font-size: 17px;
   color: #333333;
   cursor: pointer;
   -webkit-user-select: none;
@@ -2014,7 +2018,7 @@
 .auth-layout .register-page .terms-section .term-item .term-view-link {
   margin-left: auto;
   padding-left: 8px;
-  font-size: 12px;
+  font-size: 15px;
   color: #061da1;
   text-decoration: underline;
   white-space: nowrap;
@@ -2027,7 +2031,7 @@
   color: #ffffff;
   border: none;
   border-radius: 4px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -2146,7 +2150,7 @@
   border: 1px solid rgba(255, 255, 255, 0.3);
   color: #061da1;
   font-weight: 600;
-  font-size: 16px;
+  font-size: 19px;
   padding: 10px 14px;
 }
 
@@ -2156,7 +2160,7 @@
 
 .main-layout .header .el-select .el-input__icon {
   color: #061da1;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 /* Team Cards Section */
@@ -2246,7 +2250,7 @@
   border: none;
   font-weight: 600;
   padding: 20px 38px 20px 12px;
-  font-size: 20px;
+  font-size: 22px;
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
@@ -2284,7 +2288,7 @@
 }
 
 .league-join-team .join-team-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #000;
   margin: 0;
@@ -2332,7 +2336,7 @@
   left: 50%;
   transform: translateX(-50%);
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 10px;
@@ -2363,7 +2367,7 @@
 }
 
 .league-join-team .join-team-name {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #000;
   text-align: center;
@@ -2426,7 +2430,7 @@
 }
 
 .league-action-btn span {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #061da1;
   transition: color 0.3s ease;
@@ -2448,7 +2452,7 @@
   }
 
   .league-action-btn span {
-    font-size: 16px;
+    font-size: 19px;
   }
 }
 
@@ -2463,7 +2467,7 @@
   }
 
   .league-action-btn span {
-    font-size: 15px;
+    font-size: 18px;
   }
 }
 
@@ -2473,7 +2477,7 @@
 
 .date-selector-row {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   padding: 12px 16px;
   background: #ffffff;
   overflow-x: auto;
@@ -2500,19 +2504,18 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 8px 12px;
+  padding: 10px 12px;
   background: #f5f5f5;
-  border-radius: 8px;
+  border-radius: 10px;
   cursor: pointer;
   transition: all 0.3s ease;
-  min-width: 50px;
+  min-width: 60px;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .date-item:hover {
   background: #e3f2fd;
-  transform: translateY(-2px);
 }
 
 .date-item.selected {
@@ -2520,8 +2523,9 @@
   color: #ffffff;
 }
 
+/* 요일·날짜 크게(2026-12, 플랩 참고) — 앱은 480px 고정 화면이라 아래 값이 폰에서 약 0.8배로 보인다 */
 .date-item .day-label {
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   color: #666;
   margin-bottom: 4px;
@@ -2532,50 +2536,14 @@
 }
 
 .date-item .day-number {
-  font-size: 16px;
+  font-size: 22px;
   font-weight: 700;
   color: #333;
+  line-height: 1.2;
 }
 
 .date-item.selected .day-number {
   color: #ffffff;
-}
-
-/* Responsive */
-@media (max-width: 480px) {
-  .date-selector-row {
-    padding: 10px 12px;
-    gap: 4px;
-  }
-
-  .date-item {
-    padding: 6px 10px;
-    min-width: 45px;
-  }
-
-  .date-item .day-label {
-    font-size: 11px;
-    margin-bottom: 3px;
-  }
-
-  .date-item .day-number {
-    font-size: 14px;
-  }
-}
-
-@media (max-width: 380px) {
-  .date-item {
-    padding: 5px 8px;
-    min-width: 40px;
-  }
-
-  .date-item .day-label {
-    font-size: 10px;
-  }
-
-  .date-item .day-number {
-    font-size: 12px;
-  }
 }
 
 /* ===========================
@@ -2596,7 +2564,8 @@
 
 /* Profile Section */
 .mypage-page .profile-section {
-  padding: 20px;
+  /* 안쪽 블록(이름·통계·캐쉬·가이드)의 좌우 시작선을 이 padding 하나로 맞춘다(2026-12) */
+  padding: 28px 20px;
   background: #fff;
   margin: 16px;
   border-radius: 8px;
@@ -2626,7 +2595,7 @@
 }
 
 .mypage-page .profile-name-suffix {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 400;
   color: #666;
   margin-left: 2px;
@@ -2634,7 +2603,7 @@
 
 .mypage-page .profile-edit-btn {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 15px;
   color: #fff;
   background: #ff8202;
   border: none;
@@ -2656,9 +2625,9 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
-  padding: 0 16px;
+  padding: 0;
   background: #fff;
-  margin: 16px 16px 0px 16px;
+  margin: 24px 0 0;
   border-radius: 8px;
 }
 
@@ -2689,14 +2658,14 @@
 }
 
 .stat-button .stat-label {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #666;
   text-align: center;
 }
 
 .stat-button .stat-value {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   color: #0a24a0;
   text-align: center;
@@ -2704,7 +2673,7 @@
 
 /* Wallet Section */
 .wallet-section {
-  padding: 16px;
+  padding: 20px 0;
 }
 
 .wallet-card {
@@ -2717,7 +2686,7 @@
 
 /* Guide Section */
 .guide-section {
-  padding: 0 16px;
+  padding: 0;
 }
 
 .guide-card {
@@ -2738,7 +2707,7 @@
 }
 
 .guide-label {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   color: #1a1a1a;
   flex: 1;
@@ -2753,7 +2722,7 @@
   color: #fff;
   border: none;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -2768,7 +2737,7 @@
 }
 
 .guide-btn i {
-  font-size: 14px;
+  font-size: 17px;
 }
 
 /* Menu Section */
@@ -2787,13 +2756,13 @@
 }
 
 .wallet-label {
-  font-size: 14px;
+  font-size: 17px;
   opacity: 0.9;
   font-weight: 500;
 }
 
 .wallet-header i {
-  font-size: 18px;
+  font-size: 20px;
   cursor: pointer;
   opacity: 0.8;
   transition: opacity 0.3s ease;
@@ -2816,7 +2785,7 @@
 }
 
 .balance-unit {
-  font-size: 12px;
+  font-size: 15px;
   opacity: 0.9;
 }
 
@@ -2829,7 +2798,7 @@
   padding: 8px 16px;
   border: none;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -2865,7 +2834,7 @@
 }
 
 .wallet-btn i {
-  font-size: 16px;
+  font-size: 19px;
 }
 
 /* Guide Section Removed - Commented Out */
@@ -2912,7 +2881,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 20px;
   color: #061da1;
   flex-shrink: 0;
 }
@@ -2924,7 +2893,7 @@
 
 .menu-text {
   flex: 1;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #1a1a1a;
 }
@@ -2935,7 +2904,7 @@
 
 .menu-item i:last-child {
   color: #ccc;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 /* Footer Spacing */
@@ -2962,15 +2931,15 @@
   .stat-icon {
     width: 40px;
     height: 40px;
-    font-size: 18px;
+    font-size: 20px;
   }
 
   .stat-title {
-    font-size: 11px;
+    font-size: 13px;
   }
 
   .stat-number {
-    font-size: 16px;
+    font-size: 19px;
   }
 
   .balance-amount {
@@ -2985,25 +2954,25 @@
   .guide-icon {
     width: 40px;
     height: 40px;
-    font-size: 18px;
+    font-size: 20px;
   }
 
   .guide-content h4 {
-    font-size: 13px;
+    font-size: 16px;
   }
 
   .guide-content p {
-    font-size: 11px;
+    font-size: 13px;
   }
 
   .menu-icon {
     width: 36px;
     height: 36px;
-    font-size: 16px;
+    font-size: 19px;
   }
 
   .menu-text {
-    font-size: 13px;
+    font-size: 16px;
   }
 }
 
@@ -3019,11 +2988,11 @@
   }
 
   .profile-name {
-    font-size: 18px;
+    font-size: 20px;
   }
 
   .profile-email {
-    font-size: 12px;
+    font-size: 15px;
   }
 
   .stats-grid {
@@ -3043,11 +3012,11 @@
   }
 
   .balance-amount {
-    font-size: 24px;
+    font-size: 26px;
   }
 
   .balance-unit {
-    font-size: 12px;
+    font-size: 15px;
   }
 
   .wallet-actions {
@@ -3056,16 +3025,16 @@
 
   .wallet-btn {
     padding: 10px 12px;
-    font-size: 11px;
+    font-size: 13px;
     gap: 4px;
   }
 
   .wallet-btn i {
-    font-size: 16px;
+    font-size: 19px;
   }
 
   .section-title {
-    font-size: 14px;
+    font-size: 17px;
     margin-bottom: 10px;
   }
 
@@ -3081,15 +3050,15 @@
   .guide-icon {
     width: 36px;
     height: 36px;
-    font-size: 16px;
+    font-size: 19px;
   }
 
   .guide-content h4 {
-    font-size: 12px;
+    font-size: 15px;
   }
 
   .guide-content p {
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .menu-item {
@@ -3100,11 +3069,11 @@
   .menu-icon {
     width: 32px;
     height: 32px;
-    font-size: 14px;
+    font-size: 17px;
   }
 
   .menu-text {
-    font-size: 12px;
+    font-size: 15px;
   }
 } */
 
@@ -3129,7 +3098,7 @@
 
 .team-code-input-wrapper i {
   color: #ffffff;
-  font-size: 18px;
+  font-size: 20px;
   flex-shrink: 0;
 }
 
@@ -3138,7 +3107,7 @@
   border: none;
   background: transparent;
   color: #ffffff;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   font-family: inherit;
 }
@@ -3229,7 +3198,7 @@
 }
 
 .create-team-page .page-title {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 600;
   color: #000000;
   margin-bottom: 40px;
@@ -3242,7 +3211,7 @@
 
 .create-team-page .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333333;
   margin-bottom: 8px;
@@ -3253,7 +3222,7 @@
   padding: 12px 16px;
   border: 1px solid #d0d0d0;
   border-radius: 4px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   box-sizing: border-box;
   font-family: inherit;
@@ -3268,7 +3237,7 @@
 }
 
 .create-team-page .form-hint {
-  font-size: 12px;
+  font-size: 15px;
   color: #999999;
   margin-top: 8px;
   margin-bottom: 0;
@@ -3281,7 +3250,7 @@
   color: #ffffff;
   border: none;
   border-radius: 4px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -3299,7 +3268,7 @@
 /* Responsive - Create Team Page */
 @media (max-width: 600px) {
   .create-team-page .page-title {
-    font-size: 22px;
+    font-size: 24px;
     margin-bottom: 32px;
   }
 
@@ -3308,16 +3277,16 @@
   }
 
   .create-team-page .form-group label {
-    font-size: 13px;
+    font-size: 16px;
   }
 
   .create-team-page .form-input {
     padding: 11px 14px;
-    font-size: 13px;
+    font-size: 16px;
   }
 
   .create-team-page .form-hint {
-    font-size: 11px;
+    font-size: 13px;
   }
 
   .create-team-page .color-selector {
@@ -3326,7 +3295,7 @@
 
   .create-team-page .submit-button {
     padding: 14px;
-    font-size: 15px;
+    font-size: 18px;
   }
 }
 
@@ -3336,7 +3305,7 @@
   }
 
   .create-team-page .page-title {
-    font-size: 20px;
+    font-size: 22px;
     margin-bottom: 28px;
   }
 
@@ -3406,7 +3375,7 @@
 }
 
 .upload-team-mark-page .page-title {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 600;
   color: #000000;
   margin-bottom: 40px;
@@ -3419,7 +3388,7 @@
 
 .upload-team-mark-page .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333333;
   margin-bottom: 12px;
@@ -3464,7 +3433,7 @@
 }
 
 .upload-team-mark-page .upload-area span {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #061da1;
 }
@@ -3495,7 +3464,7 @@
   color: #ffffff;
   border: none;
   border-radius: 4px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -3513,7 +3482,7 @@
 /* Responsive - Upload Team Mark Page */
 @media (max-width: 600px) {
   .upload-team-mark-page .page-title {
-    font-size: 22px;
+    font-size: 24px;
     margin-bottom: 32px;
   }
 
@@ -3522,7 +3491,7 @@
   }
 
   .upload-team-mark-page .form-group label {
-    font-size: 13px;
+    font-size: 16px;
   }
 
   .upload-team-mark-page .team-mark-upload .el-upload-dragger {
@@ -3534,12 +3503,12 @@
   }
 
   .upload-team-mark-page .upload-area span {
-    font-size: 13px;
+    font-size: 16px;
   }
 
   .upload-team-mark-page .submit-button {
     padding: 14px;
-    font-size: 15px;
+    font-size: 18px;
   }
 }
 
@@ -3549,7 +3518,7 @@
   }
 
   .upload-team-mark-page .page-title {
-    font-size: 20px;
+    font-size: 22px;
     margin-bottom: 28px;
   }
 
@@ -3657,11 +3626,11 @@
   background: #e8e8e8;
   border-radius: 8px;
   color: #999;
-  font-size: 24px;
+  font-size: 26px;
 }
 
 .team-info-page .team-name-text {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
   color: #000000;
 }
@@ -3683,7 +3652,7 @@
 
 .team-info-page .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333333;
   margin-bottom: 12px;
@@ -3709,7 +3678,7 @@
   background: #ffffff;
   border: 1px solid #d0d0d0;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
   color: #333333;
   cursor: pointer;
@@ -3749,7 +3718,7 @@
   color: #ffffff;
   border: none;
   border-radius: 4px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -3777,7 +3746,7 @@
   }
 
   .team-info-page .team-name-text {
-    font-size: 16px;
+    font-size: 19px;
   }
 
   .team-info-page .form-group {
@@ -3785,13 +3754,13 @@
   }
 
   .team-info-page .form-group label {
-    font-size: 13px;
+    font-size: 16px;
     margin-bottom: 10px;
   }
 
   .team-info-page .option-button {
     padding: 9px 14px;
-    font-size: 12px;
+    font-size: 15px;
   }
 
   .team-info-page .submit-button {
@@ -3815,7 +3784,7 @@
   }
 
   .team-info-page .team-name-text {
-    font-size: 15px;
+    font-size: 18px;
   }
 
   .team-info-page .form-group {
@@ -3823,17 +3792,17 @@
   }
 
   .team-info-page .form-group label {
-    font-size: 12px;
+    font-size: 15px;
   }
 
   .team-info-page .option-button {
     padding: 8px 12px;
-    font-size: 11px;
+    font-size: 13px;
   }
 
   .team-info-page .submit-button {
     padding: 14px;
-    font-size: 15px;
+    font-size: 18px;
   }
 }
 
@@ -3919,12 +3888,12 @@
 }
 
 .team-location-page .team-logo-small .logo-placeholder {
-  font-size: 24px;
+  font-size: 26px;
   color: #999999;
 }
 
 .team-location-page .team-name-text {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
   color: #000000;
 }
@@ -3946,7 +3915,7 @@
 
 .team-location-page .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333333;
   margin-bottom: 12px;
@@ -3964,7 +3933,7 @@
   padding: 12px 40px 12px 16px;
   border: 1px solid #d0d0d0;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #333333;
   background: #f8f8f8;
   transition: all 0.3s ease;
@@ -3986,7 +3955,7 @@
   right: 16px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 18px;
+  font-size: 20px;
   color: #999999;
   pointer-events: none;
 }
@@ -4016,7 +3985,7 @@
   padding: 4px 16px;
   border: 1px solid #d0d0d0;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #333333;
   background: #f8f8f8;
   height: auto;
@@ -4041,7 +4010,7 @@
   color: #ffffff;
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -4063,7 +4032,7 @@
   }
 
   .team-location-page .page-title {
-    font-size: 24px;
+    font-size: 26px;
     margin-bottom: 32px;
   }
 
@@ -4077,7 +4046,7 @@
   }
 
   .team-location-page .team-name-text {
-    font-size: 16px;
+    font-size: 19px;
   }
 
   .team-location-page .form-group {
@@ -4095,7 +4064,7 @@
   }
 
   .team-location-page .page-title {
-    font-size: 22px;
+    font-size: 24px;
     margin-bottom: 28px;
   }
 
@@ -4110,7 +4079,7 @@
   }
 
   .team-location-page .team-name-text {
-    font-size: 15px;
+    font-size: 18px;
   }
 
   .team-location-page .form-group {
@@ -4118,18 +4087,18 @@
   }
 
   .team-location-page .form-group label {
-    font-size: 13px;
+    font-size: 16px;
   }
 
   .team-location-page .search-input,
   .team-location-page .location-select .el-input__inner {
-    font-size: 13px;
+    font-size: 16px;
     padding: 2px 14px;
   }
 
   .team-location-page .submit-button {
     padding: 14px;
-    font-size: 15px;
+    font-size: 18px;
     margin-top: 28px;
   }
 
@@ -4149,7 +4118,7 @@
 }
 
 .stadium-search-dialog .el-dialog__title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
   color: #000000;
 }
@@ -4167,7 +4136,7 @@
 .stadium-search-dialog .dialog-search-wrapper .el-input__inner {
   height: 45px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .stadium-search-dialog .search-results {
@@ -4189,7 +4158,7 @@
 }
 
 .stadium-search-dialog .no-results p {
-  font-size: 14px;
+  font-size: 17px;
   margin: 0;
 }
 
@@ -4209,14 +4178,14 @@
 }
 
 .stadium-search-dialog .stadium-name {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #000000;
   margin-bottom: 6px;
 }
 
 .stadium-search-dialog .stadium-location {
-  font-size: 13px;
+  font-size: 16px;
   color: #666666;
 }
 
@@ -4240,11 +4209,11 @@
   }
 
   .stadium-search-dialog .stadium-name {
-    font-size: 14px;
+    font-size: 17px;
   }
 
   .stadium-search-dialog .stadium-location {
-    font-size: 12px;
+    font-size: 15px;
   }
 }
 
@@ -4319,14 +4288,14 @@
 }
 
 .team-complete-page .message-title {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 600;
   color: #000000;
   margin: 0 0 16px 0;
 }
 
 .team-complete-page .message-text {
-  font-size: 15px;
+  font-size: 18px;
   color: #666666;
   line-height: 1.6;
   margin: 0;
@@ -4347,7 +4316,7 @@
   color: #ffffff;
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -4368,7 +4337,7 @@
   color: #ffffff;
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -4384,7 +4353,7 @@
 
 /* Info Text */
 .team-complete-page .info-text {
-  font-size: 13px;
+  font-size: 16px;
   color: #999999;
   line-height: 1.6;
 }
@@ -4406,7 +4375,7 @@
 
 .auth-layout .profile-edit-page .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #1a1a1a;
   margin-bottom: 8px;
@@ -4417,7 +4386,7 @@
   padding: 12px 14px;
   border: 1px solid #ddd;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #1a1a1a;
   background: #fff;
   box-sizing: border-box;
@@ -4443,7 +4412,7 @@
   padding: 12px 10px;
   border: 1px solid #ddd;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #1a1a1a;
   background: #fff;
   appearance: none;
@@ -4467,7 +4436,7 @@
   border: 1px solid #ddd;
   border-radius: 8px;
   background: #fff;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #666;
   cursor: pointer;
@@ -4494,7 +4463,7 @@
   padding: 12px 14px;
   border: 1px solid #ddd;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #1a1a1a;
   background: #fff;
   box-sizing: border-box;
@@ -4518,7 +4487,7 @@
   border-radius: 8px;
   background: #fff;
   color: #0a24a0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -4542,7 +4511,7 @@
   color: #fff;
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -4566,7 +4535,7 @@
 }
 
 .auth-layout .cash-charge-page .section-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a1a1a;
   margin: 0 0 24px 0;
@@ -4578,7 +4547,7 @@
 
 .auth-layout .cash-charge-page .section-label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #1a1a1a;
   margin-bottom: 12px;
@@ -4596,7 +4565,7 @@
   border: 1px solid #ddd;
   border-radius: 8px;
   background: #fff;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333;
   cursor: pointer;
@@ -4618,7 +4587,7 @@
 
 .auth-layout .cash-charge-page .current-cash {
   text-align: right;
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
 }
 
@@ -4634,7 +4603,7 @@
   color: #fff;
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -4678,7 +4647,7 @@
 }
 
 .cash-history-page .balance-label {
-  font-size: 14px;
+  font-size: 17px;
   opacity: 0.9;
   font-weight: 500;
   margin-bottom: 8px;
@@ -4697,7 +4666,7 @@
 }
 
 .cash-history-page .balance-unit {
-  font-size: 14px;
+  font-size: 17px;
   opacity: 0.8;
 }
 
@@ -4711,7 +4680,7 @@
   padding: 10px 16px;
   border: none;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -4742,7 +4711,7 @@
 }
 
 .cash-history-page .filter-label {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #1a1a1a;
   margin-bottom: 12px;
@@ -4761,7 +4730,7 @@
   border: 1px solid #ddd;
   border-radius: 20px;
   background: #fff;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
   color: #666;
   cursor: pointer;
@@ -4807,19 +4776,19 @@
 }
 
 .cash-history-page .transaction-desc {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #1a1a1a;
 }
 
 .cash-history-page .transaction-date {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   text-align: left;
 }
 
 .cash-history-page .transaction-amount {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -4852,7 +4821,7 @@
   border-radius: 4px;
   background: #ffeaea;
   color: #d9363e;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   vertical-align: middle;
 }
@@ -4866,7 +4835,7 @@
   gap: 12px;
   padding: 48px 20px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .cash-history-page .loading-state i,
@@ -4886,7 +4855,7 @@
   background: #f5f5f5;
   border: 1px solid #e0e0e0;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #666;
   cursor: pointer;
@@ -4908,7 +4877,7 @@
 
 .auth-layout .cash-charge-page .section-title,
 .auth-layout .cash-history-page .filter-label {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a1a1a;
   margin: 0 0 24px 0;
@@ -4921,7 +4890,7 @@
 
 .auth-layout .cash-charge-page .section-label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #1a1a1a;
   margin-bottom: 12px;
@@ -4940,7 +4909,7 @@
   border: 1px solid #ddd;
   border-radius: 8px;
   background: #fff;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #333;
   cursor: pointer;
@@ -4964,7 +4933,7 @@
 
 .auth-layout .cash-charge-page .current-cash {
   text-align: right;
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
 }
 
@@ -4980,7 +4949,7 @@
   color: #fff;
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -5005,7 +4974,7 @@
 }
 
 .cash-history-page .balance-label {
-  font-size: 14px;
+  font-size: 17px;
   opacity: 0.9;
   font-weight: 500;
   margin-bottom: 8px;
@@ -5024,7 +4993,7 @@
 }
 
 .cash-history-page .balance-unit {
-  font-size: 14px;
+  font-size: 17px;
   opacity: 0.8;
 }
 
@@ -5038,7 +5007,7 @@
   padding: 10px 16px;
   border: none;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -5069,7 +5038,7 @@
 }
 
 .cash-history-page .filter-label {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #1a1a1a;
   margin-bottom: 12px;
@@ -5088,7 +5057,7 @@
   border: 1px solid #ddd;
   border-radius: 20px;
   background: #fff;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
   color: #666;
   cursor: pointer;
@@ -5134,18 +5103,18 @@
 }
 
 .cash-history-page .transaction-desc {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #1a1a1a;
 }
 
 .cash-history-page .transaction-date {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
 }
 
 .cash-history-page .transaction-amount {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -5178,7 +5147,7 @@
   border-radius: 4px;
   background: #ffeaea;
   color: #d9363e;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   vertical-align: middle;
 }
@@ -5192,7 +5161,7 @@
   gap: 12px;
   padding: 48px 20px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .cash-history-page .loading-state i,
@@ -5212,7 +5181,7 @@
   background: #f5f5f5;
   border: 1px solid #e0e0e0;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #666;
   cursor: pointer;
@@ -5232,7 +5201,7 @@
 
 .auth-layout .profile-edit-page .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #1a1a1a;
   margin-bottom: 8px;
@@ -5243,7 +5212,7 @@
   padding: 12px 14px;
   border: 1px solid #ddd;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #1a1a1a;
   background: #fff;
   box-sizing: border-box;
@@ -5269,7 +5238,7 @@
   padding: 12px 10px;
   border: 1px solid #ddd;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #1a1a1a;
   background: #fff;
   appearance: none;
@@ -5293,7 +5262,7 @@
   border: 1px solid #ddd;
   border-radius: 8px;
   background: #fff;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #666;
   cursor: pointer;
@@ -5320,7 +5289,7 @@
   padding: 12px 14px;
   border: 1px solid #ddd;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #1a1a1a;
   background: #fff;
   box-sizing: border-box;
@@ -5344,7 +5313,7 @@
   border-radius: 8px;
   background: #fff;
   color: #0a24a0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -5368,7 +5337,7 @@
   color: #fff;
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -5431,4 +5400,231 @@
 /* 고정 px 너비 다이얼로그도 화면보다 넓어지지 않게 */
 .el-dialog {
   max-width: calc(100% - 32px);
+}
+
+/* ===== Element UI 색상을 뛰장 테마(#061da1)로 통일 (2026-12) =====
+ * Element 기본 파랑(#409EFF)이 버튼·확인창·선택 옵션·라디오·체크박스·탭·페이지 번호에 그대로 남아
+ * 화면마다 파랑이 두 가지로 보였다. 각 화면에서 따로 색을 준 곳은 그쪽 규칙이 더 구체적이라 영향 없다. */
+.el-button--primary,
+.el-button--primary:focus {
+  background-color: #061da1;
+  border-color: #061da1;
+  color: #fff;
+}
+.el-button--primary:hover {
+  background-color: #0a2bcc;
+  border-color: #0a2bcc;
+  color: #fff;
+}
+.el-button--primary:active {
+  background-color: #04157a;
+  border-color: #04157a;
+}
+.el-button--primary.is-disabled,
+.el-button--primary.is-disabled:hover,
+.el-button--primary.is-disabled:focus {
+  background-color: #8f9ad3;
+  border-color: #8f9ad3;
+  color: #fff;
+}
+.el-button--primary.is-plain {
+  background-color: #eef0fa;
+  border-color: #b4bbe3;
+  color: #061da1;
+}
+.el-button--primary.is-plain:hover,
+.el-button--primary.is-plain:focus {
+  background-color: #061da1;
+  border-color: #061da1;
+  color: #fff;
+}
+.el-button--default:hover,
+.el-button--default:focus {
+  color: #061da1;
+  border-color: #b4bbe3;
+  background-color: #eef0fa;
+}
+.el-button--text,
+.el-button--text:hover,
+.el-button--text:focus {
+  color: #061da1;
+}
+/* 입력칸·선택칸 포커스 테두리 */
+.el-input__inner:focus,
+.el-textarea__inner:focus,
+.el-select .el-input.is-focus .el-input__inner,
+.el-select .el-input__inner:focus {
+  border-color: #061da1 !important;
+}
+/* 선택 목록 */
+.el-select-dropdown__item.selected {
+  color: #061da1;
+}
+.el-select-dropdown.is-multiple .el-select-dropdown__item.selected {
+  color: #061da1;
+}
+/* 라디오·라디오 버튼·체크박스 */
+.el-radio__input.is-checked .el-radio__inner {
+  border-color: #061da1;
+  background: #061da1;
+}
+.el-radio__input.is-checked + .el-radio__label,
+.el-checkbox__input.is-checked + .el-checkbox__label {
+  color: #061da1;
+}
+.el-radio__inner:hover,
+.el-checkbox__inner:hover {
+  border-color: #061da1;
+}
+.el-radio-button__orig-radio:checked + .el-radio-button__inner {
+  background-color: #061da1;
+  border-color: #061da1;
+  box-shadow: -1px 0 0 0 #061da1;
+  color: #fff;
+}
+.el-radio-button__inner:hover {
+  color: #061da1;
+}
+.el-checkbox__input.is-checked .el-checkbox__inner,
+.el-checkbox__input.is-indeterminate .el-checkbox__inner {
+  background-color: #061da1;
+  border-color: #061da1;
+}
+.el-checkbox__input.is-focus .el-checkbox__inner {
+  border-color: #061da1;
+}
+/* 탭·페이지 번호·링크 */
+.el-tabs__item.is-active,
+.el-tabs__item:hover {
+  color: #061da1;
+}
+.el-tabs__active-bar {
+  background-color: #061da1;
+}
+.el-pagination.is-background .el-pager li:not(.disabled).active {
+  background-color: #061da1;
+  color: #fff;
+}
+.el-pager li.active,
+.el-pager li:hover,
+.el-pagination button:hover {
+  color: #061da1;
+}
+.el-pagination.is-background .el-pager li:not(.disabled).active:hover {
+  color: #fff;
+}
+/* 확인창 닫기 X·로딩 아이콘 */
+.el-message-box__headerbtn:focus .el-message-box__close,
+.el-message-box__headerbtn:hover .el-message-box__close,
+.el-dialog__headerbtn:focus .el-dialog__close,
+.el-dialog__headerbtn:hover .el-dialog__close {
+  color: #061da1;
+}
+.el-loading-spinner .path {
+  stroke: #061da1;
+}
+.el-loading-spinner .el-loading-text,
+.el-loading-spinner i {
+  color: #061da1;
+}
+.el-upload--picture-card:hover,
+.el-upload:focus {
+  border-color: #061da1;
+  color: #061da1;
+}
+
+/* ===== Element UI 기본 글자 크기 키우기 (2026-12, 플랩 참고) =====
+ * 앱은 480px 고정 화면을 폰 폭에 맞춰 약 0.8배로 줄여 보여준다. Element 기본 14px(작은 칸 12px)은
+ * 폰에서 11px 안팎으로 보여 너무 작았다. 화면에서 직접 지정한 크기가 있으면 그쪽이 우선한다. */
+.el-button { font-size: 16px; }
+.el-button--small, .el-button--mini { font-size: 15px; }
+.el-input, .el-textarea, .el-textarea__inner { font-size: 16px; }
+.el-input--small, .el-input--mini { font-size: 15px; }
+.el-select-dropdown__item { font-size: 16px; height: 40px; line-height: 40px; }
+.el-message-box__title { font-size: 19px; }
+.el-message-box__message { font-size: 17px; }
+.el-message-box__btns .el-button { font-size: 16px; padding: 10px 18px; }
+.el-message__content { font-size: 16px; }
+.el-dialog__title { font-size: 20px; }
+.el-radio__label, .el-checkbox__label, .el-radio-button__inner { font-size: 16px; }
+.el-tabs__item { font-size: 17px; }
+
+/* ===== 캐쉬 상세내역 행 (2026-12, 가독성) =====
+ * 제목 / 보조 정보(팀·기간·지급 방식) / 날짜를 줄로 나누고, 정산 계산은 아래 회색 표로 뺀다. */
+.cash-history-page .transaction-item {
+  display: block;
+  padding: 18px 20px;
+  text-align: left;
+}
+.cash-history-page .transaction-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cash-history-page .transaction-info {
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  text-align: left;
+}
+.cash-history-page .transaction-desc {
+  font-size: 19px;
+  font-weight: 700;
+  color: #1a1a1a;
+  line-height: 1.35;
+}
+.cash-history-page .transaction-meta {
+  font-size: 16px;
+  font-weight: 500;
+  color: #6b7280;
+  line-height: 1.4;
+}
+.cash-history-page .transaction-date {
+  font-size: 15px;
+  color: #a0a4ad;
+}
+.cash-history-page .transaction-amount {
+  font-size: 20px;
+  flex-shrink: 0;
+  line-height: 1.35;
+}
+.cash-history-page .transaction-breakdown {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #f6f7fb;
+  border-radius: 10px;
+}
+.cash-history-page .breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 16px;
+  color: #4b5563;
+  line-height: 1.8;
+}
+.cash-history-page .breakdown-note {
+  margin-left: 4px;
+  font-size: 14px;
+  color: #9aa0ab;
+}
+.cash-history-page .breakdown-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cash-history-page .breakdown-row.is-total {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #e3e6ef;
+  color: #061da1;
+  font-weight: 700;
+}
+.cash-history-page .breakdown-row.is-total .breakdown-value {
+  font-weight: 800;
+}
+
+/* 캐쉬 내역 필터 탭 4개가 한 줄에 들어오게(글자를 키운 뒤 마지막 탭이 잘렸다) */
+.cash-history-page .filter-tab {
+  flex: 1 0 auto;
+  padding: 8px 12px;
 }

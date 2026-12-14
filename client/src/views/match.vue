@@ -832,7 +832,7 @@ export default class extends Vue {
 }
 
 .team-section .loading-text {
-  font-size: 14px;
+  font-size: 17px;
   color: #606266;
   margin: 0;
 }
@@ -860,20 +860,20 @@ export default class extends Vue {
 }
 
 .my-team-name {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: bold;
   color: #333;
   margin-bottom: 4px;
 }
 
 .my-team-code {
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
 }
 
 .pending-notice {
   padding:0 30px;
-  font-size: 13px;
+  font-size: 16px;
   color: #e6a23c;
   margin-top: 8px;
   display: flex;
@@ -889,7 +889,7 @@ export default class extends Vue {
 
 .pending-arrow {
   margin-left: auto;
-  font-size: 14px;
+  font-size: 17px;
   color: #ccc;
 }
 
@@ -898,7 +898,7 @@ export default class extends Vue {
   text-align: center;
   padding: 40px 20px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .match-status-tag {
@@ -927,7 +927,7 @@ export default class extends Vue {
 
 /* All button in date selector */
 .date-item.all-btn {
-  min-width: 44px;
+  min-width: 60px;
   flex-shrink: 0;
   align-items: center;
   left: 0;
@@ -936,7 +936,7 @@ export default class extends Vue {
 }
 
 .date-item.all-btn .day-number {
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 700;
 }
 
@@ -954,8 +954,8 @@ export default class extends Vue {
 }
 
 .match-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #061da1;
   margin: 2px auto 0;

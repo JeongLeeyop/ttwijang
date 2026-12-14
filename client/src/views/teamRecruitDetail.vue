@@ -337,7 +337,7 @@ export default class TeamRecruitDetail extends Vue {
   justify-content: center;
   min-height: 300px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .team-photo-section {
@@ -403,7 +403,7 @@ export default class TeamRecruitDetail extends Vue {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
+  font-size: 26px;
   color: #adb5bd;
 }
 
@@ -414,7 +414,7 @@ export default class TeamRecruitDetail extends Vue {
 
 .team-name {
   text-align: left;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   color: #333;
   margin: 0 0 6px;
@@ -424,7 +424,7 @@ export default class TeamRecruitDetail extends Vue {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  font-size: 13px;
+  font-size: 16px;
   color: #888;
 }
 
@@ -443,7 +443,7 @@ export default class TeamRecruitDetail extends Vue {
 }
 
 .section-label {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #333;
   margin: 0 0 12px;
@@ -461,7 +461,7 @@ export default class TeamRecruitDetail extends Vue {
   background: #f0f2ff;
   color: #061da1;
   border-radius: 16px;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .info-grid {
@@ -478,18 +478,18 @@ export default class TeamRecruitDetail extends Vue {
 .info-key {
   flex-shrink: 0;
   width: 80px;
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
 }
 
 .info-value {
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
   font-weight: 500;
 }
 
 .description-box {
-  font-size: 14px;
+  font-size: 17px;
   color: #555;
   line-height: 1.7;
   white-space: pre-wrap;
@@ -517,7 +517,7 @@ export default class TeamRecruitDetail extends Vue {
   color: #fff;
   border: none;
   border-radius: 12px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s;
@@ -542,12 +542,12 @@ export default class TeamRecruitDetail extends Vue {
   border: 1px solid #81c784;
   border-radius: 8px;
   color: #2e7d32;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
 }
 
 .invited-notice i {
-  font-size: 16px;
+  font-size: 19px;
   flex-shrink: 0;
 }
 </style>

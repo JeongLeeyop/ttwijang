@@ -502,7 +502,7 @@ export default class GuestRecruit extends Vue {
 }
 
 .page-title {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   color: #333;
   margin: 0 0 8px;
@@ -510,7 +510,7 @@ export default class GuestRecruit extends Vue {
 }
 
 .page-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
   margin: 0 0 24px;
 }
@@ -557,7 +557,7 @@ export default class GuestRecruit extends Vue {
 
 .recruitment-badge {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 4px;
@@ -574,7 +574,7 @@ export default class GuestRecruit extends Vue {
 
 .match-type-badge {
   display: inline-block;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 4px;
@@ -583,7 +583,7 @@ export default class GuestRecruit extends Vue {
 }
 
 .match-format {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #666;
 }
@@ -599,14 +599,14 @@ export default class GuestRecruit extends Vue {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
 }
 
 .match-date-info i,
 .match-location-info i {
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .selected-check {
@@ -621,7 +621,7 @@ export default class GuestRecruit extends Vue {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
 }
 
@@ -631,11 +631,11 @@ export default class GuestRecruit extends Vue {
   text-align: center;
   padding: 40px 0;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .loading-area i {
-  font-size: 24px;
+  font-size: 26px;
   margin-bottom: 8px;
   display: block;
 }
@@ -645,7 +645,7 @@ export default class GuestRecruit extends Vue {
   background: none;
   border: none;
   color: #061da1;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   text-decoration: underline;
@@ -658,7 +658,7 @@ export default class GuestRecruit extends Vue {
 
 .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #333;
   margin-bottom: 12px;
@@ -682,7 +682,7 @@ export default class GuestRecruit extends Vue {
   border-radius: 8px;
   background: #fff;
   color: #555;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -713,7 +713,7 @@ export default class GuestRecruit extends Vue {
 }
 
 .info-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #333;
   margin-bottom: 10px;
@@ -733,7 +733,7 @@ export default class GuestRecruit extends Vue {
 }
 
 .info-list li {
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
   line-height: 1.6;
   margin-bottom: 4px;
@@ -746,7 +746,7 @@ export default class GuestRecruit extends Vue {
   padding: 14px;
   border: 1.5px solid #e0e0e0;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
   resize: none;
   outline: none;
@@ -772,7 +772,7 @@ export default class GuestRecruit extends Vue {
   border-radius: 8px;
   background: #061da1;
   color: #fff;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 12px;

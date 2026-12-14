@@ -169,7 +169,7 @@ export default class extends Vue {
 </script>
 
 <style lang="scss">
-.font--border { font-weight: 700; color: black; font-size: 18px; }
+.font--border { font-weight: 700; color: black; font-size: 20px; }
 .post-tag {
   margin-top: 10px;
   margin-left: 5px;

@@ -401,7 +401,7 @@ export default class extends Vue {
 
 ::v-deep .league-filter-select .el-input__inner {
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .league-table tr.my-team-row {
@@ -422,7 +422,7 @@ export default class extends Vue {
 }
 
 .page-back-button i {
-  font-size: 18px;
+  font-size: 20px;
   color: #333;
 }
 </style>

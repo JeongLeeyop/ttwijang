@@ -100,7 +100,7 @@ export default class BusinessInfoPage extends Vue {
 }
 
 .hero-tagline {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: rgba(255,255,255,0.75);
 }
@@ -126,7 +126,7 @@ export default class BusinessInfoPage extends Vue {
 .info-table td {
   text-align: left;
   padding: 10px 4px;
-  font-size: 13px;
+  font-size: 16px;
   border-bottom: 1px solid #eef1fa;
   vertical-align: top;
 }
@@ -150,14 +150,14 @@ export default class BusinessInfoPage extends Vue {
 
 .info-note {
   margin-top: 14px;
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   line-height: 1.6;
 }
 
 .legal-links {
   text-align: center;
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
   padding: 8px 0 4px;
 }

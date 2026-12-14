@@ -46,15 +46,34 @@
             :key="item.uid"
             class="transaction-item"
           >
-            <div class="transaction-info">
-              <span class="transaction-desc">
-                {{ item.description || getTypeLabel(item.transactionType) }}
-                <span v-if="isFailed(item)" class="transaction-failed-tag">결제 실패</span>
-              </span>
-              <span class="transaction-date">{{ formatDate(item.createdDate) }}</span>
+            <div class="transaction-main">
+              <div class="transaction-info">
+                <span class="transaction-desc">
+                  {{ parseDesc(item).title }}
+                  <span v-if="isFailed(item)" class="transaction-failed-tag">결제 실패</span>
+                </span>
+                <span v-if="parseDesc(item).meta.length" class="transaction-meta">
+                  {{ parseDesc(item).meta.join(' · ') }}
+                </span>
+                <span class="transaction-date">{{ formatDate(item.createdDate) }}</span>
+              </div>
+              <div :class="['transaction-amount', getAmountClass(item)]">
+                {{ getAmountPrefix(item) }}{{ formatCurrency(item.amount) }}원
+              </div>
             </div>
-            <div :class="['transaction-amount', getAmountClass(item)]">
-              {{ getAmountPrefix(item) }}{{ formatCurrency(item.amount) }}원
+            <!-- 정산금처럼 '총액 − 수수료 = 실지급액' 계산이 붙은 건은 표로 풀어서 보여준다 -->
+            <div v-if="parseDesc(item).breakdown" class="transaction-breakdown">
+              <div
+                v-for="(row, idx) in parseDesc(item).breakdown"
+                :key="idx"
+                :class="['breakdown-row', { 'is-total': row.total }]"
+              >
+                <span class="breakdown-label">
+                  {{ row.label }}
+                  <span v-if="row.note" class="breakdown-note">{{ row.note }}</span>
+                </span>
+                <span class="breakdown-value">{{ row.value }}</span>
+              </div>
             </div>
           </div>
         </template>
@@ -83,6 +102,19 @@ import { getWallet, getTransactions, Transaction } from '@/api/cash';
 interface FilterTab {
   label: string
   value: string
+}
+
+interface BreakdownRow {
+  label: string
+  value: string
+  note?: string
+  total?: boolean
+}
+
+interface ParsedDesc {
+  title: string
+  meta: string[]
+  breakdown: BreakdownRow[] | null
 }
 
 @Component({
@@ -222,6 +254,40 @@ export default class CashHistory extends Vue {
     const hours = String(date.getHours()).padStart(2, '0');
     const minutes = String(date.getMinutes()).padStart(2, '0');
     return `${year}.${month}.${day} ${hours}:${minutes}`;
+  }
+
+  /**
+   * 설명 문구를 제목 / 보조 정보 / 금액 계산표로 나눈다(2026-12, 가독성).
+   * 서버는 "팀 정산금 지급 (팀명 · 2026-10 · 이니시스 지급대행 · 1,000원 − 수수료 32원(3.2%) − 송금 수수료 500원 = 468원)"
+   * 처럼 한 줄로 저장한다(SettlementPayoutService.recordPayout). 괄호가 없거나 모양이 다르면 원문 그대로 제목에 둔다.
+   */
+  private parseDesc(item: Transaction): ParsedDesc {
+    const raw = (item.description || this.getTypeLabel(item.transactionType)).trim();
+    const m = raw.match(/^(.+?)\s*\((.+)\)$/);
+    if (!m) return { title: raw, meta: [], breakdown: null };
+    const parts = m[2].split(' · ').map((v) => v.trim()).filter(Boolean);
+    let breakdown: BreakdownRow[] | null = null;
+    const calcIdx = parts.findIndex((v) => / = [\d,]+원$/.test(v));
+    if (calcIdx >= 0) {
+      breakdown = this.parseCalc(parts[calcIdx]);
+      if (breakdown) parts.splice(calcIdx, 1);
+    }
+    return { title: m[1], meta: parts, breakdown };
+  }
+
+  /** "1,000원 − 수수료 32원(3.2%) − 송금 수수료 500원 = 468원" → 표 행 */
+  private parseCalc(text: string): BreakdownRow[] | null {
+    const [left, total] = text.split(' = ');
+    if (!left || !total) return null;
+    const terms = left.split(' − ');
+    const rows: BreakdownRow[] = [{ label: '정산 금액', value: terms[0].trim() }];
+    for (let i = 1; i < terms.length; i += 1) {
+      const t = terms[i].trim().match(/^(.+?)\s+([\d,]+원)(?:\(([\d.]+%)\))?$/);
+      if (!t) return null;
+      rows.push({ label: t[1], value: `−${t[2]}`, note: t[3] });
+    }
+    rows.push({ label: '실지급액', value: total.trim(), total: true });
+    return rows;
   }
 
   private getTypeLabel(type: string): string {

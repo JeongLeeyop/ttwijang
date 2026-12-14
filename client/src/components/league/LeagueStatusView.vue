@@ -377,14 +377,14 @@ export default class LeagueStatusView extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .empty-message {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .league-filter-row {
@@ -397,7 +397,7 @@ export default class LeagueStatusView extends Vue {
 
 ::v-deep .league-filter-select .el-input__inner {
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 /* 순위표 행 클릭 가능 스타일 */
@@ -430,7 +430,7 @@ export default class LeagueStatusView extends Vue {
   border-radius: 8px;
   background-color: #f2f2f2;
   color: #999;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .current-month--toggle {

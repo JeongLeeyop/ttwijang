@@ -409,14 +409,14 @@ export default class PendingManage extends Vue {
 .back-button {
   background: none;
   border: none;
-  font-size: 22px;
+  font-size: 24px;
   color: #333;
   cursor: pointer;
   padding: 4px;
 }
 
 .header-title {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
   color: #222;
   margin: 0;
@@ -466,14 +466,14 @@ export default class PendingManage extends Vue {
 }
 
 .empty-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #333;
   margin: 0 0 8px;
 }
 
 .empty-desc {
-  font-size: 14px;
+  font-size: 17px;
   color: #999;
   margin: 0;
   line-height: 1.5;
@@ -497,13 +497,13 @@ export default class PendingManage extends Vue {
 }
 
 .summary-count {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #061da1;
 }
 
 .summary-label {
-  font-size: 14px;
+  font-size: 17px;
   color: #666;
   margin-left: 4px;
 }
@@ -553,7 +553,7 @@ export default class PendingManage extends Vue {
 }
 
 .profile-name {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #222;
   margin-bottom: 4px;
@@ -572,12 +572,12 @@ export default class PendingManage extends Vue {
   border-radius: 4px;
   background: #f0f2f5;
   color: #555;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 500;
 }
 
 .profile-date {
-  font-size: 12px;
+  font-size: 15px;
   color: #bbb;
   flex-shrink: 0;
   align-self: flex-start;
@@ -603,21 +603,21 @@ export default class PendingManage extends Vue {
 }
 
 .detail-icon {
-  font-size: 14px;
+  font-size: 17px;
   color: #aaa;
   margin-right: 8px;
   flex-shrink: 0;
 }
 
 .detail-label {
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
   min-width: 68px;
   flex-shrink: 0;
 }
 
 .detail-value {
-  font-size: 13px;
+  font-size: 16px;
   color: #333;
   font-weight: 500;
 }
@@ -637,7 +637,7 @@ export default class PendingManage extends Vue {
   gap: 6px;
   padding: 14px 0;
   border: none;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.15s, opacity 0.15s;
@@ -674,7 +674,7 @@ export default class PendingManage extends Vue {
 
 .btn-reject i,
 .btn-approve i {
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .leave-section {

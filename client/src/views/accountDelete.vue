@@ -118,14 +118,14 @@ export default class AccountDeletePage extends Vue {
 }
 
 .hero-brand {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 900;
   letter-spacing: -1px;
   margin: 0 0 6px;
 }
 
 .hero-tagline {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: rgba(255,255,255,0.75);
 }
@@ -143,14 +143,14 @@ export default class AccountDeletePage extends Vue {
 }
 
 .article-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 800;
   color: #111;
   margin: 0 0 10px;
 }
 
 .article-body {
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   line-height: 1.8;
 }
@@ -163,7 +163,7 @@ export default class AccountDeletePage extends Vue {
 
 .legal-links {
   text-align: center;
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
   padding: 8px 0 4px;
 }

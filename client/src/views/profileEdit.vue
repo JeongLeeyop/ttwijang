@@ -483,12 +483,12 @@ export default class ProfileEdit extends Vue {
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .avatar-hint {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: 15px;
   color: #aab2cc;
 }
 </style>

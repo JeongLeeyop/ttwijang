@@ -337,7 +337,7 @@ export default class extends Vue {
       slidesToScroll: 1,
       arrows: false,
       centerMode: true,
-      centerPadding: '60px',
+      centerPadding: '24px',
       swipeToSlide: true,
       touchThreshold: 5,
       initialSlide: 0,
@@ -872,7 +872,7 @@ export default class extends Vue {
 }
 
 .vs-badge {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   color: #ff6600;
   background: rgba(255, 102, 0, 0.1);
@@ -888,13 +888,13 @@ export default class extends Vue {
 }
 
 .team-tags .tag {
-  font-size: 10px;
+  font-size: 12px;
   padding: 2px 6px;
   line-height: 1.2;
 }
 
 .match-teams-names {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #333;
   margin-bottom: 2px;
@@ -905,13 +905,13 @@ export default class extends Vue {
 }
 
 .team-match-info {
-  font-size: 12px;
+  font-size: 15px;
   color: #666;
   line-height: 1.3;
 }
 
 .team-location {
-  font-size: 11px;
+  font-size: 13px;
   color: #999;
   display: flex;
   align-items: center;
@@ -933,11 +933,11 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .loading-container i {
-  font-size: 24px;
+  font-size: 26px;
   margin-bottom: 10px;
 }
 
@@ -945,14 +945,14 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .league-empty-message {
   text-align: center;
   padding: 30px 16px;
   color: #888;
-  font-size: 13px;
+  font-size: 16px;
   background: rgba(255, 255, 255, 0.6);
   border-radius: 12px;
   margin: 8px 0;
@@ -978,7 +978,7 @@ export default class extends Vue {
   background: none;
   border: none;
   color: #061da1;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   padding: 4px 0;
@@ -1028,12 +1028,12 @@ export default class extends Vue {
 }
 
 .mini-logo-icon {
-  font-size: 24px;
+  font-size: 26px;
   color: #adb5bd;
 }
 
 .recruit-mini-name {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #333;
   text-align: center;
@@ -1044,7 +1044,7 @@ export default class extends Vue {
 }
 
 .recruit-mini-region {
-  font-size: 10px;
+  font-size: 12px;
   color: #999;
   text-align: center;
   white-space: nowrap;

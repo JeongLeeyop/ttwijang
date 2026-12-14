@@ -221,7 +221,7 @@ export default class extends Vue {
   position: relative;
   z-index: 2;
   text-align: center;
-  font-size: 11px;
+  font-size: 13px;
   color: rgba(255, 255, 255, 0.6);
   padding: 16px 20px;
 }
@@ -312,7 +312,7 @@ export default class extends Vue {
     }
 
     .sub-title {
-      font-size: 23px;
+      font-size: 25px;
       color: #ffffff;
       margin: 0;
       line-height: 1.5;
@@ -341,7 +341,7 @@ export default class extends Vue {
       transition: all 0.3s ease;
       border: none;
       font-weight: 600;
-      font-size: 16px;
+      font-size: 19px;
 
       img,
       svg {
@@ -404,7 +404,7 @@ export default class extends Vue {
   }
 
   .welcome-text {
-    font-size: 24px;
+    font-size: 26px;
     font-weight: 600;
     color: #ffffff;
     margin-top: auto;
@@ -424,7 +424,7 @@ export default class extends Vue {
     }
 
     .sub-title {
-      font-size: 13px;
+      font-size: 16px;
     }
   }
 }

@@ -582,7 +582,7 @@ export default class CalendarPage extends Vue {
   justify-content: center;
   align-items: center;
   padding: 40px 0;
-  font-size: 24px;
+  font-size: 26px;
   color: #061da1;
 }
 
@@ -592,7 +592,7 @@ export default class CalendarPage extends Vue {
   align-items: center;
   padding: 40px 0;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .tag-recruiting {

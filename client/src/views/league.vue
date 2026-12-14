@@ -382,7 +382,7 @@ export default class extends Vue {
       slidesToScroll: 1,
       arrows: false,
       centerMode: true,
-      centerPadding: '60px',
+      centerPadding: '24px',
       swipeToSlide: true,
       touchThreshold: 5,
       initialSlide: 0,
@@ -649,7 +649,7 @@ export default class extends Vue {
   border: 1px solid #ddd;
   border-radius: 20px;
   padding: 6px 16px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #333;
   cursor: pointer;
@@ -662,7 +662,7 @@ export default class extends Vue {
 }
 
 .league-back-btn i {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: bold;
 }
 
@@ -676,11 +676,11 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .loading-container i {
-  font-size: 24px;
+  font-size: 26px;
   margin-bottom: 10px;
 }
 
@@ -688,7 +688,7 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .join-team-card {
@@ -715,7 +715,7 @@ export default class extends Vue {
 }
 
 .vs-badge {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: #ff6600;
   background: rgba(255, 102, 0, 0.1);
@@ -724,7 +724,7 @@ export default class extends Vue {
 }
 
 .match-teams-names {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #333;
   margin-bottom: 4px;
@@ -761,7 +761,7 @@ export default class extends Vue {
 
 .banner-title {
   padding: 12px 16px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #333;
   text-align: center;

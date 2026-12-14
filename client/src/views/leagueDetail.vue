@@ -178,6 +178,11 @@ export default class extends Vue {
 </script>
 
 <style scoped>
+/* 상세페이지 본문 기본 굵기 — 굵기를 따로 주지 않은 글자도 한 단계 굵게(2026-12, 플랩 참고) */
+.league-detail-page {
+  font-weight: 500;
+}
+
 .league-detail-page {
   /* authLayout(height:100vh, overflow:hidden) 안에서 직접 스크롤 — 예전엔 화면 아래가 잘려 스크롤이 안 됐다(2026-12-04) */
   flex: 1;
@@ -202,14 +207,14 @@ export default class extends Vue {
 .back-btn {
   background: none;
   border: none;
-  font-size: 20px;
+  font-size: 23px;
   color: #333;
   cursor: pointer;
   padding: 0 12px 0 0;
 }
 
 .page-title {
-  font-size: 17px;
+  font-size: 21px;
   font-weight: 700;
   margin: 0;
   flex: 1;
@@ -224,7 +229,7 @@ export default class extends Vue {
   align-items: center;
   justify-content: center;
   height: 200px;
-  font-size: 16px;
+  font-size: 20px;
   color: #999;
 }
 
@@ -239,17 +244,17 @@ export default class extends Vue {
 }
 
 .status-tag {
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .meta-item {
-  font-size: 13px;
+  font-size: 17px;
   color: #666;
 }
 
 .league-period {
   padding: 8px 16px;
-  font-size: 13px;
+  font-size: 17px;
   color: #888;
   background: #fff;
   border-bottom: 1px solid #eee;
@@ -258,7 +263,7 @@ export default class extends Vue {
 .league-intro {
   padding: 20px;
   background: #fff;
-  font-size: 15px;
+  font-size: 19px;
   color: #333;
   text-align: left;
   max-height: calc(100vh - 220px);
@@ -283,7 +288,7 @@ export default class extends Vue {
   padding: 40px 16px;
   text-align: center;
   color: #bbb;
-  font-size: 14px;
+  font-size: 18px;
   background: #fff;
 }
 
@@ -303,7 +308,7 @@ export default class extends Vue {
 
 .points-notice {
   text-align: center;
-  font-size: 13px;
+  font-size: 17px;
   color: #666;
   margin-bottom: 10px;
 }
@@ -319,7 +324,7 @@ export default class extends Vue {
   border-radius: 10px;
   background: #061da1;
   color: #fff;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s;

@@ -2160,7 +2160,7 @@ export default class TeamPage extends Vue {
 
 .report-guide {
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
   line-height: 1.5;
 }
@@ -2213,7 +2213,7 @@ export default class TeamPage extends Vue {
 
 .team-profile-name {
   color: #fff;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   margin: 0 0 2px;
   letter-spacing: -0.3px;
@@ -2221,7 +2221,7 @@ export default class TeamPage extends Vue {
 
 .team-profile-owner {
   color: rgba(255, 255, 255, 0.85);
-  font-size: 13px;
+  font-size: 16px;
   margin: 0 0 14px;
   font-weight: 400;
 }
@@ -2234,7 +2234,7 @@ export default class TeamPage extends Vue {
 .team-btn {
   padding: 8px 20px;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
   border: none;
@@ -2274,13 +2274,13 @@ export default class TeamPage extends Vue {
 
 .owner-bar-text {
   color: #333;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
 }
 
 .owner-bar-link {
   color: #f7c600;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   padding: 4px 10px;
@@ -2309,7 +2309,7 @@ export default class TeamPage extends Vue {
 .team-tab-item {
   flex-shrink: 0;
   padding: 12px 14px;
-  font-size: 14px;
+  font-size: 17px;
   color: #999;
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -2342,7 +2342,7 @@ export default class TeamPage extends Vue {
 }
 
 .empty-state p {
-  font-size: 14px;
+  font-size: 17px;
   margin: 0;
 }
 
@@ -2368,11 +2368,11 @@ export default class TeamPage extends Vue {
 }
 
 .notice-icon {
-  font-size: 16px;
+  font-size: 19px;
 }
 
 .notice-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #333;
 }
@@ -2383,7 +2383,7 @@ export default class TeamPage extends Vue {
 }
 
 .notice-text {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #333;
   margin: 0 0 2px;
@@ -2392,7 +2392,7 @@ export default class TeamPage extends Vue {
 }
 
 .notice-desc {
-  font-size: 12px;
+  font-size: 15px;
   color: #666;
   margin: 4px 0 0;
   line-height: 1.6;
@@ -2435,17 +2435,17 @@ export default class TeamPage extends Vue {
 
 .post-writer-dot {
   color: #4CAF50;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .post-writer-name {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #333;
 }
 
 .post-date {
-  font-size: 12px;
+  font-size: 15px;
   color: #bbb;
 }
 
@@ -2455,7 +2455,7 @@ export default class TeamPage extends Vue {
 }
 
 .post-content-text {
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
   font-weight: 500;
   margin: 0 0 4px;
@@ -2464,7 +2464,7 @@ export default class TeamPage extends Vue {
 }
 
 .post-content-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
   margin: 0 0 10px;
   line-height: 1.5;
@@ -2500,7 +2500,7 @@ export default class TeamPage extends Vue {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
   cursor: pointer;
 }
@@ -2523,7 +2523,7 @@ export default class TeamPage extends Vue {
 }
 
 .post-action-btn {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   cursor: pointer;
   padding: 2px 6px;
@@ -2571,20 +2571,20 @@ export default class TeamPage extends Vue {
 }
 
 .comment-writer {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #333;
 }
 
 .comment-date {
-  font-size: 11px;
+  font-size: 13px;
   color: #bbb;
 }
 
 .comment-text {
   text-align: left;
   padding:8px 20px 0;
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   margin: 0;
   line-height: 1.4;
@@ -2597,7 +2597,7 @@ export default class TeamPage extends Vue {
 }
 
 .comment-action-btn {
-  font-size: 11px;
+  font-size: 13px;
   color: #999;
   cursor: pointer;
 
@@ -2614,7 +2614,7 @@ export default class TeamPage extends Vue {
   width: 100%;
   margin-top: 6px;
   padding: 6px 8px;
-  font-size: 13px;
+  font-size: 16px;
   border: 1px solid #ddd;
   border-radius: 6px;
   resize: none;
@@ -2636,7 +2636,7 @@ export default class TeamPage extends Vue {
 
 .comment-edit-confirm {
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: 15px;
   background: #409eff;
   color: #fff;
   border: none;
@@ -2646,7 +2646,7 @@ export default class TeamPage extends Vue {
 
 .comment-edit-cancel {
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: 15px;
   background: #f0f0f0;
   color: #666;
   border: none;
@@ -2658,7 +2658,7 @@ export default class TeamPage extends Vue {
   text-align: center;
   padding: 16px 0;
   color: #ccc;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .comment-input-row {
@@ -2672,7 +2672,7 @@ export default class TeamPage extends Vue {
   padding: 10px 14px;
   border: 1px solid #e0e0e0;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 16px;
   outline: none;
   transition: border-color 0.2s;
 }
@@ -2687,7 +2687,7 @@ export default class TeamPage extends Vue {
   border-radius: 20px;
   background: #061da1;
   color: #fff;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -2711,7 +2711,7 @@ export default class TeamPage extends Vue {
   border: 1px dashed #061da1;
   border-radius: 10px;
   color: #061da1;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s;
@@ -2748,7 +2748,7 @@ export default class TeamPage extends Vue {
 .match-filter-tag {
   padding: 6px 14px;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
   background: #f5f5f5;
   cursor: pointer;
@@ -2806,7 +2806,7 @@ export default class TeamPage extends Vue {
   padding: 4px 6px;
   cursor: pointer;
   color: #aab2cc;
-  font-size: 16px;
+  font-size: 19px;
   border-radius: 6px;
   line-height: 1;
 }
@@ -2833,7 +2833,7 @@ export default class TeamPage extends Vue {
 
 .match-more-menu li {
   padding: 8px 16px;
-  font-size: 14px;
+  font-size: 17px;
   color: #606266;
   cursor: pointer;
   white-space: nowrap;
@@ -2891,7 +2891,7 @@ export default class TeamPage extends Vue {
 }
 
 .guest-card-title {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #333;
   margin: 0;
@@ -2902,7 +2902,7 @@ export default class TeamPage extends Vue {
   flex-shrink: 0;
   padding: 4px 10px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -2938,7 +2938,7 @@ export default class TeamPage extends Vue {
   padding: 4px 6px;
   cursor: pointer;
   color: #aab2cc;
-  font-size: 16px;
+  font-size: 19px;
   border-radius: 6px;
   line-height: 1;
 }
@@ -2964,7 +2964,7 @@ export default class TeamPage extends Vue {
 
 .guest-more-menu li {
   padding: 8px 16px;
-  font-size: 14px;
+  font-size: 17px;
   color: #606266;
   cursor: pointer;
   white-space: nowrap;
@@ -2988,7 +2988,7 @@ export default class TeamPage extends Vue {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .guest-info-label {
@@ -3010,7 +3010,7 @@ export default class TeamPage extends Vue {
 .match-badge {
   padding: 3px 10px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -3040,7 +3040,7 @@ export default class TeamPage extends Vue {
 }
 
 .match-card-datetime {
-  font-size: 15px;
+  font-size: 18px;
   text-align: left;
   font-weight: 700;
   color: #333;
@@ -3058,7 +3058,7 @@ export default class TeamPage extends Vue {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: 16px;
   color: #4CAF50;
   font-weight: 600;
   cursor: pointer;
@@ -3066,7 +3066,7 @@ export default class TeamPage extends Vue {
 }
 
 .match-card-venue i {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .match-card-right {
@@ -3078,7 +3078,7 @@ export default class TeamPage extends Vue {
 }
 
 .match-fee-tag {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 10px;
@@ -3109,7 +3109,7 @@ export default class TeamPage extends Vue {
 }
 
 .recruit-count {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   color: #4CAF50;
 }
@@ -3132,7 +3132,7 @@ export default class TeamPage extends Vue {
 .standings-table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .standings-table th {
@@ -3150,7 +3150,7 @@ export default class TeamPage extends Vue {
   text-align: center;
   /* border-bottom: 1px solid #f0f0f0; */
   color: #333;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .standings-table .rank-th {
@@ -3165,7 +3165,7 @@ export default class TeamPage extends Vue {
 .standings-table .rank-cell {
   font-weight: 700;
   color: #333;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .standings-table .team-name-cell {
@@ -3217,7 +3217,7 @@ export default class TeamPage extends Vue {
 .league-action-btn {
   padding: 8px 16px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
@@ -3278,7 +3278,7 @@ export default class TeamPage extends Vue {
 }
 
 .sub-section-title {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #333;
   margin: 0 0 12px;
@@ -3293,14 +3293,14 @@ export default class TeamPage extends Vue {
 }
 
 .league-match-date {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #333;
   margin-bottom: 4px;
 }
 
 .league-match-venue {
-  font-size: 12px;
+  font-size: 15px;
   color: #4CAF50;
   font-weight: 600;
   margin-bottom: 12px;
@@ -3331,7 +3331,7 @@ export default class TeamPage extends Vue {
 }
 
 .lm-team-name {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #333;
   text-align: center;
@@ -3342,13 +3342,13 @@ export default class TeamPage extends Vue {
 }
 
 .lm-vs {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   color: #061da1;
 }
 
 .lm-score {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #f08717;
 }
@@ -3357,7 +3357,7 @@ export default class TeamPage extends Vue {
   position: absolute;
   right: 0;
   color: #ccc;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 /* ========================================
@@ -3371,7 +3371,7 @@ export default class TeamPage extends Vue {
 }
 
 .stat-line {
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   margin: 0 0 4px;
   line-height: 1.6;
@@ -3424,7 +3424,7 @@ export default class TeamPage extends Vue {
 }
 
 .member-name {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #333;
 }
@@ -3432,7 +3432,7 @@ export default class TeamPage extends Vue {
 .member-role-badge {
   padding: 2px 10px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -3450,7 +3450,7 @@ export default class TeamPage extends Vue {
   margin-left: 6px;
   padding: 2px 8px;
   border-radius: 10px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   background: #fdecea;
   color: #e53935;
@@ -3463,7 +3463,7 @@ export default class TeamPage extends Vue {
 }
 
 .go-arrow-icon {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   color: #f08717;
 }
@@ -3505,7 +3505,7 @@ export default class TeamPage extends Vue {
 
 .sponsor-banner-desc {
   margin: 8px 4px 0;
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   line-height: 1.5;
   white-space: pre-line;
@@ -3532,7 +3532,7 @@ export default class TeamPage extends Vue {
 }
 
 .banner-placeholder-inner p {
-  font-size: 13px;
+  font-size: 16px;
   margin: 0;
 }
 
@@ -3568,7 +3568,7 @@ export default class TeamPage extends Vue {
   flex-shrink: 0;
   padding: 1px 7px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -3578,7 +3578,7 @@ export default class TeamPage extends Vue {
 
 .sponsor-member-name {
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #222;
   max-width: 72px;
@@ -3589,7 +3589,7 @@ export default class TeamPage extends Vue {
 
 .sponsor-member-amount {
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   color: #061da1;
 }
@@ -3597,7 +3597,7 @@ export default class TeamPage extends Vue {
 .sponsor-member-message {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: 15px;
   color: #666;
   line-height: 1.4;
   word-break: break-word;
@@ -3606,14 +3606,14 @@ export default class TeamPage extends Vue {
 
 .sponsor-member-date {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 13px;
   color: #bbb;
   white-space: nowrap;
 }
 
 .sponsor-member-item .go-arrow-icon {
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: 17px;
   color: #ccc;
 }
 
@@ -3682,13 +3682,13 @@ export default class TeamPage extends Vue {
 }
 
 .action-modal-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #333;
 }
 
 .action-modal-close {
-  font-size: 20px;
+  font-size: 22px;
   color: #999;
   cursor: pointer;
   padding: 4px;
@@ -3710,7 +3710,7 @@ export default class TeamPage extends Vue {
   border: 1px solid #eee;
   border-radius: 12px;
   background: #fff;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #333;
   cursor: pointer;
@@ -3742,7 +3742,7 @@ export default class TeamPage extends Vue {
 }
 
 .owner-info-name {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #111;
 }
@@ -3754,7 +3754,7 @@ export default class TeamPage extends Vue {
   width: 100%;
   padding: 8px 0;
   border-bottom: 1px solid #f0f0f0;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .owner-info-stat:last-child {
@@ -3783,13 +3783,13 @@ export default class TeamPage extends Vue {
 }
 
 .owner-info-empty-text {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   color: #333;
 }
 
 .owner-info-empty-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
   text-align: center;
   line-height: 1.5;
@@ -3831,13 +3831,13 @@ export default class TeamPage extends Vue {
 }
 
 .write-modal-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #333;
 }
 
 .write-modal-close {
-  font-size: 20px;
+  font-size: 22px;
   color: #999;
   cursor: pointer;
   padding: 4px;
@@ -3856,7 +3856,7 @@ export default class TeamPage extends Vue {
   padding: 12px 14px;
   border: 1px solid #e0e0e0;
   border-radius: 10px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   box-sizing: border-box;
 }
@@ -3870,7 +3870,7 @@ export default class TeamPage extends Vue {
   padding: 12px 14px;
   border: 1px solid #e0e0e0;
   border-radius: 10px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   resize: vertical;
   box-sizing: border-box;
@@ -3894,7 +3894,7 @@ export default class TeamPage extends Vue {
   border: 2px dashed #e0e0e0;
   border-radius: 10px;
   color: #bbb;
-  font-size: 14px;
+  font-size: 17px;
   cursor: pointer;
   transition: border-color 0.2s;
 }
@@ -3929,7 +3929,7 @@ export default class TeamPage extends Vue {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .write-notice-field {
@@ -3944,7 +3944,7 @@ export default class TeamPage extends Vue {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #555;
   cursor: pointer;
 }
@@ -3967,7 +3967,7 @@ export default class TeamPage extends Vue {
   border: 1px solid #e0e0e0;
   border-radius: 12px;
   background: #fff;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #666;
   cursor: pointer;
@@ -3980,7 +3980,7 @@ export default class TeamPage extends Vue {
   border-radius: 12px;
   background: #061da1;
   color: #fff;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   cursor: pointer;
 }

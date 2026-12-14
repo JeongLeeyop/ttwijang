@@ -243,7 +243,7 @@ export default class extends Vue {
       slidesToScroll: 1,
       arrows: false,
       centerMode: true,
-      centerPadding: '60px',
+      centerPadding: '24px',
       swipeToSlide: true,
       touchThreshold: 5,
       initialSlide: 0,
@@ -715,12 +715,12 @@ export default class extends Vue {
   text-align: center;
   padding: 40px 20px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 /* All button in date selector */
 .date-item.all-btn {
-  min-width: 44px;
+  min-width: 60px;
   flex-shrink: 0;
   align-items: center;
   left: 0;
@@ -729,7 +729,7 @@ export default class extends Vue {
 }
 
 .date-item.all-btn .day-number {
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 700;
 }
 
@@ -747,8 +747,8 @@ export default class extends Vue {
 }
 
 .match-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #061da1;
   margin: 2px auto 0;
@@ -766,11 +766,11 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .loading-container i {
-  font-size: 24px;
+  font-size: 26px;
   margin-bottom: 10px;
 }
 
@@ -778,7 +778,7 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .match-vs {
@@ -796,7 +796,7 @@ export default class extends Vue {
 }
 
 .vs-badge {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: #ff6600;
   background: rgba(255, 102, 0, 0.1);
@@ -805,7 +805,7 @@ export default class extends Vue {
 }
 
 .match-teams-names {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #333;
   margin-bottom: 4px;
@@ -818,11 +818,11 @@ export default class extends Vue {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 15px;
   color: #666;
 }
 
 .team-location i {
-  font-size: 12px;
+  font-size: 15px;
 }
 </style>
