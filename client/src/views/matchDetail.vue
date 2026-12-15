@@ -526,10 +526,6 @@
                   <template v-else>{{ getInitial(p.name) }}</template>
                 </div>
                 <span class="participant-name">{{ p.name }}</span>
-                <span
-                  class="participant-kind-tag"
-                  :class="`participant-kind-tag--${group.key}`"
-                >{{ group.key === 'guest' ? '게스트' : '팀원' }}</span>
               </div>
             </div>
           </div>
@@ -2285,25 +2281,6 @@ export default class MatchDetail extends Vue {
 
 .participant-item.is-guest .participant-avatar {
   box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #ff8a3d;
-}
-
-.participant-kind-tag {
-  margin-top: 4px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.5;
-}
-
-.participant-kind-tag--member {
-  background: #e8ecfb;
-  color: #061da1;
-}
-
-.participant-kind-tag--guest {
-  background: #fff1e6;
-  color: #e5610a;
 }
 
 .team-intro-text {
