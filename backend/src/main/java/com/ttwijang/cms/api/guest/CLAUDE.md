@@ -81,6 +81,12 @@ RECRUITING → COMPLETED (currentGuests >= maxGuests 시 자동)
 int actualCurrentGuests = applicationRepository.countByRecruitmentUidAndStatus(...APPROVED);
 ```
 
+## 상세 응답의 모집 팀 정보 (2026-12-15)
+
+- `teamRegion`·`teamHomeStadium`·`teamMemberCount`(APPROVED 팀원 수)·`teamAverageAge`(만 나이, 생일 있는 팀원만, 반올림)·
+  `teamGenderType`·`teamAgeGroups`·`teamDescription` — 화면 '팀 정보' 칸. 모집 조건(`genderType`·`ageGroups`)과 별개.
+- 참여자 `guest`(true=게스트 신청자, false=팀 신청자)·`profileImageUrl` — 화면이 팀원/게스트를 나눠 보여 준다.
+
 ## 참여자 목록 구성
 
 게스트 모집 상세에서 참여자 = **팀 신청자(MatchApplication)** + **게스트 신청자(GuestApplication)** 합산.

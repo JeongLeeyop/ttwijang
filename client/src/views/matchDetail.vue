@@ -304,9 +304,9 @@
 
       <!-- =============== 게스트 모집 =============== -->
       <template v-if="detailType === 'guest'">
-        <!-- 매치 정보 -->
+        <!-- 모집 팀 정보 (2026-12-15) -->
         <div class="section-block">
-          <h3 class="section-title">매치 정보</h3>
+          <h3 class="section-title">팀 정보</h3>
           <div class="match-host-card">
             <img
               :src="hostTeamLogo | thumb"
@@ -320,20 +320,51 @@
           </div>
           <div class="info-list">
             <div class="info-list-item">
-              <span class="info-list-label">- 성별</span>
+              <span class="info-list-label">- 활동 지역</span>
+              <span class="info-list-value">{{ detailData && detailData.teamRegion || '-' }}</span>
+            </div>
+            <div class="info-list-item">
+              <span class="info-list-label">- 홈 구장</span>
+              <span class="info-list-value">{{ detailData && detailData.teamHomeStadium || '-' }}</span>
+            </div>
+            <div class="info-list-item">
+              <span class="info-list-label">- 팀 회원수</span>
+              <span class="info-list-value">{{ detailData && detailData.teamMemberCount ? detailData.teamMemberCount + '명' : '-' }}</span>
+            </div>
+            <div class="info-list-item">
+              <span class="info-list-label">- 평균 나이</span>
+              <span class="info-list-value">{{ detailData && detailData.teamAverageAge ? detailData.teamAverageAge + '세' : '-' }}</span>
+            </div>
+            <div class="info-list-item">
+              <span class="info-list-label">- 팀 성별</span>
+              <span class="info-list-value">{{ formatGender(detailData && detailData.teamGenderType) || '-' }}</span>
+            </div>
+            <div class="info-list-item">
+              <span class="info-list-label">- 팀 연령대</span>
+              <span class="info-list-value">{{ formatAgeGroups(detailData && detailData.teamAgeGroups) || '-' }}</span>
+            </div>
+          </div>
+          <p
+            v-if="detailData && detailData.teamDescription"
+            class="team-intro-text"
+          >{{ detailData.teamDescription }}</p>
+        </div>
+
+        <!-- 매치 정보 (팀 정보는 위 칸에) -->
+        <div class="section-block">
+          <h3 class="section-title">매치 정보</h3>
+          <div class="info-list">
+            <div class="info-list-item">
+              <span class="info-list-label">- 모집 성별</span>
               <span class="info-list-value">{{ genderText || '-' }}</span>
             </div>
             <div class="info-list-item">
-              <span class="info-list-label">- 연령대</span>
+              <span class="info-list-label">- 모집 연령대</span>
               <span class="info-list-value">{{ ageGroupsText || '-' }}</span>
             </div>
             <div class="info-list-item">
               <span class="info-list-label">- 경기 시간</span>
               <span class="info-list-value">{{ durationText }}</span>
-            </div>
-            <div class="info-list-item">
-              <span class="info-list-label">- 매너 점수</span>
-              <span class="info-list-value">{{ hostMannerScore ? hostMannerScore + '점' : '0.0점' }}</span>
             </div>
           </div>
         </div>
@@ -459,33 +490,50 @@
         <p v-if="detailData?.isTeamOwner && participants.length > 0" class="participant-hint">
           참여자를 누르면 연락처를 볼 수 있습니다 (팀 운영진 전용)
         </p>
-        <div
-          v-if="participants.length > 0"
-          class="participant-grid"
-        >
+        <!-- 팀원 / 게스트를 나눠 보여 준다(2026-12-15) -->
+        <template v-if="participants.length > 0">
           <div
-            v-for="p in participants"
-            :key="p.uid || p.name"
-            class="participant-item"
-            :class="{ 'is-clickable': canViewContact(p) }"
-            @click="openContact(p)"
+            v-for="group in participantGroups"
+            :key="group.key"
+            class="participant-group"
+            :class="`participant-group--${group.key}`"
           >
-            <div
-              class="participant-avatar"
-              :style="p.profileImageUrl ? {} : { background: getAvatarColor(p.name) }"
-            >
-              <img
-                v-if="p.profileImageUrl"
-                :src="p.profileImageUrl | thumb"
-                :alt="p.name"
-                class="participant-avatar-img"
-              />
-              <template v-else>{{ getInitial(p.name) }}</template>
+            <div class="participant-group-header">
+              <span
+                class="participant-kind-badge"
+                :class="`participant-kind-badge--${group.key}`"
+              >{{ group.label }}</span>
+              <span class="participant-group-count">{{ group.items.length }}명</span>
             </div>
-            <span class="participant-name">{{ p.name }}</span>
-            <span v-if="p.teamName" class="participant-team">{{ p.teamName }}</span>
+            <div class="participant-grid">
+              <div
+                v-for="p in group.items"
+                :key="p.uid || p.name"
+                class="participant-item"
+                :class="{ 'is-clickable': canViewContact(p), 'is-guest': group.key === 'guest' }"
+                @click="openContact(p)"
+              >
+                <div
+                  class="participant-avatar"
+                  :style="p.profileImageUrl ? {} : { background: getAvatarColor(p.name) }"
+                >
+                  <img
+                    v-if="p.profileImageUrl"
+                    :src="p.profileImageUrl | thumb"
+                    :alt="p.name"
+                    class="participant-avatar-img"
+                  />
+                  <template v-else>{{ getInitial(p.name) }}</template>
+                </div>
+                <span class="participant-name">{{ p.name }}</span>
+                <span
+                  class="participant-kind-tag"
+                  :class="`participant-kind-tag--${group.key}`"
+                >{{ group.key === 'guest' ? '게스트' : '팀원' }}</span>
+              </div>
+            </div>
           </div>
-        </div>
+        </template>
         <div
           v-else
           class="empty-participants"
@@ -1490,15 +1538,23 @@ export default class MatchDetail extends Vue {
 
   /* eslint-disable no-bitwise */
   get genderText(): string {
-    const val = this.detailData?.genderType;
+    return this.formatGender(this.detailData?.genderType);
+  }
+
+  get ageGroupsText(): string {
+    return this.formatAgeGroups(this.detailData?.ageGroups);
+  }
+
+  /** 성별 코드(0 남·1 여·2 무관) → 글자 */
+  private formatGender(val?: number | null): string {
     if (val === 0) return '남자';
     if (val === 1) return '여자';
     if (val === 2) return '남녀무관';
     return '';
   }
 
-  get ageGroupsText(): string {
-    const val = this.detailData?.ageGroups;
+  /** 연령대 비트마스크(10대=1 … 50대 이상=16, 0·31=무관) → 글자 */
+  private formatAgeGroups(val?: number | null): string {
     if (val == null) return '';
     if (val === 0 || val === 31) return '나이 무관';
     const labels = ['10대', '20대', '30대', '40대', '50대 이상'];
@@ -1599,6 +1655,17 @@ export default class MatchDetail extends Vue {
     if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
     if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
     return phone;
+  }
+
+  /** 참여자 = 게스트 여부로 나눈 묶음. 서버가 guest 값을 주지 않으면 팀 이름 '게스트'로 판단 */
+  get participantGroups(): { key: 'member' | 'guest', label: string, items: any[] }[] {
+    const isGuest = (p: any) => (p.guest !== undefined && p.guest !== null ? p.guest === true : p.teamName === '게스트');
+    const members = this.participants.filter((p) => !isGuest(p));
+    const guests = this.participants.filter((p) => isGuest(p));
+    const groups: { key: 'member' | 'guest', label: string, items: any[] }[] = [];
+    if (members.length) groups.push({ key: 'member', label: this.hostTeamName ? `${this.hostTeamName} 팀원` : '팀원', items: members });
+    if (guests.length) groups.push({ key: 'guest', label: '게스트', items: guests });
+    return groups;
   }
 
   get participants(): any[] {
@@ -2173,6 +2240,85 @@ export default class MatchDetail extends Vue {
 </script>
 
 <style scoped>
+/* 참여자 — 팀원/게스트 구분 (2026-12-15) */
+.participant-group + .participant-group {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed #e3e6ef;
+}
+
+.participant-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.participant-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  max-width: 260px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.participant-kind-badge--member {
+  background: #e8ecfb;
+  color: #061da1;
+}
+
+.participant-kind-badge--guest {
+  background: #fff1e6;
+  color: #e5610a;
+}
+
+.participant-group-count {
+  font-size: 15px;
+  color: #888;
+  font-weight: 600;
+}
+
+.participant-item.is-guest .participant-avatar {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #ff8a3d;
+}
+
+.participant-kind-tag {
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.participant-kind-tag--member {
+  background: #e8ecfb;
+  color: #061da1;
+}
+
+.participant-kind-tag--guest {
+  background: #fff1e6;
+  color: #e5610a;
+}
+
+.team-intro-text {
+  text-align: left;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  background: #f5f6fa;
+  border-radius: 10px;
+  font-size: 15px;
+  color: #444;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* 경기 스코어 · 입력 위임 (2026-12-15) */
 .score-section-row {
   display: flex;

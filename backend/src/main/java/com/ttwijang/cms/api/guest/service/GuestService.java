@@ -567,6 +567,8 @@ public class GuestService {
                         .uid(mApp.getApplicantUserUid())
                         .name(mUser != null ? mUser.getActualName() : "알 수 없음")
                         .teamName(mTeam != null ? mTeam.getName() : "")
+                        .profileImageUrl(mUser != null ? mUser.getProfileImageUrl() : null)
+                        .guest(false)
                         .build());
             });
         }
@@ -580,8 +582,32 @@ public class GuestService {
                     .uid(app.getUserUid())
                     .name(user != null ? user.getActualName() : "알 수 없음")
                     .teamName("게스트")
+                    .profileImageUrl(user != null ? user.getProfileImageUrl() : null)
+                    .guest(true)
                     .build());
         });
+
+        // 모집 팀 정보 — 회원 수·평균 나이는 승인된 팀원 기준(만 나이, 생일 없는 팀원 제외)
+        Integer teamMemberCount = null;
+        Integer teamAverageAge = null;
+        if (team != null) {
+            List<TeamMember> members = teamMemberRepository.findByTeamUidAndStatus(team.getUid(), TeamMember.MemberStatus.APPROVED);
+            teamMemberCount = members.size();
+            LocalDate today = LocalDate.now();
+            List<Integer> ages = new java.util.ArrayList<>();
+            for (TeamMember m : members) {
+                User u = userRepository.findById(m.getUserUid()).orElse(null);
+                if (u != null && u.getBirth() != null) {
+                    ages.add(java.time.Period.between(u.getBirth(), today).getYears());
+                }
+            }
+            if (!ages.isEmpty()) {
+                teamAverageAge = (int) Math.round(ages.stream().mapToInt(Integer::intValue).average().orElse(0));
+            }
+        }
+        String teamRegion = team == null ? null
+                : ((team.getRegionSido() != null ? team.getRegionSido() : "") + " "
+                    + (team.getRegionSigungu() != null ? team.getRegionSigungu() : "")).trim();
 
         FutsalMatch linkedMatch = recruitment.getMatch();
         // 0은 "나이 무관"을 고른 값 — 팀 연령대로 대체하면 안 된다(값이 아예 없을 때만 팀 값 사용)
@@ -617,6 +643,13 @@ public class GuestService {
                 .status(recruitment.getStatus())
                 .participants(participants)
                 .createdDate(recruitment.getCreatedDate())
+                .teamRegion(teamRegion)
+                .teamHomeStadium(team != null ? team.getHomeStadium() : null)
+                .teamMemberCount(teamMemberCount)
+                .teamAverageAge(teamAverageAge)
+                .teamGenderType(team != null ? team.getGenderType() : null)
+                .teamAgeGroups(team != null ? team.getAgeGroups() : null)
+                .teamDescription(team != null ? team.getDescription() : null)
                 .build();
     }
 

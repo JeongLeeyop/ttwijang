@@ -225,6 +225,28 @@ public class GuestDto {
         @Schema(description = "연결된 매치의 상태 — 게스트 모집 화면에서 운영진이 매치를 종료할 수 있는지 판단")
         private FutsalMatch.FutsalMatchStatus matchStatus;
 
+        // ── 모집 팀 정보 (게스트 모집 화면 '팀 정보' 칸, 2026-12-15)
+        @Schema(description = "팀 활동 지역 (시도 시군구)")
+        private String teamRegion;
+
+        @Schema(description = "팀 홈 구장")
+        private String teamHomeStadium;
+
+        @Schema(description = "팀 회원 수 (승인된 팀원)")
+        private Integer teamMemberCount;
+
+        @Schema(description = "팀 평균 나이 (만 나이, 생일 등록한 팀원 기준)")
+        private Integer teamAverageAge;
+
+        @Schema(description = "팀 성별 (0:남, 1:여, 2:무관)")
+        private Integer teamGenderType;
+
+        @Schema(description = "팀 연령대 비트마스크")
+        private Integer teamAgeGroups;
+
+        @Schema(description = "팀 소개")
+        private String teamDescription;
+
         @Schema(description = "생성일")
         private LocalDateTime createdDate;
     }
@@ -243,6 +265,12 @@ public class GuestDto {
 
         @Schema(description = "팀 이름")
         private String teamName;
+
+        @Schema(description = "프로필 이미지")
+        private String profileImageUrl;
+
+        @Schema(description = "게스트 참가자 여부 (false면 모집 팀 팀원)")
+        private Boolean guest;
     }
 
     @Data
