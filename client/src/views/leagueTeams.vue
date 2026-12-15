@@ -325,7 +325,7 @@ export default class LeagueTeams extends Vue {
 
 <style scoped>
 .league-teams-page {
-  height: calc(100vh - 60px);
+  height: calc(calc(var(--vh, 1vh) * 100) - 60px);
   margin-top: 60px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;

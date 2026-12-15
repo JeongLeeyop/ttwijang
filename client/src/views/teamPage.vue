@@ -3702,7 +3702,7 @@ export default class TeamPage extends Vue {
   width: 100%;
   max-width: 480px;
   /* 작은 화면에서 위가 잘리고 스크롤이 안 되던 것 수정(2026-12-04) */
-  max-height: 85vh;
+  max-height: calc(var(--vh, 1vh) * 85);
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -3854,7 +3854,7 @@ export default class TeamPage extends Vue {
   max-width: 480px;
   background: #fff;
   border-radius: 20px 20px 0 0;
-  max-height: 90vh;
+  max-height: calc(var(--vh, 1vh) * 90);
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;

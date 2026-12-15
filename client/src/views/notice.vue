@@ -287,7 +287,7 @@ export default class NoticePage extends Vue {
 
 .detail-sheet {
   width: 100%;
-  max-height: 80vh;
+  max-height: calc(var(--vh, 1vh) * 80);
   background: #fff;
   border-radius: 24px 24px 0 0;
   padding: 12px 24px 40px;

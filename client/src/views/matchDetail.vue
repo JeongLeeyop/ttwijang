@@ -2218,7 +2218,7 @@ export default class MatchDetail extends Vue {
 }
 
 .match-detail-page {
-  min-height: 100vh;
+  min-height: calc(var(--vh, 1vh) * 100);
   background: #f5f5f7;
   padding-bottom: calc(80px + var(--sab));
 }
@@ -2229,7 +2229,7 @@ export default class MatchDetail extends Vue {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 60vh;
+  min-height: calc(var(--vh, 1vh) * 60);
   color: #999;
   font-size: 18px;
 }

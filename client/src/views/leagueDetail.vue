@@ -266,7 +266,7 @@ export default class extends Vue {
   font-size: 19px;
   color: #333;
   text-align: left;
-  max-height: calc(100vh - 220px);
+  max-height: calc(calc(var(--vh, 1vh) * 100) - 220px);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }

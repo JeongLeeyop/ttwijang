@@ -582,7 +582,7 @@ export default class TeamDashboardView extends Vue {
 
 .viz-sheet {
   width: 100%;
-  max-height: 85vh;
+  max-height: calc(var(--vh, 1vh) * 85);
   background: #fff;
   border-radius: 24px 24px 0 0;
   padding: 12px 24px 40px;

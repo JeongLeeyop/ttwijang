@@ -6,20 +6,42 @@
   <meta name="viewport" content="width=480,user-scalable=no">
   <!--
     폰에서 처음 열 때 화면이 PC처럼 좁고 길쭉하게(가운데 480px 칼럼) 보이던 문제(2026-12-15).
-    initial-scale 없이 width=480만 주면 일부 브라우저·인앱 브라우저가 첫 로딩에 배율을 맞추지 않고,
-    로그인처럼 페이지를 다시 열어야 맞춰졌다. 폰(화면 폭 < 480)이면 배율을 직접 계산해 넣는다. PC·태블릿은 그대로.
+    1) 폰(화면 폭 < 480)이면 viewport 배율을 직접 계산해 넣는다.
+    2) 안드로이드 크롬 '데스크톱 사이트' 모드는 viewport 태그를 무시하고 PC처럼 980px 폭으로 그린다.
+       터치되는 폰인데 그려지는 폭이 480보다 훨씬 넓으면 html을 그 폭만큼 확대(zoom)하고,
+       확대된 만큼 화면 높이 단위(--vh, CSS의 vh 대신 쓰는 값)를 줄여 높이가 두 배로 늘어나지 않게 한다.
+    PC·태블릿은 그대로.
   -->
   <script>
     (function () {
+      var W = 480;
+      var root = document.documentElement;
+      var sw = Math.min(window.screen.width, window.screen.height);
+      var isPhone = sw > 0 && sw < 600 && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
       try {
-        var W = 480;
         var meta = document.querySelector('meta[name="viewport"]');
-        var sw = Math.min(window.screen.width, window.screen.height);
-        if (!meta || !sw || sw >= W) return;
-        var scale = Math.round((sw / W) * 10000) / 10000;
-        meta.setAttribute('content', 'width=' + W + ',initial-scale=' + scale
-          + ',minimum-scale=' + scale + ',maximum-scale=' + scale + ',user-scalable=no');
+        if (meta && sw > 0 && sw < W) {
+          var scale = Math.round((sw / W) * 10000) / 10000;
+          meta.setAttribute('content', 'width=' + W + ',initial-scale=' + scale
+            + ',minimum-scale=' + scale + ',maximum-scale=' + scale + ',user-scalable=no');
+        }
       } catch (e) { /* 실패해도 기존 width=480 그대로 */ }
+      function fitDesktopMode() {
+        try {
+          var lw = window.innerWidth;
+          if (isPhone && lw > W * 1.2) {
+            var z = lw / W;
+            root.style.zoom = z;
+            root.style.setProperty('--vh', (window.innerHeight / z / 100) + 'px');
+          } else if (root.style.zoom) {
+            root.style.zoom = '';
+            root.style.removeProperty('--vh');
+          }
+        } catch (e) { /* 무시 */ }
+      }
+      fitDesktopMode();
+      window.addEventListener('resize', fitDesktopMode);
+      window.addEventListener('orientationchange', fitDesktopMode);
     })();
   </script>
   <meta http-equiv="X-UA-Compatible" content="IE=edge">

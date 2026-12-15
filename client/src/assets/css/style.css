@@ -11,8 +11,8 @@
 /* Main Container */
 .main {
   position: relative;
-  min-height: 100vh;
-  max-height: 100vh;
+  min-height: calc(var(--vh, 1vh) * 100);
+  max-height: calc(var(--vh, 1vh) * 100);
   max-width: 480px;
   margin: 0 auto;
   background: #061da1;
@@ -2052,7 +2052,7 @@
 /* Auth Layout Container */
 .auth-layout .content {
   min-height: auto;
-  height: calc(100vh - 73px);
+  height: calc(calc(var(--vh, 1vh) * 100) - 73px);
   background-color: #ffffff;
   display: flex;
   flex-direction: column;
@@ -2106,7 +2106,7 @@
 
 /* Register Page - allow vertical scroll */
 .auth-layout .content.register-page {
-  height: calc(100vh - 73px);
+  height: calc(calc(var(--vh, 1vh) * 100) - 73px);
   overflow: auto;
   padding-bottom: 40px;
   -webkit-overflow-scrolling: touch;
@@ -2114,7 +2114,7 @@
 
 /* Auth Layout - prevent body scroll */
 .auth-layout {
-  height: 100vh;
+  height: calc(var(--vh, 1vh) * 100);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -2559,7 +2559,7 @@
   margin-top: 73px;
   padding-bottom: calc(120px + var(--sab));
   background: #0a24a0;
-  min-height: 100vh;
+  min-height: calc(var(--vh, 1vh) * 100);
 }
 
 /* Profile Section */
@@ -3143,8 +3143,8 @@
 
 .create-team-page {
   position: relative;
-  min-height: 100vh;
-  max-height: 100vh;
+  min-height: calc(var(--vh, 1vh) * 100);
+  max-height: calc(var(--vh, 1vh) * 100);
   max-width: 480px;
   background: #ffffff;
   overflow-x: hidden;
@@ -3320,8 +3320,8 @@
 
 .upload-team-mark-page {
   position: relative;
-  min-height: 100vh;
-  max-height: 100vh;
+  min-height: calc(var(--vh, 1vh) * 100);
+  max-height: calc(var(--vh, 1vh) * 100);
   max-width: 480px;
   background: #ffffff;
   overflow-x: hidden;
@@ -3358,7 +3358,7 @@
 }
 
 .upload-team-mark-page .content {
-  min-height: 100vh;
+  min-height: calc(var(--vh, 1vh) * 100);
   background-color: #ffffff;
   display: flex;
   flex-direction: column;
@@ -3579,7 +3579,7 @@
 }
 
 .team-info-page .content {
-  min-height: 100vh;
+  min-height: calc(var(--vh, 1vh) * 100);
   background-color: #ffffff;
   display: flex;
   flex-direction: column;
@@ -3812,8 +3812,8 @@
 
 .team-location-page {
   position: relative;
-  min-height: 100vh;
-  max-height: 100vh;
+  min-height: calc(var(--vh, 1vh) * 100);
+  max-height: calc(var(--vh, 1vh) * 100);
   max-width: 480px;
   margin: 0 auto;
   background: #ffffff;
@@ -4125,7 +4125,7 @@
 
 .stadium-search-dialog .el-dialog__body {
   padding: 20px;
-  max-height: 60vh;
+  max-height: calc(var(--vh, 1vh) * 60);
   overflow-y: auto;
 }
 
@@ -4201,7 +4201,7 @@
   }
 
   .stadium-search-dialog .el-dialog__body {
-    max-height: 50vh;
+    max-height: calc(var(--vh, 1vh) * 50);
   }
 
   .stadium-search-dialog .stadium-item {

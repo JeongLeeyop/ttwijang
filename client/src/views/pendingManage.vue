@@ -429,7 +429,7 @@ export default class PendingManage extends Vue {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 60vh;
+  min-height: calc(var(--vh, 1vh) * 60);
   color: #999;
 }
 
@@ -444,7 +444,7 @@ export default class PendingManage extends Vue {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 60vh;
+  min-height: calc(var(--vh, 1vh) * 60);
   padding: 40px 20px;
   text-align: center;
 }

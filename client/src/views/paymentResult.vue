@@ -65,7 +65,7 @@ export default class PaymentResult extends Vue {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 60vh;
+  min-height: calc(var(--vh, 1vh) * 60);
   padding: 40px 20px;
 }
 
