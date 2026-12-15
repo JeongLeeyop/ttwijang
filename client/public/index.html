@@ -4,6 +4,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=480,user-scalable=no">
+  <!--
+    폰에서 처음 열 때 화면이 PC처럼 좁고 길쭉하게(가운데 480px 칼럼) 보이던 문제(2026-12-15).
+    initial-scale 없이 width=480만 주면 일부 브라우저·인앱 브라우저가 첫 로딩에 배율을 맞추지 않고,
+    로그인처럼 페이지를 다시 열어야 맞춰졌다. 폰(화면 폭 < 480)이면 배율을 직접 계산해 넣는다. PC·태블릿은 그대로.
+  -->
+  <script>
+    (function () {
+      try {
+        var W = 480;
+        var meta = document.querySelector('meta[name="viewport"]');
+        var sw = Math.min(window.screen.width, window.screen.height);
+        if (!meta || !sw || sw >= W) return;
+        var scale = Math.round((sw / W) * 10000) / 10000;
+        meta.setAttribute('content', 'width=' + W + ',initial-scale=' + scale
+          + ',minimum-scale=' + scale + ',maximum-scale=' + scale + ',user-scalable=no');
+      } catch (e) { /* 실패해도 기존 width=480 그대로 */ }
+    })();
+  </script>
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="HandheldFriendly" content="true">
   <meta name="format-detection" content="telephone=no">
