@@ -572,25 +572,35 @@ public class MatchService {
      */
     @Transactional
     public MatchDto.DetailResponse completeMatch(MatchDto.CompleteMatchRequest request, String userUid) {
-        FutsalMatch match = matchRepository.findByUid(request.getMatchUid())
+        // 취소(cancelMatch)와 같은 행 잠금 — 동시에 실행돼도 '취소 후 종료'로 상태가 꼬이지 않게(2026-12-15)
+        FutsalMatch match = matchRepository.findByUidForUpdate(request.getMatchUid())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 매치입니다."));
 
         Team hostTeam = teamRepository.findByUid(match.getHostTeamUid())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
 
         // 팀 운영자 또는 MANAGER — 상세 화면(isTeamOwner)이 MANAGER에게도 종료 버튼을 보여주는데 서버가 운영자만 받아 실패했다(2026-12-03)
-        boolean canComplete = hostTeam.getOwnerUid().equals(userUid)
-                || teamMemberRepository.findByTeamUidAndUserUid(hostTeam.getUid(), userUid)
-                        .map(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED
-                                && (m.getRole() == TeamMember.MemberRole.MANAGER || m.getRole() == TeamMember.MemberRole.OWNER))
-                        .orElse(false);
-        if (!canComplete) {
+        // + 스코어 입력을 위임받은 참석자(2026-12-15). 위임받은 사람은 경기 시작 후에만 종료할 수 있다(종료되면 정산 대상)
+        boolean isManager = isHostManager(hostTeam, userUid);
+        boolean isDelegate = !isManager && isActiveScoreDelegate(match, userUid);
+        if (!isManager && !isDelegate) {
             throw new IllegalArgumentException("경기 종료 권한이 없습니다.");
         }
 
         // 취소(참가비 환불 완료)된 매치를 완료로 되돌리면 상태가 꼬인다
         if (match.getStatus() == FutsalMatch.FutsalMatchStatus.CANCELLED) {
             throw new IllegalArgumentException("취소된 매치는 종료할 수 없습니다.");
+        }
+        if (isDelegate) {
+            LocalDateTime start = LocalDateTime.of(match.getMatchDate(),
+                    match.getMatchTime() != null ? match.getMatchTime() : java.time.LocalTime.MIN);
+            if (LocalDateTime.now().isBefore(start)) {
+                throw new IllegalArgumentException("경기가 시작된 뒤에 종료할 수 있습니다.");
+            }
+        }
+        if (request.getHomeScore() != null && (request.getHomeScore() < 0 || request.getHomeScore() > 99)
+                || request.getAwayScore() != null && (request.getAwayScore() < 0 || request.getAwayScore() > 99)) {
+            throw new IllegalArgumentException("득점은 0~99 사이로 입력해주세요.");
         }
 
         // 상태 변경

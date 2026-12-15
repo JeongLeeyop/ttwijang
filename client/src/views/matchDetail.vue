@@ -1633,13 +1633,16 @@ export default class MatchDetail extends Vue {
   }
 
   /**
-   * 경기 끝 시각이 지났고, 현재 사용자가 팀 운영진이며, 아직 종료하지 않은 경우 경기종료 버튼 표시.
+   * 경기 끝 시각이 지났고, 현재 사용자가 팀 운영진(또는 스코어 입력을 위임받은 참석자)이며, 아직 종료하지 않은 경우 경기종료 버튼 표시.
    * 게스트 모집 화면에서도 연결된 매치를 종료할 수 있다(2026-12-11) — 예전엔 게스트 모집 화면에 버튼이 없어
    * 운영진이 매치 화면을 따로 찾아 들어가야 했다.
    */
   get showCompleteButton(): boolean {
     if (this.detailType === 'league') return false;
-    if (this.detailData?.isTeamOwner !== true || !this.isMatchTimeOver) return false;
+    // 운영진 또는 스코어 입력을 위임받은 참석자(canEditScore, 2026-12-15)
+    const canEnd = this.detailData?.isTeamOwner === true
+      || (this.detailType !== 'guest' && this.detailData?.canEditScore === true);
+    if (!canEnd || !this.isMatchTimeOver) return false;
     if (this.detailType === 'guest') {
       if (!this.detailData?.matchUid || !this.detailData?.matchStatus) return false;
       const matchStatus = this.detailData.matchStatus;

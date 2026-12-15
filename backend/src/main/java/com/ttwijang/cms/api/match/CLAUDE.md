@@ -67,14 +67,17 @@ FORMAT_MAX_PLAYERS = {
 ## 매치 종료 (`completeMatch`)
 
 - 호스트팀 운영자 또는 APPROVED MANAGER/OWNER 역할이 종료 가능(2026-12-03 — 예전엔 서버가 운영자만 받아 화면에 버튼이 보이는 MANAGER는 실패했다)
+- 스코어 입력을 위임받은 참석자도 종료 가능(경기 시작 후, 2026-12-15) — 아래 '스코어 입력 권한 위임' 참고
 - 일반 매치는 매너 평가 미지원(`MannerRatingService`가 거절) — 종료 시 매너 평가 알림도 없다
 
 ## 스코어 입력 권한 위임 (2026-12-15)
 
 - `FutsalMatch.scoreDelegateUid` — 주최 팀 운영진(`isHostManager`)이 경기마다 **팀 신청자(APPROVED MatchApplication) 중 1명**에게 맡긴다. 게스트(GuestApplication) 제외.
 - `PUT /api/match/{uid}/score-delegate` (빈 값이면 해제) — 새로 맡은 사람에게 "스코어 입력 권한을 받았습니다" 알림
-- `PUT /api/match/{uid}/score` — 운영진 또는 위임받은 사람. **경기 시작 후에만**, 취소된 경기 불가. **상태는 안 바꾼다** —
-  종료(정산 대상이 됨)는 여전히 운영진만 `completeMatch`. 화면의 종료 모달은 이미 입력된 스코어를 채워 둔다.
+- `PUT /api/match/{uid}/score` — 운영진 또는 위임받은 사람. **경기 시작 후에만**, 취소된 경기 불가. 상태는 안 바꾼다.
+- **위임받은 사람도 `completeMatch`로 경기종료 가능**(2026-12-15 사용자 결정) — 단 경기 시작 후에만(운영진은 기존대로 언제든).
+  종료되면 정산 대상이 된다. `completeMatch`는 이제 `findByUidForUpdate`로 잠가 `cancelMatch`와 직렬화하고, 점수 0~99만 받는다.
+  화면의 종료 버튼은 경기 끝 시각 이후 운영진 또는 `canEditScore`에게 보이고, 종료 모달은 이미 입력된 스코어를 채워 둔다.
 - 위임받은 사람이 신청을 취소하면 권한도 없다(매번 APPROVED 확인, 상세 응답의 `scoreDelegateUid`도 null).
 - 상세 응답: `scoreDelegateUid`·`scoreDelegateName`·`canEditScore`, 참여자 `guest` 여부. `isTeamOwner`는 이제 APPROVED 소속만.
 - 스코어 입력 알림 스케줄러는 위임받은 사람에게도 보낸다(단, 아래 TODO처럼 지금은 대상 매치가 없다).
