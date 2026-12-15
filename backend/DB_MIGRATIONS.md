@@ -464,3 +464,14 @@ QA 자동 점검 스크립트(`qa/e2e/t07_admin_write.py`)의 관리자 '리그 
 - 같은 날 13:35~13:51 관리자 화면에서 지워진 `[월드배] 목요일 제 1회 리그`·`[2026년] 제 2회 뛰장 리그`·리그 배너 3개·팀 광고 배너 3개는
   테스트가 아니라 수동 작업으로 보여 복구하지 않았다.
 - 스크립트는 '[QA]'가 든 표 한 줄을 정확히 하나 찾았을 때만 삭제하도록 고쳤다.
+
+## 2026-12-15 — 매치 스코어 입력 권한 위임 컬럼 추가 (실서버 적용 완료)
+
+주최 팀 운영진이 경기마다 참석자 1명(팀 신청자, 게스트 제외)에게 스코어 입력을 맡긴다(`FutsalMatch.scoreDelegateUid`).
+NULL이면 운영진만 입력. 위임받은 사람이 신청을 취소하면 권한도 사라진다(코드에서 매번 확인).
+
+```sql
+ALTER TABLE ttwijang.futsal_match
+  ADD COLUMN score_delegate_uid VARCHAR(36) NULL COMMENT '스코어 입력 위임받은 참석자 UID(게스트 제외)' AFTER away_score,
+  ALGORITHM=INSTANT;
+```

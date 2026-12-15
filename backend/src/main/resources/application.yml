@@ -131,12 +131,20 @@ inicis:
   billing-api-iv: "01pDyh8X1sV5pY=="
   billing-sign-key: "SXJid0d1YlNBS0FqV3ErNGM5TlA4Zz09"
   billing-hash-key: "AEC4225932B153E8CEE313598B3F8632"
+  # ── 지급대행(AML) — 팀 정산금 송금 (manual.inicis.com/iniweb/opmall_aml.html) ──
+  # api-key: 가맹점관리자 ▶ 상점정보 ▶ 계약정보 ▶ KEY 정보 ▶ 부가서비스 연동 KEY 정보 ▶ 지급대행 서비스 ▶ [조회]
+  #          (위 api-key/billing-api-key와 다른 값). 비어 있으면 지급 기능이 전부 비활성.
+  # mid    : 지급대행이 계약된 MID. 생략하면 일반결제 mid를 쓴다.
+  # 서버 → apiwi.inicis.com(118.129.210.143, 183.109.71.186):443 OUTBOUND가 열려 있어야 함.
+  payout:
+    api-key: "714DDACD912B340C1A3C6DE8CC35354A8469D88B74046EAB0C458D33ED5A5A92"
+    # mid: MOI4147317
   # ── 정기결제 테스트 모드 ──
   # 이니시스 안내(2026-09): "테스트결제창으로도 심사는 가능, 실결제는 심사완료 후 사용가능".
   # 카드심사가 끝나기 전에는 실계약 MID로 실제 결제를 태울 수 없으므로 심사 기간에는 true로 둔다.
   # 테스트 MID 거래는 실승인되지만 당일 자정에 자동 취소되므로 실제 청구로 남지 않는다.
   # ⚠️ 카드심사 완료되면 false로 바꿀 것 — 그것만 바꾸면 위 실계약 MID/키로 전환된다.
-  billing-test-mode: true
+  billing-test-mode: false
   # demo/테스트 정보.txt 의 "테스트 MID : INIBillTst (용도: 빌링(정기과금))" 항목 값
   billing-test-mid: INIBillTst
   billing-test-inilite-key: "b09LVzhuTGZVaEY1WmJoQnZzdXpRdz09"

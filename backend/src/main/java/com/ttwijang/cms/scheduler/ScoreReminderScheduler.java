@@ -45,6 +45,12 @@ public class ScoreReminderScheduler {
                 "MATCH",
                 "/match-detail/" + match.getUid()
             );
+            // 스코어 입력을 위임받은 참석자에게도(2026-12-15)
+            if (match.getScoreDelegateUid() != null) {
+                notificationService.createNotification(match.getScoreDelegateUid(), Notification.NotificationType.MATCH,
+                    "경기 스코어 입력 요청", "경기가 종료되었습니다. 위임받은 스코어를 입력해주세요.",
+                    match.getUid(), "MATCH", "/match-detail/" + match.getUid());
+            }
             match.setScoreReminderSent(true);
             futsalMatchRepository.save(match);
         }

@@ -145,6 +145,24 @@ public class MatchController {
         return ResponseEntity.ok(matchService.completeMatch(request, userDetails.getUser().getUid()));
     }
 
+    @Operation(summary = "스코어 입력 권한 위임 (주최 팀 운영진 전용, 참석자 중 1명·게스트 제외)", security = @SecurityRequirement(name = "bearerAuth"))
+    @PutMapping("/{uid}/score-delegate")
+    public ResponseEntity<MatchDto.DetailResponse> assignScoreDelegate(
+            @PathVariable String uid,
+            @RequestBody MatchDto.ScoreDelegateRequest request,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(matchService.assignScoreDelegate(uid, request.getDelegateUserUid(), userDetails.getUser().getUid()));
+    }
+
+    @Operation(summary = "스코어 입력·수정 (운영진 또는 위임받은 참석자, 경기 상태는 그대로)", security = @SecurityRequirement(name = "bearerAuth"))
+    @PutMapping("/{uid}/score")
+    public ResponseEntity<MatchDto.DetailResponse> updateScore(
+            @PathVariable String uid,
+            @Valid @RequestBody MatchDto.ScoreRequest request,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(matchService.updateScore(uid, request, userDetails.getUser().getUid()));
+    }
+
     @Operation(summary = "매치 수정 (팀 OWNER 전용)", security = @SecurityRequirement(name = "bearerAuth"))
     @PutMapping("/{uid}")
     public ResponseEntity<MatchDto.DetailResponse> updateMatch(

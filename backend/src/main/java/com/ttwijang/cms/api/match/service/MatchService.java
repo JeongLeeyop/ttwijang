@@ -1,6 +1,7 @@
 package com.ttwijang.cms.api.match.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -605,6 +606,93 @@ public class MatchService {
         return toDetailResponse(match, userUid);
     }
 
+    /** 주최 팀 운영자 또는 APPROVED MANAGER/OWNER */
+    private boolean isHostManager(Team hostTeam, String userUid) {
+        if (hostTeam == null || userUid == null) return false;
+        if (userUid.equals(hostTeam.getOwnerUid())) return true;
+        return teamMemberRepository.findByTeamUidAndUserUid(hostTeam.getUid(), userUid)
+                .map(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED
+                        && (m.getRole() == TeamMember.MemberRole.MANAGER || m.getRole() == TeamMember.MemberRole.OWNER))
+                .orElse(false);
+    }
+
+    /** 이 매치에 팀 신청자(APPROVED)로 참석하는가 — 게스트(GuestApplication)는 해당 없음 */
+    private boolean isApprovedAttendee(String matchUid, String userUid) {
+        if (userUid == null) return false;
+        return matchApplicationRepository.findByMatchUidAndStatus(matchUid, MatchApplication.ApplicationStatus.APPROVED)
+                .stream().anyMatch(a -> userUid.equals(a.getApplicantUserUid()));
+    }
+
+    /** 위임받은 사람이 지금도 참석자일 때만 위임이 유효하다(신청 취소하면 권한도 없어짐) */
+    private boolean isActiveScoreDelegate(FutsalMatch match, String userUid) {
+        return userUid != null && userUid.equals(match.getScoreDelegateUid())
+                && isApprovedAttendee(match.getUid(), userUid);
+    }
+
+    /**
+     * 스코어 입력 권한 위임(2026-12-15) — 주최 팀 운영진이 경기마다 참석자 1명에게 맡긴다. 게스트 제외.
+     * delegateUserUid가 비어 있으면 위임 해제. 새로 위임받은 사람에게 알림.
+     */
+    @Transactional
+    public MatchDto.DetailResponse assignScoreDelegate(String matchUid, String delegateUserUid, String userUid) {
+        FutsalMatch match = matchRepository.findByUidForUpdate(matchUid)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 매치입니다."));
+        Team hostTeam = teamRepository.findByUid(match.getHostTeamUid())
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
+        if (!isHostManager(hostTeam, userUid)) {
+            throw new IllegalArgumentException("스코어 입력 권한을 위임할 권한이 없습니다.");
+        }
+        if (match.getStatus() == FutsalMatch.FutsalMatchStatus.CANCELLED) {
+            throw new IllegalArgumentException("취소된 매치입니다.");
+        }
+
+        String target = (delegateUserUid == null || delegateUserUid.isBlank()) ? null : delegateUserUid.trim();
+        if (target != null && !isApprovedAttendee(matchUid, target)) {
+            throw new IllegalArgumentException("이 경기 참석자에게만 위임할 수 있습니다. (게스트 제외)");
+        }
+        String previous = match.getScoreDelegateUid();
+        match.setScoreDelegateUid(target);
+        match = matchRepository.save(match);
+
+        if (target != null && !target.equals(previous)) {
+            String matchInfo = match.getMatchDate() + " " + (match.getStadiumName() != null ? match.getStadiumName() : "");
+            notificationService.createNotification(
+                    target,
+                    Notification.NotificationType.MATCH,
+                    "스코어 입력 권한을 받았습니다",
+                    hostTeam.getName() + " " + matchInfo.trim() + " 경기의 스코어 입력을 맡게 되었습니다. 경기가 끝나면 스코어를 입력해주세요.",
+                    matchUid, "MATCH", "/match-detail/" + matchUid);
+        }
+        return toDetailResponse(match, userUid);
+    }
+
+    /**
+     * 스코어 입력·수정(2026-12-15) — 운영진 또는 위임받은 참석자. 경기 시작 후에만, 경기 상태(종료 여부)는 바꾸지 않는다.
+     * 종료(정산 대상이 됨)는 여전히 운영진만 '경기종료'로 한다.
+     */
+    @Transactional
+    public MatchDto.DetailResponse updateScore(String matchUid, MatchDto.ScoreRequest request, String userUid) {
+        FutsalMatch match = matchRepository.findByUidForUpdate(matchUid)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 매치입니다."));
+        Team hostTeam = teamRepository.findByUid(match.getHostTeamUid())
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
+        if (!isHostManager(hostTeam, userUid) && !isActiveScoreDelegate(match, userUid)) {
+            throw new IllegalArgumentException("스코어 입력 권한이 없습니다.");
+        }
+        if (match.getStatus() == FutsalMatch.FutsalMatchStatus.CANCELLED) {
+            throw new IllegalArgumentException("취소된 매치입니다.");
+        }
+        LocalDateTime start = LocalDateTime.of(match.getMatchDate(),
+                match.getMatchTime() != null ? match.getMatchTime() : java.time.LocalTime.MIN);
+        if (LocalDateTime.now().isBefore(start)) {
+            throw new IllegalArgumentException("경기가 시작된 뒤에 스코어를 입력할 수 있습니다.");
+        }
+        match.setHomeScore(request.getHomeScore());
+        match.setAwayScore(request.getAwayScore());
+        match = matchRepository.save(match);
+        return toDetailResponse(match, userUid);
+    }
+
     /**
      * 내 매치 신청 내역 조회
      */
@@ -657,6 +745,7 @@ public class MatchService {
                             .name(user != null ? user.getActualName() : "알 수 없음")
                             .teamName(applicantTeam != null ? applicantTeam.getName() : "")
                             .profileImageUrl(user != null ? user.getProfileImageUrl() : null)
+                            .guest(false)
                             .build();
                 })
                 .collect(Collectors.toList()));
@@ -673,23 +762,22 @@ public class MatchService {
                                 .name(gUser != null ? gUser.getActualName() : "알 수 없음")
                                 .teamName("게스트")
                                 .profileImageUrl(gUser != null ? gUser.getProfileImageUrl() : null)
+                                .guest(true)
                                 .build());
                     });
                 });
 
         // 현재 사용자가 팀 운영자 또는 매니저인지 확인
-        boolean isTeamOwner = false;
-        if (currentUserUid != null && hostTeam != null) {
-            if (hostTeam.getOwnerUid().equals(currentUserUid)) {
-                isTeamOwner = true;
-            } else {
-                // MANAGER 역할도 경기 종료 등 관리 권한 부여
-                isTeamOwner = teamMemberRepository.findByTeamUidAndUserUid(hostTeam.getUid(), currentUserUid)
-                        .map(member -> member.getRole() == TeamMember.MemberRole.MANAGER
-                                || member.getRole() == TeamMember.MemberRole.OWNER)
-                        .orElse(false);
-            }
-        }
+        // MANAGER 역할도 경기 종료 등 관리 권한 부여 — 서버 권한 확인과 같게 APPROVED 소속만(2026-12-15)
+        boolean isTeamOwner = isHostManager(hostTeam, currentUserUid);
+
+        // 스코어 입력 위임 — 위임받은 사람이 신청을 취소했으면 없는 것으로 본다
+        final String delegateUid = match.getScoreDelegateUid();
+        boolean delegateActive = delegateUid != null
+                && applications.stream().anyMatch(a -> delegateUid.equals(a.getApplicantUserUid()));
+        String delegateName = delegateActive
+                ? participants.stream().filter(p -> delegateUid.equals(p.getUid())).map(MatchDto.ParticipantInfo::getName).findFirst().orElse(null)
+                : null;
 
         return MatchDto.DetailResponse.builder()
                 .uid(match.getUid())
@@ -724,6 +812,9 @@ public class MatchService {
                 .genderType(hostTeam != null ? hostTeam.getGenderType() : null)
                 .ageGroups(hostTeam != null ? hostTeam.getAgeGroups() : null)
                 .leagueRanking(resolveLeagueRanking(match.getHostTeamUid()))
+                .scoreDelegateUid(delegateActive ? match.getScoreDelegateUid() : null)
+                .scoreDelegateName(delegateName)
+                .canEditScore(isTeamOwner || (delegateActive && match.getScoreDelegateUid().equals(currentUserUid)))
                 .build();
     }
 

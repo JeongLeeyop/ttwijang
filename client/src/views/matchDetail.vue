@@ -494,6 +494,60 @@
         </div>
       </div>
 
+      <!-- =============== 경기 스코어 · 입력 위임 (친선·자체 매치, 2026-12-15) =============== -->
+      <div
+        v-if="showScoreSection"
+        class="section-block score-section"
+      >
+        <h3 class="section-title">경기 스코어</h3>
+        <div class="score-section-row">
+          <span class="score-section-label">현재 스코어</span>
+          <b class="score-section-value">{{ homeScore !== null && awayScore !== null ? `${homeScore} : ${awayScore}` : '미입력' }}</b>
+        </div>
+        <div class="score-section-row">
+          <span class="score-section-label">입력 담당</span>
+          <b class="score-section-value">{{ detailData && detailData.scoreDelegateName ? `${detailData.scoreDelegateName} (위임)` : '팀 운영진' }}</b>
+        </div>
+        <div
+          v-if="detailData && detailData.isTeamOwner"
+          class="score-delegate-picker"
+        >
+          <el-select
+            :value="detailData.scoreDelegateUid || ''"
+            placeholder="스코어 입력을 맡길 참석자 선택"
+            clearable
+            :disabled="isAssigningDelegate || delegateCandidates.length === 0"
+            @change="onDelegateChange"
+          >
+            <el-option
+              v-for="p in delegateCandidates"
+              :key="p.uid"
+              :label="p.name"
+              :value="p.uid"
+            />
+          </el-select>
+          <p class="score-section-hint">
+            {{ delegateCandidates.length === 0
+              ? '참석자가 생기면 스코어 입력을 맡길 수 있습니다. (게스트 제외)'
+              : '이 경기 참석자 한 명에게 스코어 입력을 맡깁니다. 게스트는 맡길 수 없습니다.' }}
+          </p>
+        </div>
+        <el-button
+          v-if="detailData && detailData.canEditScore && isMatchStarted"
+          type="primary"
+          class="score-section-btn"
+          @click="openScoreModal"
+        >
+          {{ homeScore !== null && awayScore !== null ? '스코어 수정' : '스코어 입력' }}
+        </el-button>
+        <p
+          v-else-if="detailData && detailData.canEditScore"
+          class="score-section-hint"
+        >
+          경기가 시작된 뒤 스코어를 입력할 수 있습니다.
+        </p>
+      </div>
+
       <!-- 참여자 연락처 (팀 운영진 전용) -->
       <el-dialog
         :visible.sync="contactVisible"
@@ -767,7 +821,7 @@
         top="10vh"
       >
         <div class="result-modal">
-          <div class="result-modal-title">경기 결과를 입력해 주세요!</div>
+          <div class="result-modal-title">{{ resultModalMode === 'score' ? '스코어를 입력해 주세요!' : '경기 결과를 입력해 주세요!' }}</div>
           <div class="result-modal-versus">
             <div class="result-team">
               <img :src="homeTeamLogo | thumb" :alt="homeTeamName" class="result-team-logo">
@@ -955,9 +1009,9 @@
             type="primary"
             class="result-submit-btn"
             :loading="isSubmittingResult"
-            @click="submitMatchResult"
+            @click="resultModalMode === 'score' ? submitScoreOnly() : submitMatchResult()"
           >
-            경기결과 입력하기
+            {{ resultModalMode === 'score' ? '스코어 저장' : '경기결과 입력하기' }}
           </el-button>
         </div>
       </el-dialog>
@@ -1011,6 +1065,7 @@ import {
 } from 'vue-property-decorator';
 import {
   getMatchDetail, applyToMatch, completeMatch, rateTeamManner, getMatchConfig,
+  assignScoreDelegate, updateMatchScore,
 } from '@/api/match';
 import { getGuestRecruitmentDetail, applyAsGuest, cancelMyGuestApplication } from '@/api/guest';
 import { getParticipantContact, ParticipantContact, ParticipantContextType } from '@/api/participant';
@@ -1055,6 +1110,11 @@ export default class MatchDetail extends Vue {
   private isApplying = false
 
   private showResultModal = false
+
+  /** 결과 입력창 용도 — complete: 경기종료+결과(운영진), score: 스코어만 저장(운영진·위임받은 참석자) */
+  private resultModalMode: 'complete' | 'score' = 'complete'
+
+  private isAssigningDelegate = false
 
   private showMannerModal = false
 
@@ -1168,6 +1228,28 @@ export default class MatchDetail extends Vue {
   }
 
   /** 경기 끝 시각(시작 + 소요 시간)이 지났는가 */
+  /** 경기 시작 시각이 지났는가 — 스코어 입력은 시작 후에만(서버도 같은 기준) */
+  get isMatchStarted(): boolean {
+    const d = this.detailData;
+    if (!d?.matchDate) return false;
+    const [y, m, day] = String(d.matchDate).slice(0, 10).split('-').map(Number);
+    const [hh, mm] = String(d.matchTime || '00:00').split(':').map(Number);
+    return new Date(y, m - 1, day, hh || 0, mm || 0).getTime() <= Date.now();
+  }
+
+  /** 친선·자체 매치의 스코어 칸 — 취소된 경기는 숨김 */
+  get showScoreSection(): boolean {
+    if (this.detailType !== 'friendly' && this.detailType !== 'free') return false;
+    const d = this.detailData;
+    if (!d || d.status === 'CANCELLED') return false;
+    return d.isTeamOwner === true || d.canEditScore === true || (this.homeScore !== null && this.awayScore !== null);
+  }
+
+  /** 스코어 입력을 맡길 수 있는 사람 — 이 경기 참석자 중 게스트가 아닌 사람 */
+  get delegateCandidates(): any[] {
+    return (this.detailData?.participants || []).filter((p: any) => p.uid && p.guest !== true);
+  }
+
   get isMatchTimeOver(): boolean {
     const d = this.detailData;
     return isMatchEnded(d?.matchDate, d?.matchTime, d?.durationHours);
@@ -1969,9 +2051,48 @@ export default class MatchDetail extends Vue {
   }
 
   private openCompleteModal(): void {
-    this.inputHomeScore = 0;
-    this.inputAwayScore = 0;
+    // 위임받은 참석자가 먼저 입력한 스코어가 있으면 그대로 채워 둔다
+    this.inputHomeScore = this.homeScore ?? 0;
+    this.inputAwayScore = this.awayScore ?? 0;
+    this.resultModalMode = 'complete';
     this.showResultModal = true;
+  }
+
+  private openScoreModal(): void {
+    this.inputHomeScore = this.homeScore ?? 0;
+    this.inputAwayScore = this.awayScore ?? 0;
+    this.resultModalMode = 'score';
+    this.showResultModal = true;
+  }
+
+  private async submitScoreOnly(): Promise<void> {
+    if (this.isSubmittingResult) return;
+    this.isSubmittingResult = true;
+    try {
+      await updateMatchScore(this.matchUid, { homeScore: this.inputHomeScore, awayScore: this.inputAwayScore });
+      this.$message.success('스코어가 저장되었습니다.');
+      this.showResultModal = false;
+      await this.loadDetail();
+    } catch (err: any) {
+      this.$message.error(err?.response?.data?.message || '스코어 저장에 실패했습니다.');
+    } finally {
+      this.isSubmittingResult = false;
+    }
+  }
+
+  private async onDelegateChange(value: string): Promise<void> {
+    if (this.isAssigningDelegate) return;
+    this.isAssigningDelegate = true;
+    try {
+      await assignScoreDelegate(this.matchUid, value || null);
+      const picked = this.delegateCandidates.find((p: any) => p.uid === value);
+      this.$message.success(picked ? `${picked.name}님에게 스코어 입력을 맡겼습니다. 알림을 보냈어요.` : '스코어 입력 위임을 해제했습니다.');
+    } catch (err: any) {
+      this.$message.error(err?.response?.data?.message || '스코어 입력 위임에 실패했습니다.');
+    } finally {
+      this.isAssigningDelegate = false;
+      await this.loadDetail();
+    }
   }
 
   private async submitMatchResult(): Promise<void> {
@@ -2049,6 +2170,48 @@ export default class MatchDetail extends Vue {
 </script>
 
 <style scoped>
+/* 경기 스코어 · 입력 위임 (2026-12-15) */
+.score-section-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 16px;
+}
+
+.score-section-label {
+  color: #666;
+}
+
+.score-section-value {
+  color: #111;
+  font-weight: 700;
+}
+
+.score-delegate-picker {
+  margin-top: 10px;
+}
+
+.score-delegate-picker .el-select {
+  width: 100%;
+}
+
+.score-section-hint {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: #888;
+  line-height: 1.5;
+}
+
+.score-section-btn {
+  width: 100%;
+  margin-top: 12px;
+  height: 46px;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 10px;
+}
+
 /* 상세페이지 본문 기본 굵기 — 굵기를 따로 주지 않은 글자도 한 단계 굵게(2026-12, 플랩 참고) */
 .match-detail-page {
   font-weight: 500;
