@@ -33,10 +33,14 @@ export const saveFcmToken = (token: string) => request({
 /**
  * FCM 푸시 토큰 삭제 (로그아웃 시)
  */
-export const deleteFcmToken = (token: string) => request({
+export const deleteFcmToken = (token: string, accessToken?: string | null) => request({
   url: `${PATH}/fcm-token`,
   method: 'delete',
   params: { token },
+  // 로그아웃은 이 요청 직후 저장된 로그인 토큰을 지운다. 인터셉터는 요청이 실제로 나갈 때 토큰을 읽어서
+  // 그때는 이미 비어 있었다 → 서버가 사용자를 몰라 404, 기기 토큰이 남아 로그아웃한 폰에 푸시가 계속 갔다(2026-12-24).
+  // 호출 시점의 토큰을 직접 실어 보낸다.
+  ...(accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {}),
 });
 
 /**

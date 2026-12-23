@@ -35,7 +35,9 @@ export function resendFcmTokenIfPending(): void {
 /** 로그아웃 시점에 호출 — 이 기기로는 더 이상 이 계정에 푸시가 가지 않도록 해제 */
 export function clearFcmTokenOnLogout(): void {
   if (lastSentFcmToken) {
-    deleteFcmToken(lastSentFcmToken).catch(() => {
+    // 로그인 토큰이 지워지기 전에 지금 값을 잡아 둔다(LogOut이 바로 다음 줄에서 지운다)
+    const accessToken = window.localStorage.getItem('jwttoken');
+    deleteFcmToken(lastSentFcmToken, accessToken).catch(() => {
       // 무시 — 로그아웃 흐름을 막지 않음
     });
   }
