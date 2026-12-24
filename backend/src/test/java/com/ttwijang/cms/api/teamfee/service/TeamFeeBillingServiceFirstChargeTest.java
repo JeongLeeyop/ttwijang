@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -22,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import com.ttwijang.cms.api.cash.service.CashService;
 import com.ttwijang.cms.api.notification.service.NotificationService;
@@ -62,6 +64,7 @@ class TeamFeeBillingServiceFirstChargeTest {
     @Mock private NotificationService notificationService;
     @Mock private TeamMembershipCompletionService membershipCompletionService;
     @Mock private FeatureFlags featureFlags;
+    @Mock private PlatformTransactionManager transactionManager;
 
     private TeamFeeBillingService service;
     private TeamFeeSubscription subscription;
@@ -70,7 +73,7 @@ class TeamFeeBillingServiceFirstChargeTest {
     void setUp() {
         service = new TeamFeeBillingService(inicisBillingClient, subscriptionRepository, paymentRepository,
                 teamRepository, teamMemberRepository, userRepository, cashService, notificationService,
-                membershipCompletionService, featureFlags);
+                membershipCompletionService, featureFlags, transactionManager);
 
         Team team = Team.builder().uid(TEAM_UID).name("테스트팀").monthlyFee(MONTHLY_FEE).build();
         TeamMember member = TeamMember.builder()
@@ -84,9 +87,16 @@ class TeamFeeBillingServiceFirstChargeTest {
                 .build();
 
         when(teamMemberRepository.findCurrentMembershipByUserUid(USER_UID)).thenReturn(Optional.of(member));
+        when(teamMemberRepository.findByTeamUidAndUserUidForUpdate(TEAM_UID, USER_UID)).thenReturn(Optional.of(member));
+        when(subscriptionRepository.findById("sub-1")).thenReturn(Optional.of(subscription));
         when(subscriptionRepository.findTopByTeamUidAndUserUidOrderByCreatedDateDesc(TEAM_UID, USER_UID))
                 .thenReturn(Optional.of(subscription));
         when(userRepository.findById(USER_UID)).thenReturn(Optional.empty());
+    }
+
+    private void markPaidThisPeriod(boolean paid) {
+        when(paymentRepository.existsByTeamUidAndUserUidAndPeriodAndStatus(
+                TEAM_UID, USER_UID, currentPeriod(), TeamFeePayment.PaymentStatus.PAID)).thenReturn(paid);
     }
 
     private String currentPeriod() {
@@ -96,10 +106,7 @@ class TeamFeeBillingServiceFirstChargeTest {
     @Test
     @DisplayName("이번 달 결제가 이미 있으면 이니시스에 다시 청구하지 않는다")
     void doesNotChargeTwiceWhenAlreadyPaid() {
-        when(paymentRepository.findBySubscriptionUidAndPeriod("sub-1", currentPeriod()))
-                .thenReturn(Optional.of(TeamFeePayment.builder()
-                        .subscriptionUid("sub-1").period(currentPeriod())
-                        .status(TeamFeePayment.PaymentStatus.PAID).build()));
+        markPaidThisPeriod(true);
 
         TeamFeeDto.BillingReturnResult result = service.chargeFirstMonth(USER_UID);
 
@@ -116,15 +123,11 @@ class TeamFeeBillingServiceFirstChargeTest {
                 .thenReturn("tid-1");
 
         // 1회차: 결제 이력 없음 → 청구가 나가고, 그 결과로 PAID 이력이 생긴다
-        when(paymentRepository.findBySubscriptionUidAndPeriod("sub-1", currentPeriod()))
-                .thenReturn(Optional.empty());
+        markPaidThisPeriod(false);
         assertThat(service.chargeFirstMonth(USER_UID).isSuccess()).isTrue();
 
         // 2~3회차: 새로고침 — 이미 PAID 이력이 있는 상태
-        when(paymentRepository.findBySubscriptionUidAndPeriod("sub-1", currentPeriod()))
-                .thenReturn(Optional.of(TeamFeePayment.builder()
-                        .subscriptionUid("sub-1").period(currentPeriod())
-                        .status(TeamFeePayment.PaymentStatus.PAID).build()));
+        markPaidThisPeriod(true);
         service.chargeFirstMonth(USER_UID);
         service.chargeFirstMonth(USER_UID);
 
@@ -135,12 +138,11 @@ class TeamFeeBillingServiceFirstChargeTest {
     @Test
     @DisplayName("실패 후 재시도해도 같은 달 결제 이력 row를 새로 만들지 않는다")
     void reusesPaymentRowOnRetryWithinSamePeriod() {
-        // findBySubscriptionUidAndPeriod가 단건(Optional) 조회라, 같은 달에 row가 둘 생기면
-        // 그 다음 조회부터 전부 터진다. 실패 후 재시도가 가능해졌으므로 반드시 갱신이어야 함.
+        // 같은 달 결제 이력은 구독당 1건이어야 한다. 실패 후 재시도가 가능하므로 새 row가 아니라 갱신이어야 함.
         TeamFeePayment existingFailure = TeamFeePayment.builder()
                 .subscriptionUid("sub-1").period(currentPeriod())
                 .status(TeamFeePayment.PaymentStatus.FAILED).failReason("카드 한도 초과").build();
-        when(paymentRepository.findBySubscriptionUidAndPeriod("sub-1", currentPeriod()))
+        when(paymentRepository.findFirstBySubscriptionUidAndPeriodOrderByCreatedDateDesc("sub-1", currentPeriod()))
                 .thenReturn(Optional.of(existingFailure));
         when(inicisBillingClient.chargeBillingKey(anyString(), anyString(), anyInt(), any(), any(), any(), any()))
                 .thenReturn("tid-1");
@@ -157,8 +159,6 @@ class TeamFeeBillingServiceFirstChargeTest {
     @Test
     @DisplayName("청구 실패 시 구독은 PENDING으로 남아 재시도할 수 있어야 한다")
     void keepsPendingOnFailureSoUserCanRetry() {
-        when(paymentRepository.findBySubscriptionUidAndPeriod("sub-1", currentPeriod()))
-                .thenReturn(Optional.empty());
         when(inicisBillingClient.chargeBillingKey(anyString(), anyString(), anyInt(), any(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("카드 한도 초과"));
 
@@ -166,5 +166,52 @@ class TeamFeeBillingServiceFirstChargeTest {
 
         assertThat(result.isSuccess()).isFalse();
         assertThat(subscription.getStatus()).isEqualTo(TeamFeeSubscription.SubscriptionStatus.PENDING);
+    }
+
+    @Test
+    @DisplayName("결제 전에 회원 row를 잠근다 — 동시 요청이 둘 다 '미납'을 보고 이중 청구하지 않도록")
+    void locksMemberBeforeCharging() {
+        when(inicisBillingClient.chargeBillingKey(anyString(), anyString(), anyInt(), any(), any(), any(), any()))
+                .thenReturn("tid-1");
+
+        service.chargeFirstMonth(USER_UID);
+
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(teamMemberRepository, paymentRepository);
+        order.verify(teamMemberRepository).findByTeamUidAndUserUidForUpdate(TEAM_UID, USER_UID);
+        order.verify(paymentRepository).existsByTeamUidAndUserUidAndPeriodAndStatus(
+                TEAM_UID, USER_UID, currentPeriod(), TeamFeePayment.PaymentStatus.PAID);
+    }
+
+    @Test
+    @DisplayName("해지 후 같은 달에 재등록해도(구독이 달라도) 이번 달 회비를 다시 청구하지 않는다")
+    void doesNotChargeAgainAfterResubscribeInSameMonth() {
+        // 새 구독(sub-1)에는 이력이 없지만, 같은 팀·회원으로 이번 달 PAID가 이미 있음(이전 구독)
+        when(paymentRepository.findFirstBySubscriptionUidAndPeriodOrderByCreatedDateDesc("sub-1", currentPeriod()))
+                .thenReturn(Optional.empty());
+        markPaidThisPeriod(true);
+
+        TeamFeeDto.BillingReturnResult result = service.chargeFirstMonth(USER_UID);
+
+        assertThat(result.isSuccess()).isTrue();
+        verify(inicisBillingClient, never())
+                .chargeBillingKey(anyString(), anyString(), anyInt(), any(), any(), any(), any());
+        assertThat(subscription.getStatus()).isEqualTo(TeamFeeSubscription.SubscriptionStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("승인 후 사용내역 기록이 실패해도 결제는 PAID로 남는다 — FAILED로 남기면 재시도 시 또 청구됨")
+    void keepsPaidWhenCashHistoryRecordingFails() {
+        when(inicisBillingClient.chargeBillingKey(anyString(), anyString(), anyInt(), any(), any(), any(), any()))
+                .thenReturn("tid-1");
+        doThrow(new RuntimeException("DB 오류")).when(cashService)
+                .recordTeamFeePayment(anyString(), anyInt(), any(), anyString(), anyString(), any(), any());
+
+        TeamFeeDto.BillingReturnResult result = service.chargeFirstMonth(USER_UID);
+
+        assertThat(result.isSuccess()).isTrue();
+        ArgumentCaptor<TeamFeePayment> saved = ArgumentCaptor.forClass(TeamFeePayment.class);
+        verify(paymentRepository).save(saved.capture());
+        assertThat(saved.getValue().getStatus()).isEqualTo(TeamFeePayment.PaymentStatus.PAID);
+        assertThat(saved.getValue().getTossPaymentKey()).isEqualTo("tid-1");
     }
 }

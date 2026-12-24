@@ -1,10 +1,23 @@
 <template>
   <div id="app">
-    <router-view/>
+    <!-- PC 접속 차단(2026-12-24) — 폰 브라우저·앱 웹뷰만. 정책 페이지는 예외(utils/deviceGuard.ts) -->
+    <PcBlockNotice v-if="pcBlocked" />
+    <router-view v-else />
   </div>
 </template>
 
-<script></script>
+<script lang="ts">
+import { Component, Vue } from 'vue-property-decorator';
+import PcBlockNotice from '@/components/common/PcBlockNotice.vue';
+import { isPcBlocked } from '@/utils/deviceGuard';
+
+@Component({ components: { PcBlockNotice } })
+export default class App extends Vue {
+  get pcBlocked(): boolean {
+    return isPcBlocked(this.$route.path);
+  }
+}
+</script>
 
 <style>
 @import url("~@/assets/css/default.css");

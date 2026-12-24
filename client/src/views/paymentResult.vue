@@ -65,7 +65,7 @@ export default class PaymentResult extends Vue {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 60vh;
+  min-height: calc(var(--vh, 1vh) * 60);
   padding: 40px 20px;
 }
 
@@ -89,14 +89,14 @@ export default class PaymentResult extends Vue {
 }
 
 .result-title {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 700;
   margin-bottom: 12px;
   color: #1a1a1a;
 }
 
 .result-amount {
-  font-size: 18px;
+  font-size: 20px;
   color: #444;
   margin-bottom: 32px;
 }
@@ -106,7 +106,7 @@ export default class PaymentResult extends Vue {
 }
 
 .result-message {
-  font-size: 14px;
+  font-size: 17px;
   color: #666;
   margin-bottom: 32px;
   word-break: break-all;
@@ -125,7 +125,7 @@ export default class PaymentResult extends Vue {
   color: #fff;
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -137,7 +137,7 @@ export default class PaymentResult extends Vue {
   color: #444;
   border: none;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 19px;
   cursor: pointer;
 }
 </style>

@@ -118,6 +118,15 @@ public class CashDto {
         @Schema(description = "관련 타입 (MATCH, GUEST, CHARGE_REFUND, TEAM_FEE 등)")
         private String referenceType;
 
+        // 실패한 거래(예: 월 회비 자동결제 실패)도 기록으로 남기므로, 화면에서 성공 건과
+        // 구분해 보여주려면 이 값이 필요함. 없으면 결제되지 않은 금액이 그대로 표시돼 오해를 준다.
+        @Schema(description = "거래 상태 (PENDING, COMPLETED, FAILED, CANCELLED)")
+        private CashTransaction.TransactionStatus status;
+
+        // 환불 화면이 "환불 가능한 충전 건"을 직접 판단하지 않도록 서버 규칙(CashService.isRefundableCharge)을 그대로 내려준다
+        @Schema(description = "충전 환불 가능 여부 — 7일 이내 · 미환불 · 그 충전 건을 쓰지 않은 경우만 true")
+        private boolean refundable;
+
         @Schema(description = "금액")
         private Integer amount;
 
@@ -128,6 +137,49 @@ public class CashDto {
         private String description;
 
         @Schema(description = "거래 일시")
+        private LocalDateTime createdDate;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "관리자 캐시 소멸 내역")
+    public static class ExpiredLogResponse {
+        @Schema(description = "소멸 거래 UID (EXPIRE)")
+        private String uid;
+
+        @Schema(description = "사용자 UID")
+        private String userUid;
+
+        @Schema(description = "사용자 아이디")
+        private String userId;
+
+        @Schema(description = "사용자 이름")
+        private String userName;
+
+        @Schema(description = "소멸 사유 (EXPIRE: 유효기간 만료, WITHDRAW: 회원 탈퇴)")
+        private String reason;
+
+        @Schema(description = "소멸 금액")
+        private Integer amount;
+
+        @Schema(description = "소멸 후 잔액")
+        private Integer balanceAfter;
+
+        @Schema(description = "소멸된 원 충전/적립 건 UID")
+        private String lotUid;
+
+        @Schema(description = "원 충전/적립 유형 (CHARGE/EARN)")
+        private CashTransaction.TransactionType lotType;
+
+        @Schema(description = "원 충전/적립 일시")
+        private LocalDateTime lotCreatedDate;
+
+        @Schema(description = "소멸 기준일")
+        private LocalDateTime expireDate;
+
+        @Schema(description = "소멸 처리 일시")
         private LocalDateTime createdDate;
     }
 

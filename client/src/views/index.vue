@@ -19,7 +19,13 @@
           <p class="naver-msg">네이버 로그인</p>
         </div>
         <div class="apple" @click="appleLogin">
-          <p class="apple-msg">이메일 로그인</p>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
+          </svg>
+          <p class="apple-msg">Apple로 로그인</p>
+        </div>
+        <div class="email" @click="emailLogin">
+          <p class="email-msg">이메일 로그인</p>
         </div>
       </div>
 
@@ -35,6 +41,8 @@
         <router-link to="/refund-policy">환불정책</router-link>
         <span class="dot">·</span>
         <router-link to="/service-info">서비스 제공안내</router-link>
+        <span class="dot">·</span>
+        <router-link to="/account-delete">계정 삭제</router-link>
       </div>
     </div>
   </div>
@@ -48,6 +56,7 @@ import 'vue-slick-carousel/dist/vue-slick-carousel-theme.css';
 import { UserModule } from '@/store/modules/user';
 import { getUserInfo } from '@/api/user';
 import { storageKey } from '@/enums/localStorage';
+import { isNativeApp } from '@/utils/nativeApp';
 
 @Component({
   components: {
@@ -92,9 +101,24 @@ export default class extends Vue {
   private kakaoLogin() {
     const clientId = process.env.VUE_APP_KAKAO_CLIENT_ID;
     const redirectUri = process.env.VUE_APP_KAKAO_REDIRECT_URL;
-    (window as any).Kakao.init(clientId);
-    (window as any).Kakao.Auth.authorize({
+    const { Kakao } = window as any;
+    // kakao.js는 defer로 불러오므로 아직 안 왔을 수 있음.
+    // 주의: Kakao.Auth는 Kakao.init() 이후에야 생기므로 init 전에 Auth로 판단하면 안 됨
+    if (!Kakao || typeof Kakao.init !== 'function') {
+      this.$message.warning('카카오 로그인을 준비하고 있습니다. 잠시 후 다시 눌러주세요.');
+      return;
+    }
+    if (!Kakao.isInitialized()) Kakao.init(clientId);
+    if (!Kakao.Auth) {
+      this.$message.error('카카오 로그인을 시작하지 못했습니다. 잠시 후 다시 시도해주세요.');
+      return;
+    }
+    // 앱(웹뷰)에서는 카카오톡 간편로그인을 끔 — 카톡 앱으로 넘어가면 인증 후 redirectUri가
+    // 카톡 인앱 브라우저에서 열려 뛰장 앱으로 돌아오지 않음(iOS·Android 공통. Android에서는 카톡
+    // 브라우저 안의 뛰장 화면이 확대돼 보여서 앱 화면이 깨진 것처럼 보였음). 웹뷰 안에서 카카오계정 로그인으로 처리.
+    Kakao.Auth.authorize({
       redirectUri,
+      throughTalk: !isNativeApp(),
     });
   }
 
@@ -104,13 +128,55 @@ export default class extends Vue {
     window.location.href = `https://nid.naver.com/oauth2.0/authorize?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&state=state`;
   }
 
-  private appleLogin() {
-    // 이메일 로그인 페이지로 이동
+  private emailLogin() {
     this.$router.push({ name: 'EmailLogin' });
+  }
+
+  /**
+   * iOS 앱: 네이티브 Apple 로그인 창(webview_screen.dart의 appleSignIn 핸들러) — 심사 가이드라인 4.8 대응.
+   * 그 외(웹·안드로이드 앱): Apple 인증 페이지로 이동 → /login#code=...&id_token=... 로 복귀(loginProcess에서 처리).
+   * scope를 요청하지 않아야 response_mode=fragment를 쓸 수 있음(이름·이메일은 회원가입 화면에서 따로 받음).
+   */
+  private async appleLogin() {
+    if ((window as any).__TTWIJANG_NATIVE_APPLE__) {
+      const result = await (window as any).flutter_inappwebview.callHandler('appleSignIn');
+      if (!result || result.canceled) return;
+      if (!result.idToken) {
+        this.$message.error('Apple 로그인에 실패했습니다.');
+        return;
+      }
+      this.appleLoginProcess(result.code, result.idToken);
+      return;
+    }
+    const clientId = process.env.VUE_APP_APPLE_CLIENT_ID;
+    const redirectUri = encodeURIComponent(`${window.location.origin}/login`);
+    window.location.href = `https://appleid.apple.com/auth/authorize?response_type=code%20id_token&response_mode=fragment&client_id=${clientId}&redirect_uri=${redirectUri}`;
+  }
+
+  private async appleLoginProcess(code: string, idToken: string) {
+    this.loading = true;
+    try {
+      await UserModule.AppleLogin({ code, idToken });
+      this.loading = false;
+      this.loginSuccess();
+    } catch (e) {
+      this.loading = false;
+      this.$message.error('Apple 로그인에 실패했습니다.');
+      this.$router.replace({ path: '/login' });
+    }
   }
 
   /* eslint-disable */
   private async loginProcess() {
+    // Apple 웹 로그인은 response_mode=fragment라 쿼리가 아닌 해시(#code=...&id_token=...)로 돌아옴
+    const hash = new URLSearchParams(window.location.hash.substring(1));
+    if (hash.get('id_token')) {
+      const appleCode = hash.get('code') || '';
+      const appleIdToken = hash.get('id_token') || '';
+      window.history.replaceState(null, '', window.location.pathname);
+      this.appleLoginProcess(appleCode, appleIdToken);
+      return;
+    }
     const { code, state, id_token } = (this.$route.query as any);
     if (code && state) {
       this.loading = true;
@@ -155,7 +221,7 @@ export default class extends Vue {
   position: relative;
   z-index: 2;
   text-align: center;
-  font-size: 11px;
+  font-size: 15px;
   color: rgba(255, 255, 255, 0.6);
   padding: 16px 20px;
 }
@@ -182,7 +248,7 @@ export default class extends Vue {
 .main {
   position: relative;
   width: 100%;
-  min-height: 100vh;
+  min-height: calc(var(--vh, 1vh) * 100);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -246,7 +312,7 @@ export default class extends Vue {
     }
 
     .sub-title {
-      font-size: 23px;
+      font-size: 25px;
       color: #ffffff;
       margin: 0;
       line-height: 1.5;
@@ -263,7 +329,8 @@ export default class extends Vue {
 
     .kakao,
     .naver,
-    .apple {
+    .apple,
+    .email {
       width: 100%;
       padding: 16px;
       border-radius: 12px;
@@ -274,9 +341,10 @@ export default class extends Vue {
       transition: all 0.3s ease;
       border: none;
       font-weight: 600;
-      font-size: 16px;
+      font-size: 19px;
 
-      img {
+      img,
+      svg {
         width: 24px;
         height: 24px;
         margin-right: 12px;
@@ -307,7 +375,24 @@ export default class extends Vue {
       }
     }
 
+    // Apple 휴먼 인터페이스 가이드라인: 검정 배경 + 흰 Apple 로고
     .apple {
+      background-color: #000000;
+      color: #ffffff;
+
+      svg {
+        width: 20px;
+        height: 20px;
+        margin-right: 8px;
+      }
+
+      &:hover {
+        opacity: 0.9;
+        transform: translateY(-2px);
+      }
+    }
+
+    .email {
       background-color: #ffffff;
       color: #000000;
 
@@ -319,7 +404,7 @@ export default class extends Vue {
   }
 
   .welcome-text {
-    font-size: 24px;
+    font-size: 26px;
     font-weight: 600;
     color: #ffffff;
     margin-top: auto;
@@ -339,7 +424,7 @@ export default class extends Vue {
     }
 
     .sub-title {
-      font-size: 13px;
+      font-size: 16px;
     }
   }
 }

@@ -171,6 +171,24 @@ export function completeMatch(data: CompleteMatchRequest) {
   });
 }
 
+// 스코어 입력 권한 위임 (주최 팀 운영진, 참석자 중 1명·게스트 제외). delegateUserUid 비우면 해제
+export function assignScoreDelegate(matchUid: string, delegateUserUid: string | null) {
+  return request({
+    url: `/match/${matchUid}/score-delegate`,
+    method: 'put',
+    data: { delegateUserUid },
+  });
+}
+
+// 스코어 입력·수정 (운영진 또는 위임받은 참석자). 경기 상태는 바뀌지 않는다
+export function updateMatchScore(matchUid: string, data: { homeScore: number, awayScore: number }) {
+  return request({
+    url: `/match/${matchUid}/score`,
+    method: 'put',
+    data,
+  });
+}
+
 // 팀 매너 점수 평가
 export interface RateTeamRequest {
   matchUid: string

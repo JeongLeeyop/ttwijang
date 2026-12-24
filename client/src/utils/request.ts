@@ -64,6 +64,11 @@ service.interceptors.response.use(
     }
 
     const { config, response } = error;
+    // 예상치 못한 서버 오류(500대)는 내부 예외 문구(영문 스택 메시지 등)가 담길 수 있어 화면엔 안내 문구만 보인다(2026-12-04).
+    // 사용자에게 보여줄 오류는 서버가 400/409로 보낸다(GlobalExceptionHandler).
+    if (response && response.status >= 500 && response.data && typeof response.data === 'object') {
+      response.data.message = '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
+    }
 
     // 요청을 보낸 이후 새 로그인으로 세션이 갱신됐다면, 이 401은 옛 토큰 때문일 뿐이므로 무시한다.
     if (response.status === 401 && isStaleRequest(config)) {

@@ -1,6 +1,7 @@
 package com.ttwijang.cms.api.teamfee.controller;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 import javax.validation.Valid;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.ttwijang.cms.api.teamfee.dto.TeamFeeDto;
 import com.ttwijang.cms.api.teamfee.service.TeamFeeBillingService;
+import com.ttwijang.cms.api.teamfee.service.TeamFeeReportService;
 import com.ttwijang.cms.api.teamfee.service.TeamJoinFeeService;
 import com.ttwijang.cms.oauth.SinghaUser;
 
@@ -30,6 +32,7 @@ public class TeamFeeController {
 
     private final TeamFeeBillingService teamFeeBillingService;
     private final TeamJoinFeeService teamJoinFeeService;
+    private final TeamFeeReportService teamFeeReportService;
 
     @Value("${inicis.billing-result-url}")
     private String billingResultUrl;
@@ -51,7 +54,16 @@ public class TeamFeeController {
     @Operation(summary = "이니시스 빌키 발급 결과 수신(returnUrl)")
     @PostMapping("/billing/return")
     public ResponseEntity<Void> billingReturn(@RequestParam Map<String, String> params) {
-        TeamFeeDto.BillingReturnResult result = teamFeeBillingService.handleBillingReturn(params);
+        TeamFeeDto.BillingReturnResult result;
+        try {
+            result = teamFeeBillingService.handleBillingReturn(params);
+        } catch (Exception e) {
+            // 결제창에서 돌아온 브라우저가 오류 페이지에 갇히지 않게 결과 화면으로 보낸다(2026-12-04)
+            org.slf4j.LoggerFactory.getLogger(TeamFeeController.class)
+                    .error("[TeamFee] 빌키 등록 결과 처리 중 오류", e);
+            result = TeamFeeDto.BillingReturnResult.builder()
+                    .success(false).message("정기결제 등록 처리 중 오류가 발생했습니다. 고객센터로 문의해주세요.").build();
+        }
 
         StringBuilder location = new StringBuilder(billingResultUrl)
                 .append("?success=").append(result.isSuccess());
@@ -105,6 +117,24 @@ public class TeamFeeController {
     public ResponseEntity<Void> cancelSubscription(@AuthenticationPrincipal SinghaUser userDetails) {
         teamFeeBillingService.cancelSubscription(userDetails.getUser().getUid());
         return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "팀원별 회비 납부 현황 (운영자)", security = @SecurityRequirement(name = "bearerAuth"))
+    @GetMapping("/{teamUid}/members")
+    public ResponseEntity<List<TeamFeeDto.MemberFeeStatus>> getMemberFeeStatus(
+            @PathVariable String teamUid,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(teamFeeReportService.getMemberFeeStatus(teamUid, userDetails.getUser().getUid()));
+    }
+
+    @Operation(summary = "팀 월별 수입 조회 — 가입비·월 회비·매치 참가비, 정산 기준 (운영자)",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @GetMapping("/{teamUid}/monthly")
+    public ResponseEntity<TeamFeeDto.MonthlyReport> getMonthlyReport(
+            @PathVariable String teamUid,
+            @RequestParam String period,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        return ResponseEntity.ok(teamFeeReportService.getMonthlyReport(teamUid, period, userDetails.getUser().getUid()));
     }
 
     private String uriEncode(String value) {

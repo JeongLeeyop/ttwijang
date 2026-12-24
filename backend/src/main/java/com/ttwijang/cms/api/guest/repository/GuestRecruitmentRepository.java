@@ -6,7 +6,10 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import javax.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.querydsl.QuerydslPredicateExecutor;
 import org.springframework.data.repository.query.Param;
@@ -17,6 +20,11 @@ import com.ttwijang.cms.entity.Team;
 
 @Repository
 public interface GuestRecruitmentRepository extends JpaRepository<GuestRecruitment, String>, QuerydslPredicateExecutor<GuestRecruitment> {
+
+    /** 행 쓰기 잠금 — 참가비가 오가는 신청·취소를 직렬화(2026-12-01). 잠금 순서: (매치 →) 모집 → 지갑 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM GuestRecruitment r WHERE r.uid = :uid")
+    Optional<GuestRecruitment> findByUidForUpdate(@Param("uid") String uid);
 
     Optional<GuestRecruitment> findByUid(String uid);
 

@@ -163,7 +163,7 @@ export default class RefundPolicyPage extends Vue {
 }
 
 .hero-tagline {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: rgba(255,255,255,0.75);
 }
@@ -181,20 +181,20 @@ export default class RefundPolicyPage extends Vue {
 }
 
 .article-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 800;
   color: #111;
   margin: 0 0 10px;
 }
 
 .article-body {
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   line-height: 1.8;
 }
 
 .article-effective {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   text-align: center;
   margin: 0;

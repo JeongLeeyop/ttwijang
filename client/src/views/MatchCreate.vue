@@ -389,7 +389,20 @@ export default class MatchCreate extends Vue {
     return diffDays >= 0 && diffDays <= 7;
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private handleSubmitBusy = false;
+
   private async handleSubmit(): Promise<void> {
+    if (this.handleSubmitBusy) return;
+    this.handleSubmitBusy = true;
+    try {
+      await this.handleSubmitOnce();
+    } finally {
+      this.handleSubmitBusy = false;
+    }
+  }
+
+  private async handleSubmitOnce(): Promise<void> {
     if (!this.selectedDate) {
       this.$message.warning('날짜를 선택해주세요.');
       return;
@@ -477,7 +490,7 @@ export default class MatchCreate extends Vue {
   -webkit-overflow-scrolling: touch;
   max-width: 600px;
   margin: 0 auto;
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + var(--sab));
 }
 
 .form-container {
@@ -485,7 +498,7 @@ export default class MatchCreate extends Vue {
 }
 
 .page-title {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   color: #333;
   margin: 0 0 28px;
@@ -498,14 +511,14 @@ export default class MatchCreate extends Vue {
 
 .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #333;
   margin-bottom: 12px;
 }
 
 .date-display {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #061da1;
   padding: 12px 0;
@@ -532,14 +545,14 @@ export default class MatchCreate extends Vue {
 .cal-nav {
   background: none;
   border: none;
-  font-size: 16px;
+  font-size: 19px;
   color: #333;
   cursor: pointer;
   padding: 4px 8px;
 }
 
 .cal-title {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #333;
 }
@@ -553,7 +566,7 @@ export default class MatchCreate extends Vue {
 
 .cal-day-header {
   text-align: center;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #999;
   padding: 8px 0;
@@ -561,7 +574,7 @@ export default class MatchCreate extends Vue {
 
 .cal-day-cell {
   text-align: center;
-  font-size: 13px;
+  font-size: 16px;
   padding: 10px 0;
   cursor: pointer;
   border-radius: 50%;
@@ -612,7 +625,7 @@ export default class MatchCreate extends Vue {
   padding: 10px 12px;
   border: 1px solid #ddd;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   color: #333;
   background: #fff;
@@ -622,7 +635,7 @@ export default class MatchCreate extends Vue {
 }
 
 .time-label {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #666;
 }
@@ -642,7 +655,7 @@ export default class MatchCreate extends Vue {
   border-radius: 8px;
   background: #fff;
   color: #555;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -669,7 +682,7 @@ export default class MatchCreate extends Vue {
   padding: 12px 40px 12px 14px;
   border: 1.5px solid #e0e0e0;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
   outline: none;
   box-sizing: border-box;
@@ -685,7 +698,7 @@ export default class MatchCreate extends Vue {
   top: 50%;
   transform: translateY(-50%);
   color: #999;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 /* Submit */
@@ -696,7 +709,7 @@ export default class MatchCreate extends Vue {
   border-radius: 8px;
   background: #061da1;
   color: #fff;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 12px;
@@ -732,7 +745,7 @@ export default class MatchCreate extends Vue {
 .fee-input {
   flex: 1;
   text-align: right;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   padding-right: 8px;
 }
@@ -750,7 +763,7 @@ export default class MatchCreate extends Vue {
 }
 
 .fee-unit {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #333;
   flex-shrink: 0;
@@ -770,7 +783,7 @@ export default class MatchCreate extends Vue {
   border-radius: 8px;
   background: #fafafa;
   color: #555;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   text-align: center;
@@ -788,7 +801,7 @@ export default class MatchCreate extends Vue {
   padding: 12px 14px;
   border: 1.5px solid #e0e0e0;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
   outline: none;
   box-sizing: border-box;

@@ -7,7 +7,7 @@
       <!-- Team Photo -->
       <div v-if="team.teamPhotoFileUid" class="team-photo-section">
         <img
-          :src="`/api/attached-file/${team.teamPhotoFileUid}`"
+          :src="team.teamPhotoFileUid | thumb(480)"
           alt="팀 사진"
           class="team-photo"
         >
@@ -18,7 +18,7 @@
         <div class="team-logo-wrap">
           <img
             v-if="team.logoUrl"
-            :src="team.logoUrl"
+            :src="team.logoUrl | thumb"
             alt="팀 로고"
             class="team-logo"
           >
@@ -235,17 +235,22 @@ export default class TeamRecruitDetail extends Vue {
         team = res.data || res;
       } else {
         const uid = this.$route.params.teamUid;
-        const res = await getTeamDetail(uid);
-        team = res.data || res;
+        try {
+          const res = await getTeamDetail(uid);
+          team = res.data || res;
+        } catch (e) {
+          // 예전 알림('가입 신청 완료'·'팀 가입 거절')은 uid 대신 팀 코드로 링크돼 있었다 — 코드로 한 번 더 찾는다(2026-12-07)
+          const res = await getTeamByCode(uid);
+          team = res.data || res;
+        }
       }
       this.team = team;
-      if (!this.invitationCode) {
-        try {
-          const statusRes = await checkMembershipStatus();
-          this.hasPendingRequest = statusRes.data?.hasPendingRequest || false;
-        } catch (e) {
-          // 상태 조회 실패 무시
-        }
+      // 초대 링크로 들어와도 승인 대기 중이면 '바로 가입하기' 대신 대기 상태를 보여준다(2026-12-07)
+      try {
+        const statusRes = await checkMembershipStatus();
+        this.hasPendingRequest = statusRes.data?.hasPendingRequest || false;
+      } catch (e) {
+        // 상태 조회 실패 무시
       }
     } catch (error) {
       Message.error('팀 정보를 불러오지 못했습니다.');
@@ -313,7 +318,7 @@ export default class TeamRecruitDetail extends Vue {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: #fff;
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + var(--sab));
   margin-top: 60px;
 }
 
@@ -332,7 +337,7 @@ export default class TeamRecruitDetail extends Vue {
   justify-content: center;
   min-height: 300px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .team-photo-section {
@@ -398,7 +403,7 @@ export default class TeamRecruitDetail extends Vue {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
+  font-size: 26px;
   color: #adb5bd;
 }
 
@@ -409,7 +414,7 @@ export default class TeamRecruitDetail extends Vue {
 
 .team-name {
   text-align: left;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   color: #333;
   margin: 0 0 6px;
@@ -419,7 +424,7 @@ export default class TeamRecruitDetail extends Vue {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  font-size: 13px;
+  font-size: 16px;
   color: #888;
 }
 
@@ -438,7 +443,7 @@ export default class TeamRecruitDetail extends Vue {
 }
 
 .section-label {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #333;
   margin: 0 0 12px;
@@ -456,7 +461,7 @@ export default class TeamRecruitDetail extends Vue {
   background: #f0f2ff;
   color: #061da1;
   border-radius: 16px;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .info-grid {
@@ -473,18 +478,18 @@ export default class TeamRecruitDetail extends Vue {
 .info-key {
   flex-shrink: 0;
   width: 80px;
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
 }
 
 .info-value {
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
   font-weight: 500;
 }
 
 .description-box {
-  font-size: 14px;
+  font-size: 17px;
   color: #555;
   line-height: 1.7;
   white-space: pre-wrap;
@@ -498,7 +503,7 @@ export default class TeamRecruitDetail extends Vue {
   bottom: 0;
   left: 0;
   right: 0;
-  padding: 12px 20px;
+  padding: 12px 20px calc(12px + var(--sab));
   background: #fff;
   border-top: 1px solid #eee;
   z-index: 100;
@@ -512,7 +517,7 @@ export default class TeamRecruitDetail extends Vue {
   color: #fff;
   border: none;
   border-radius: 12px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s;
@@ -537,12 +542,12 @@ export default class TeamRecruitDetail extends Vue {
   border: 1px solid #81c784;
   border-radius: 8px;
   color: #2e7d32;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
 }
 
 .invited-notice i {
-  font-size: 16px;
+  font-size: 19px;
   flex-shrink: 0;
 }
 </style>

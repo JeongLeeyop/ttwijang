@@ -20,7 +20,7 @@
               <span v-else>{{ userStats.mannerscore }}</span>
             </div>
           </div>
-          <div class="stat-button" :class="{ 'clickable': myTeamCode }" @click="goToMyTeam">
+          <div class="stat-button" :class="{ 'clickable': myTeamCode || isJoinPending }" @click="goToMyTeam">
             <div class="stat-label">
               <i v-if="isLoadingTeam" class="el-icon-loading"></i>
               <span v-else>{{ userStats.teamLabel }}</span>
@@ -207,11 +207,26 @@
             </div>
             <span class="menu-text">탈퇴 신청 대기 중</span>
           </div>
+          <div class="menu-item" @click="openBlockedDialog">
+            <div class="menu-icon">
+              <i class="el-icon-circle-close"></i>
+            </div>
+            <span class="menu-text">차단한 사용자 관리</span>
+            <i class="el-icon-arrow-right"></i>
+          </div>
           <div class="menu-item logout-item" @click="logout">
             <div class="menu-icon">
               <i class="el-icon-switch-button"></i>
             </div>
             <span class="menu-text">로그아웃</span>
+            <i class="el-icon-arrow-right"></i>
+          </div>
+          <!-- 남색 배경 위 링크로 두면 보이지 않아 메뉴 항목으로 둠 — App Store 심사 5.1.1(v): 탈퇴 메뉴는 찾기 쉬워야 함 -->
+          <div class="menu-item withdraw-item" @click="openWithdrawDialog">
+            <div class="menu-icon">
+              <i class="el-icon-user"></i>
+            </div>
+            <span class="menu-text">회원 탈퇴</span>
             <i class="el-icon-arrow-right"></i>
           </div>
         </div>
@@ -220,6 +235,72 @@
       <!-- Footer Spacing -->
       <div class="footer-spacing"></div>
     </div>
+
+    <!-- 회원 탈퇴 — 백엔드는 익명화 방식(ClientUserService.withdraw), 안내 문구는 accountDelete.vue와 맞출 것 -->
+    <el-dialog
+      title="회원 탈퇴"
+      :visible.sync="withdrawDialogVisible"
+      width="90%"
+      custom-class="withdraw-dialog"
+      append-to-body
+    >
+      <div v-if="isTeamOwner" class="withdraw-blocked">
+        팀 운영자는 탈퇴할 수 없습니다.<br>
+        팀 설정에서 운영자를 다른 멤버에게 위임한 뒤 탈퇴해 주세요.
+      </div>
+      <template v-else>
+        <ul class="withdraw-notice">
+          <li>
+            보유 캐시 <strong>{{ userWallet.points.toLocaleString() }}원</strong>은 탈퇴 즉시 소멸되며 환불되지 않습니다.
+          </li>
+          <li>이용 중인 팀 월 회비 정기결제는 자동으로 해지되고, 소속 팀에서도 탈퇴됩니다.</li>
+          <li>이름·연락처 등 개인정보는 삭제되며, 결제 기록은 관계 법령에 따라 5년간 보관됩니다.</li>
+          <li>탈퇴한 계정은 복구할 수 없습니다.</li>
+        </ul>
+        <el-input
+          v-model="withdrawReason"
+          type="textarea"
+          :rows="3"
+          maxlength="200"
+          placeholder="탈퇴 사유를 알려주세요 (선택)"
+        />
+        <el-checkbox v-model="withdrawAgreed" class="withdraw-agree">
+          위 내용을 확인했으며 탈퇴에 동의합니다.
+        </el-checkbox>
+      </template>
+      <span slot="footer">
+        <el-button @click="withdrawDialogVisible = false">취소</el-button>
+        <el-button
+          v-if="!isTeamOwner"
+          type="danger"
+          :disabled="!withdrawAgreed"
+          :loading="isWithdrawing"
+          @click="submitWithdraw"
+        >
+          탈퇴하기
+        </el-button>
+      </span>
+    </el-dialog>
+
+    <!-- 차단한 사용자 — 팀 페이지에서 차단한 사용자 목록·해제 (backend api/report) -->
+    <el-dialog
+      title="차단한 사용자"
+      :visible.sync="blockedDialogVisible"
+      width="90%"
+      append-to-body
+    >
+      <div v-loading="isBlockedLoading">
+        <p v-if="blockedUsers.length === 0" class="blocked-empty">차단한 사용자가 없습니다.</p>
+        <div
+          v-for="user in blockedUsers"
+          :key="user.userUid"
+          class="blocked-item"
+        >
+          <span class="blocked-name">{{ user.name }}</span>
+          <el-button size="mini" @click="handleUnblock(user)">차단 해제</el-button>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -230,7 +311,8 @@ import { getWallet } from '@/api/cash';
 import { getMyTeams, checkMembershipStatus, requestLeaveTeam } from '@/api/team';
 import { getMyFeeStatus, TeamFeeStatusResponse } from '@/api/teamFee';
 import { getTeamMannerScore } from '@/api/mannerRating';
-import { getUserInfo } from '@/api/user';
+import { getUserInfo, withdrawUser } from '@/api/user';
+import { getBlockedUsers, unblockUser } from '@/api/report';
 import { getMyMatchApplications } from '@/api/match';
 import { getMyLeagueMatchApplications } from '@/api/league';
 import { getToken, getTokenInfo } from '@/utils/cookies';
@@ -264,9 +346,25 @@ export default class MyPage extends Vue {
 
   private myTeamCode = ''
 
+  private isJoinPending = false
+
   private myTeamUid = ''
 
   private isTeamOwner = false
+
+  private withdrawDialogVisible = false;
+
+  private blockedDialogVisible = false;
+
+  private isBlockedLoading = false;
+
+  private blockedUsers: { userUid: string, name: string }[] = [];
+
+  private withdrawReason = '';
+
+  private withdrawAgreed = false;
+
+  private isWithdrawing = false;
 
   private isLeavePending = false;
 
@@ -406,6 +504,14 @@ export default class MyPage extends Vue {
           this.userStats.team = '-';
           this.userStats.teamLabel = '소속 팀';
           this.userStats.mannerscore = 0;
+          // 가입 신청 후 승인 전이면 '-'·'소속된 팀이 없습니다' 대신 대기 중으로 안내(2026-12-07)
+          try {
+            const statusRes = await checkMembershipStatus();
+            this.isJoinPending = !!(statusRes.data as any)?.hasPendingRequest;
+            if (this.isJoinPending) this.userStats.team = '가입 대기 중';
+          } catch (statusError) {
+            console.warn('가입 대기 여부 확인 실패:', statusError);
+          }
         }
       } catch (teamError) {
         console.warn('팀 정보 로드 실패:', teamError);
@@ -489,6 +595,8 @@ export default class MyPage extends Vue {
   private goToMyTeam(): void {
     if (this.myTeamCode) {
       this.$router.push({ name: 'TeamPage', params: { teamCode: this.myTeamCode } });
+    } else if (this.isJoinPending) {
+      this.$router.push('/pending-approval');
     } else {
       this.$message.info('소속된 팀이 없습니다.');
     }
@@ -517,9 +625,54 @@ export default class MyPage extends Vue {
         this.$message.success('탈퇴 신청이 완료되었습니다. 운영자 승인을 기다려주세요.');
         this.isLeavePending = true;
       } catch (error) {
-        this.$message.error('탈퇴 신청에 실패했습니다.');
+        this.$message.error(error?.response?.data?.message || '탈퇴 신청에 실패했습니다.');
       }
     }).catch(() => { /* 취소 */ });
+  }
+
+  private async openBlockedDialog(): Promise<void> {
+    this.blockedDialogVisible = true;
+    this.isBlockedLoading = true;
+    try {
+      const res = await getBlockedUsers();
+      this.blockedUsers = res.data || [];
+    } catch (e) {
+      this.blockedUsers = [];
+    } finally {
+      this.isBlockedLoading = false;
+    }
+  }
+
+  private async handleUnblock(user: { userUid: string, name: string }): Promise<void> {
+    try {
+      await unblockUser(user.userUid);
+      this.blockedUsers = this.blockedUsers.filter((u) => u.userUid !== user.userUid);
+      this.$message.success('차단을 해제했습니다.');
+    } catch (e) {
+      this.$message.error(e?.response?.data?.message || '차단 해제에 실패했습니다.');
+    }
+  }
+
+  private openWithdrawDialog(): void {
+    this.withdrawReason = '';
+    this.withdrawAgreed = false;
+    this.withdrawDialogVisible = true;
+  }
+
+  private async submitWithdraw(): Promise<void> {
+    this.isWithdrawing = true;
+    try {
+      await withdrawUser({ reason: this.withdrawReason.trim() });
+      this.withdrawDialogVisible = false;
+      // 서버에서 토큰·FCM 토큰을 이미 삭제했으므로 로컬 세션만 정리
+      await this.userModule.LogOut();
+      this.$message.success('회원 탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.');
+      this.$router.push({ name: 'Login' });
+    } catch (error: any) {
+      this.$message.error(error?.response?.data?.message || '회원 탈퇴에 실패했습니다.');
+    } finally {
+      this.isWithdrawing = false;
+    }
   }
 
   private logout(): void {
@@ -548,5 +701,49 @@ export default class MyPage extends Vue {
 </script>
 
 <style scoped>
+.blocked-empty {
+  text-align: center;
+  color: #999;
+  padding: 20px 0;
+}
+
+.blocked-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.blocked-name {
+  font-size: 17px;
+}
+
 /* Styles are in style.css */
+.withdraw-item .menu-text {
+  color: #999;
+}
+
+.withdraw-notice {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  font-size: 16px;
+  line-height: 1.7;
+  color: #555;
+}
+
+.withdraw-notice strong {
+  color: #f56c6c;
+}
+
+.withdraw-agree {
+  margin-top: 12px;
+  white-space: normal;
+}
+
+.withdraw-blocked {
+  font-size: 16px;
+  line-height: 1.7;
+  color: #555;
+}
 </style>

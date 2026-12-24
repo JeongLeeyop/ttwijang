@@ -26,6 +26,10 @@ export default class extends Vue {
   }
 
   private goBack() {
+    if (this.$route.meta?.backToHome) {
+      this.$router.replace('/');
+      return;
+    }
     this.$router.go(-1);
   }
 }

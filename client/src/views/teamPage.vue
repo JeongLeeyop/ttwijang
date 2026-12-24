@@ -7,7 +7,7 @@
       <div class="team-profile-section">
         <div class="team-profile-logo-wrap">
           <img
-            :src="teamInfo.logoUrl || defaultLogo"
+            :src="(teamInfo.logoUrl || defaultLogo) | thumb"
             :alt="teamInfo.name"
             class="team-profile-logo"
           >
@@ -77,6 +77,13 @@
             >
               <p class="notice-text">{{ notice.title }}</p>
               <p v-if="expandedPostUid === notice.uid && notice.content" class="notice-desc">{{ notice.content }}</p>
+              <div
+                v-if="expandedPostUid === notice.uid && currentUserUid && !notice.hasAuthority"
+                class="post-actions notice-actions"
+              >
+                <span class="post-action-btn" @click.stop="openReportDialog('POST', notice)">신고</span>
+                <span class="post-action-btn delete" @click.stop="confirmBlockUser(notice.userUid, notice.writer)">차단</span>
+              </div>
             </div>
           </div>
 
@@ -103,7 +110,7 @@
                 <p class="post-content-text">{{ post.title }}</p>
                 <p v-if="post.content" class="post-content-desc">{{ post.content }}</p>
                 <div v-if="getPostImage(post)" class="post-image-wrap">
-                  <img :src="getPostImage(post)" alt="게시글 이미지" class="post-image">
+                  <img :src="getPostImage(post)" alt="게시글 이미지" class="post-image" loading="lazy">
                 </div>
               </div>
               <div class="post-footer">
@@ -124,6 +131,10 @@
                 <div v-if="post.hasAuthority" class="post-actions">
                   <span class="post-action-btn" @click.stop="editPost(post)">수정</span>
                   <span class="post-action-btn delete" @click.stop="confirmDeletePost(post)">삭제</span>
+                </div>
+                <div v-else-if="currentUserUid" class="post-actions">
+                  <span class="post-action-btn" @click.stop="openReportDialog('POST', post)">신고</span>
+                  <span class="post-action-btn delete" @click.stop="confirmBlockUser(post.userUid, post.writer)">차단</span>
                 </div>
               </div>
 
@@ -152,6 +163,19 @@
                             class="comment-action-btn delete"
                             @click.stop="confirmDeleteComment(comment, post.uid)"
                           >삭제</span>
+                        </div>
+                        <div
+                          v-else-if="currentUserUid && !comment.isMine"
+                          class="comment-actions"
+                        >
+                          <span
+                            class="comment-action-btn"
+                            @click.stop="openReportDialog('COMMENT', comment, post.uid)"
+                          >신고</span>
+                          <span
+                            class="comment-action-btn delete"
+                            @click.stop="confirmBlockUser(comment.userUid, comment.writer)"
+                          >차단</span>
                         </div>
                       </div>
                       <template v-if="editingCommentUid === comment.uid">
@@ -271,7 +295,7 @@
                   </div>
                 </div>
                 <div class="match-card-datetime">
-                  {{ match.matchDate }} ({{ match.matchDay }}) {{ match.matchTime }}
+                  {{ match.matchDate }} ({{ match.matchDay }}) {{ hhmm(match.matchTime) }}
                 </div>
                 <div class="match-card-bottom">
                   <div class="match-card-venue">
@@ -331,7 +355,7 @@
                 <div class="guest-card-info">
                   <div class="guest-info-row">
                     <span class="guest-info-label">날짜</span>
-                    <span class="guest-info-value">{{ formatGuestDate(recruitment.matchDate) }} {{ recruitment.matchTime }}</span>
+                    <span class="guest-info-value">{{ formatGuestDate(recruitment.matchDate) }} {{ hhmm(recruitment.matchTime) }}</span>
                   </div>
                   <div class="guest-info-row">
                     <span class="guest-info-label">포지션</span>
@@ -404,7 +428,7 @@
                       <td class="rank-cell">{{ standing.ranking || (idx + 1) }}</td>
                       <td class="team-name-cell">
                         <img
-                          :src="resolveLogo(standing.teamLogoUrl)"
+                          :src="resolveLogo(standing.teamLogoUrl) | thumb"
                           class="standings-team-logo"
                           :alt="standing.teamName"
                         >
@@ -447,7 +471,7 @@
                 @click="goToLeagueMatchDetail(lm)"
               >
                 <div class="league-match-date">
-                  {{ formatLeagueMatchDate(lm.matchDate) }} {{ lm.matchTime || '' }}
+                  {{ formatLeagueMatchDate(lm.matchDate) }} {{ hhmm(lm.matchTime) }}
                 </div>
                 <div class="league-match-venue">
                   {{ lm.stadiumName || '' }}
@@ -455,7 +479,7 @@
                 <div class="league-match-teams">
                   <div class="lm-team">
                     <img
-                      :src="resolveLogo(lm.homeTeamLogoUrl)"
+                      :src="resolveLogo(lm.homeTeamLogoUrl) | thumb"
                       class="lm-team-logo"
                       :alt="lm.homeTeamName"
                     >
@@ -469,7 +493,7 @@
                   </div>
                   <div class="lm-team">
                     <img
-                      :src="resolveLogo(lm.awayTeamLogoUrl)"
+                      :src="resolveLogo(lm.awayTeamLogoUrl) | thumb"
                       class="lm-team-logo"
                       :alt="lm.awayTeamName"
                     >
@@ -489,11 +513,11 @@
             <p class="stat-line">
               <span class="stat-bullet">·</span>
               전체 회원수 : {{ members.length }}명
-              (남자 {{ memberStats.male }}명 여자/ {{ memberStats.female }}명)
+              (남자 {{ memberStats.male }}명 / 여자 {{ memberStats.female }}명)
             </p>
             <p class="stat-line">
               <span class="stat-bullet">·</span>
-              평균 연령대 : {{ memberStats.avgAge }}세
+              평균 나이 : {{ memberStats.avgAge > 0 ? `${memberStats.avgAge}세` : '-' }}
             </p>
           </div>
 
@@ -509,7 +533,7 @@
               @click="goToMemberDetail(member)"
             >
               <img
-                :src="member.profileImageUrl || defaultAvatar"
+                :src="(member.profileImageUrl || defaultAvatar) | thumb"
                 :alt="member.userName"
                 class="member-avatar"
               >
@@ -597,7 +621,7 @@
 
     <!-- 구단주 정보 모달 -->
     <transition name="fade">
-      <div v-if="ownerInfoVisible" class="action-modal-overlay" @click.self="ownerInfoVisible = false">
+      <div v-if="ownerInfoVisible" class="action-modal-overlay" @touchmove.self.prevent @click.self="ownerInfoVisible = false">
         <transition name="slide-up">
           <div v-if="ownerInfoVisible" class="action-modal-sheet">
             <div class="action-modal-header">
@@ -638,7 +662,7 @@
 
     <!-- Action Modal (Bottom Sheet) -->
     <transition name="fade">
-      <div v-if="showActionModal" class="action-modal-overlay" @click.self="showActionModal = false">
+      <div v-if="showActionModal" class="action-modal-overlay" @touchmove.self.prevent @click.self="showActionModal = false">
         <transition name="slide-up">
           <div v-if="showActionModal" class="action-modal-sheet">
             <div class="action-modal-header">
@@ -666,7 +690,7 @@
 
     <!-- 글쓰기 모달 -->
     <transition name="fade">
-      <div v-if="showWriteModal" class="write-modal-overlay" @click.self="closeWriteModal">
+      <div v-if="showWriteModal" class="write-modal-overlay" @touchmove.self.prevent @click.self="closeWriteModal">
         <transition name="slide-up">
           <div v-if="showWriteModal" class="write-modal-sheet">
             <div class="write-modal-header">
@@ -729,10 +753,53 @@
         </transition>
       </div>
     </transition>
+
+    <!-- 게시글/댓글 신고 (App Store 심사 1.2) -->
+    <el-dialog
+      title="신고하기"
+      :visible.sync="reportDialogVisible"
+      width="90%"
+      custom-class="report-dialog"
+      append-to-body
+    >
+      <p class="report-guide">신고 사유를 선택해주세요. 신고한 글은 바로 숨겨지고, 운영팀이 24시간 이내에 확인합니다.</p>
+      <el-radio-group v-model="reportReason" class="report-reasons">
+        <el-radio
+          v-for="reason in reportReasons"
+          :key="reason"
+          :label="reason"
+        >
+          {{ reason }}
+        </el-radio>
+      </el-radio-group>
+      <el-input
+        v-if="reportReason === '기타'"
+        v-model="reportDetail"
+        type="textarea"
+        :rows="3"
+        maxlength="500"
+        placeholder="신고 사유를 입력해주세요"
+      />
+      <el-checkbox v-model="reportBlockUser" class="report-block-check">
+        이 사용자 차단하기 (이 사용자의 글과 댓글이 더 이상 보이지 않아요)
+      </el-checkbox>
+      <span slot="footer">
+        <el-button @click="reportDialogVisible = false">취소</el-button>
+        <el-button
+          type="danger"
+          :loading="reportSubmitting"
+          :disabled="!reportReason"
+          @click="submitReport"
+        >
+          신고
+        </el-button>
+      </span>
+    </el-dialog>
   </div>
 </template>
 
 <script lang="ts">
+import { hhmm } from '@/utils/time';
 import {
   Vue, Component, Watch, Prop,
 } from 'vue-property-decorator';
@@ -760,7 +827,10 @@ import {
   getComments, addComment, updateComment, deleteComment,
 } from '@/api/comment';
 import { getUserInfo } from '@/api/user';
+import { reportContent, blockUser, ReportTargetType } from '@/api/report';
 import { uploadFile } from '@/api/attachedFile';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface TabItem {
   key: string
@@ -786,6 +856,8 @@ interface MemberStats {
   components: {},
 })
 export default class TeamPage extends Vue {
+  private hhmm = hhmm;
+
   @Prop({ default: '' }) private selectedRegion!: string
 
   // Layout state
@@ -794,6 +866,9 @@ export default class TeamPage extends Vue {
   private isDragging = false
 
   private fromHandle = false
+
+  /** 끌기 시작 위치 — 손잡이를 거의 움직이지 않고 떼면 누른 것으로 본다 */
+  private dragStartSectionTop: number | null = null
 
   private dragStartY = 0
 
@@ -861,6 +936,20 @@ export default class TeamPage extends Vue {
 
   private editingCommentText = ''
 
+  private reportDialogVisible = false
+
+  private reportTarget: { type: ReportTargetType, uid: string, postUid: string } | null = null
+
+  private reportReason = ''
+
+  private reportDetail = ''
+
+  private reportBlockUser = false
+
+  private reportSubmitting = false
+
+  private readonly reportReasons = ['스팸·광고', '욕설·비하·혐오 표현', '음란물·불쾌한 내용', '개인정보 노출', '기타']
+
   private currentUserUid = ''
 
   private showWriteModal = false
@@ -901,8 +990,7 @@ export default class TeamPage extends Vue {
 
   private resolveLogo(raw: string | null | undefined): string {
     if (!raw) return this.defaultLogo;
-    if (raw.startsWith('http') || raw.startsWith('/')) return raw;
-    return `${process.env.VUE_APP_COMMON_API || ''}/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   get defaultAvatar(): string {
@@ -934,12 +1022,8 @@ export default class TeamPage extends Vue {
     const list = this.matchFilter === 'ALL'
       ? [...this.matchData]
       : this.matchData.filter((m) => m.matchType === this.matchFilter);
-    // 날짜 순 정렬 (가까운 날짜 먼저)
-    return list.sort((a, b) => {
-      const dateA = new Date(a.matchDate).getTime();
-      const dateB = new Date(b.matchDate).getTime();
-      return dateA - dateB;
-    });
+    // 가까운 일정이 위(지난 경기는 그 아래 최근 순) — utils/sortByNearest. matchDate·matchTime은 화면용으로 바꾼 값이라 sortTime을 쓴다
+    return list.sort(byNearest((m: any) => m.sortTime));
   }
 
   get noticePosts(): any[] {
@@ -970,6 +1054,19 @@ export default class TeamPage extends Vue {
   }
 
   // ===== Lifecycle =====
+  /** 창이 펼쳐져 있을 때만 문서 전체 클릭을 듣는다 — 창 위 빈 곳은 레이아웃의 헤더라 이 페이지의 @click이 닿지 않는다(2026-12) */
+  @Watch('isExpanded')
+  onSectionExpandedChanged(expanded: boolean): void {
+    document.removeEventListener('click', this.onOutsideTap);
+    if (!expanded) return;
+    // 펼친 그 클릭이 곧바로 닫기로 잡히지 않게 다음 틱에 붙인다
+    setTimeout(() => {
+      if (!this.isExpanded) return;
+      document.addEventListener('click', this.onOutsideTap);
+      this.$once('hook:beforeDestroy', () => document.removeEventListener('click', this.onOutsideTap));
+    }, 0);
+  }
+
   async created() {
     const teamCode = this.$route.params.teamCode
       || this.$route.query.teamCode as string || '';
@@ -985,6 +1082,9 @@ export default class TeamPage extends Vue {
         this.$router.replace('/');
         return;
       }
+    } else if (this.$route.query.teamUid) {
+      // /team?teamUid=... (팀원 상세 등에서 이동) — 예전엔 무시하고 내 팀을 보여줬다
+      this.teamUid = this.$route.query.teamUid as string;
     } else {
       try {
         const res = await getMyTeams();
@@ -1042,8 +1142,10 @@ export default class TeamPage extends Vue {
         this.loadMyRole(),
       ]);
       await this.loadTabData();
-    } catch (error) {
+    } catch (error: any) {
       console.error('팀 정보 로드 실패:', error);
+      // 삭제된 팀 등 — 빈 화면으로 두지 않고 이유를 알린다
+      this.$message.error(error?.response?.data?.message || '팀 정보를 불러오지 못했습니다.');
     } finally {
       this.isLoading = false;
     }
@@ -1155,6 +1257,66 @@ export default class TeamPage extends Vue {
     await this.loadPostComments(postUid);
   }
 
+  // ===== 신고·차단 =====
+  private openReportDialog(type: ReportTargetType, target: any, postUid = ''): void {
+    this.reportTarget = { type, uid: target.uid, postUid };
+    this.reportReason = '';
+    this.reportDetail = '';
+    this.reportBlockUser = false;
+    this.reportDialogVisible = true;
+  }
+
+  private async submitReport(): Promise<void> {
+    if (!this.reportTarget || !this.reportReason) return;
+    this.reportSubmitting = true;
+    try {
+      await reportContent({
+        targetType: this.reportTarget.type,
+        targetUid: this.reportTarget.uid,
+        reason: this.reportReason,
+        reasonDetail: this.reportReason === '기타' ? this.reportDetail.trim() : undefined,
+        blockUser: this.reportBlockUser,
+      });
+      this.reportDialogVisible = false;
+      this.$message.success('신고가 접수되었습니다. 신고한 글은 더 이상 보이지 않습니다.');
+      await this.reloadCommunity(this.reportTarget.postUid);
+    } catch (e) {
+      this.$message.error(e?.response?.data?.message || '신고에 실패했습니다.');
+    } finally {
+      this.reportSubmitting = false;
+    }
+  }
+
+  private async confirmBlockUser(userUid: string, writer: string): Promise<void> {
+    if (!userUid) return;
+    try {
+      await this.$confirm(
+        `${writer || '이 사용자'}님을 차단하시겠습니까?\n차단하면 이 사용자의 글과 댓글이 보이지 않습니다. 차단 해제는 마이페이지에서 할 수 있습니다.`,
+        '사용자 차단',
+        { confirmButtonText: '차단', cancelButtonText: '취소', type: 'warning' },
+      );
+    } catch (e) {
+      return;
+    }
+    try {
+      await blockUser(userUid);
+      this.$message.success('차단했습니다.');
+      await this.reloadCommunity(this.expandedPostUid);
+    } catch (e) {
+      this.$message.error(e?.response?.data?.message || '차단에 실패했습니다.');
+    }
+  }
+
+  /** 신고·차단 후 숨겨진 글/댓글이 바로 빠지도록 목록과 펼친 댓글을 다시 불러옴 */
+  private async reloadCommunity(postUid: string): Promise<void> {
+    await this.loadCommunityPosts();
+    if (postUid && this.communityPosts.some((p) => p.uid === postUid)) {
+      await this.loadPostComments(postUid);
+    } else if (postUid === this.expandedPostUid) {
+      this.expandedPostUid = '';
+    }
+  }
+
   private async loadPostComments(postUid: string): Promise<void> {
     try {
       const res = await getComments(postUid);
@@ -1184,11 +1346,24 @@ export default class TeamPage extends Vue {
         post.likeStatus = true;
       }
     } catch (e) {
-      this.$message.error('좋아요 처리에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '좋아요 처리에 실패했습니다.');
     }
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private submitCommentBusy = false;
+
   private async submitComment(postUid: string): Promise<void> {
+    if (this.submitCommentBusy) return;
+    this.submitCommentBusy = true;
+    try {
+      await this.submitCommentOnce(postUid);
+    } finally {
+      this.submitCommentBusy = false;
+    }
+  }
+
+  private async submitCommentOnce(postUid: string): Promise<void> {
     if (!this.isMember && !this.isOwner) {
       this.$message.warning('팀 회원만 댓글을 작성할 수 있습니다.');
       return;
@@ -1208,7 +1383,7 @@ export default class TeamPage extends Vue {
         post.commentCount = (post.commentCount || 0) + 1;
       }
     } catch (e) {
-      this.$message.error('댓글 작성에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '댓글 작성에 실패했습니다.');
     }
   }
 
@@ -1231,7 +1406,7 @@ export default class TeamPage extends Vue {
       await this.loadPostComments(postUid);
       this.$message.success('댓글이 수정되었습니다.');
     } catch (e) {
-      this.$message.error('댓글 수정에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '댓글 수정에 실패했습니다.');
     }
   }
 
@@ -1250,8 +1425,11 @@ export default class TeamPage extends Vue {
         if (post) post.commentCount = Math.max(0, (post.commentCount || 1) - 1);
       }
       this.$message.success('댓글이 삭제되었습니다.');
-    } catch (e) {
-      // 취소
+    } catch (e: any) {
+      // 확인 창 취소('cancel'/'close')는 조용히, 삭제 실패는 알린다 — 예전엔 둘 다 무시돼 실패해도 아무 반응이 없었다
+      if (e !== 'cancel' && e !== 'close') {
+        this.$message.error(e?.response?.data?.message || '댓글 삭제에 실패했습니다.');
+      }
     }
   }
 
@@ -1260,11 +1438,11 @@ export default class TeamPage extends Vue {
       const file = post.fileList[0];
       // fileList는 문자열(fileUid) 배열로 반환됨
       if (typeof file === 'string' && file) {
-        return `${process.env.VUE_APP_COMMON_API || ''}/attached-file/${file}`;
+        return fileUrl(file, THUMB.MEDIUM);
       }
-      if (file.fileUrl) return file.fileUrl;
+      if (file.fileUrl) return fileUrl(file.fileUrl, THUMB.MEDIUM);
       if (file.fileUid) {
-        return `${process.env.VUE_APP_COMMON_API || ''}/attached-file/${file.fileUid}`;
+        return fileUrl(file.fileUid, THUMB.MEDIUM);
       }
     }
     return '';
@@ -1324,7 +1502,7 @@ export default class TeamPage extends Vue {
         this.writeForm.imageFileUid = res.data.uid;
       }
     } catch (e) {
-      this.$message.error('이미지 업로드에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '이미지 업로드에 실패했습니다.');
     }
   }
 
@@ -1341,7 +1519,20 @@ export default class TeamPage extends Vue {
     }
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private submitWriteFormBusy = false;
+
   private async submitWriteForm(): Promise<void> {
+    if (this.submitWriteFormBusy) return;
+    this.submitWriteFormBusy = true;
+    try {
+      await this.submitWriteFormOnce();
+    } finally {
+      this.submitWriteFormBusy = false;
+    }
+  }
+
+  private async submitWriteFormOnce(): Promise<void> {
     if (!this.writeForm.title.trim()) {
       this.$message.warning('제목을 입력하세요.');
       return;
@@ -1370,7 +1561,7 @@ export default class TeamPage extends Vue {
       this.closeWriteModal();
       await this.loadCommunityPosts();
     } catch (e) {
-      this.$message.error('게시글 처리에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '게시글 처리에 실패했습니다.');
     }
   }
 
@@ -1384,8 +1575,11 @@ export default class TeamPage extends Vue {
       await deleteTeamPost(post.uid);
       this.$message.success('게시글이 삭제되었습니다.');
       await this.loadCommunityPosts();
-    } catch (e) {
-      // 취소
+    } catch (e: any) {
+      // 확인 창 취소('cancel'/'close')는 조용히, 삭제 실패는 알린다 — 예전엔 둘 다 무시돼 실패해도 아무 반응이 없었다
+      if (e !== 'cancel' && e !== 'close') {
+        this.$message.error(e?.response?.data?.message || '게시글 삭제에 실패했습니다.');
+      }
     }
   }
 
@@ -1403,7 +1597,8 @@ export default class TeamPage extends Vue {
           uid: m.uid,
           matchDate: this.formatMatchDate(m.matchDate),
           matchDay: dayNames[matchDate.getDay()],
-          matchTime: `Pm ${this.formatTime(m.matchTime)}`,
+          sortTime: matchTimestamp(m.matchDate, m.matchTime),
+          matchTime: this.formatAmPm(m.matchTime), // 예전엔 'Pm 09:00'·'Pm 19:00'처럼 오전/24시간에도 Pm을 붙였다
           matchType: m.matchType,
           matchFormat: m.matchFormat || '',
           stadiumName: m.stadiumName || '',
@@ -1478,6 +1673,8 @@ export default class TeamPage extends Vue {
 
   private handleDocumentClickForMenu(): void {
     if (this.openMenuMatchUid) this.openMenuMatchUid = '';
+    // 게스트 모집 메뉴도 바깥을 누르면 닫는다 — 예전엔 매치 메뉴만 닫혀 게스트 메뉴가 열린 채 남았다
+    if (this.openMenuGuestUid) this.openMenuGuestUid = '';
   }
 
   private async handleMatchMenuCommand(command: string, match: any): Promise<void> {
@@ -1614,14 +1811,10 @@ export default class TeamPage extends Vue {
       ]);
       this.leagueStandings = standingsRes.data || [];
       const schedule = scheduleRes.data || [];
-      // 이 팀의 경기만 필터링 후 날짜 순 정렬
+      // 이 팀의 경기만 — 가까운 일정이 위
       this.leagueSchedule = schedule
         .filter((m: any) => m.homeTeamUid === this.teamUid || m.awayTeamUid === this.teamUid)
-        .sort((a: any, b: any) => {
-          const dateA = new Date(a.matchDate).getTime();
-          const dateB = new Date(b.matchDate).getTime();
-          return dateA - dateB;
-        });
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)));
     } catch (error) {
       console.warn('리그 데이터 로드 실패:', error);
     }
@@ -1680,8 +1873,7 @@ export default class TeamPage extends Vue {
     let female = 0;
     let totalAge = 0;
     let ageCount = 0;
-    const now = new Date();
-    const currentYear = now.getFullYear();
+    const today = new Date();
 
     this.members.forEach((m: any) => {
       if (m.gender === 0 || m.userGender === 0) male += 1;
@@ -1689,8 +1881,11 @@ export default class TeamPage extends Vue {
 
       const birth = m.birth || m.userBirth;
       if (birth) {
-        const birthYear = new Date(birth).getFullYear();
-        const age = currentYear - birthYear;
+        // 회원 상세와 같은 방식(만 나이)으로 계산
+        const b = new Date(birth);
+        let age = today.getFullYear() - b.getFullYear();
+        const monthDiff = today.getMonth() - b.getMonth();
+        if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < b.getDate())) age -= 1;
         if (age > 0 && age < 100) {
           totalAge += age;
           ageCount += 1;
@@ -1702,7 +1897,7 @@ export default class TeamPage extends Vue {
       total,
       male,
       female,
-      avgAge: ageCount > 0 ? Math.round((totalAge / ageCount) * 10) / 10 : 0,
+      avgAge: ageCount > 0 ? Math.round(totalAge / ageCount) : 0,
     };
   }
 
@@ -1827,7 +2022,7 @@ export default class TeamPage extends Vue {
       this.teamInfo.recruitingMembers = false;
       this.$message.success('회원 모집이 종료되었습니다.');
     } catch (e) {
-      this.$message.error('모집 종료에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '모집 종료에 실패했습니다.');
     }
   }
 
@@ -1868,6 +2063,24 @@ export default class TeamPage extends Vue {
   }
 
   // ===== Drag Handlers =====
+  /** 펼친 창의 빈 곳(창 바깥)을 누르면 닫는다 — 버튼·입력·헤더 아이콘 등 누를 수 있는 곳은 제외(2026-12) */
+  private onOutsideTap(e: MouseEvent): void {
+    if (!this.isExpanded) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.league-section, button, a, input, select, textarea, i, img, svg, .el-select, .el-popover, .el-dialog, .el-message-box, .footer, [role="button"]')) return;
+    this.collapseSection();
+  }
+
+  private collapseSection(): void {
+    this.sectionTop = this.collapsedTop;
+    this.isExpanded = false;
+  }
+
+  private expandSection(): void {
+    this.sectionTop = this.expandedTop;
+    this.isExpanded = true;
+  }
+
   private onDragStart(e: TouchEvent | MouseEvent): void {
     this.fromHandle = !!(e.target as HTMLElement).closest('.league-section-handle');
     this.isDragging = true;
@@ -1876,6 +2089,7 @@ export default class TeamPage extends Vue {
     if (el) {
       this.dragStartTop = el.getBoundingClientRect().top;
     }
+    this.dragStartSectionTop = this.sectionTop;
     if (this.fromHandle) {
       document.addEventListener('touchmove', this.onDragMove, { passive: false });
     } else {
@@ -1903,6 +2117,15 @@ export default class TeamPage extends Vue {
     document.removeEventListener('mousemove', this.onDragMove);
     document.removeEventListener('touchend', this.onDragEnd);
     document.removeEventListener('mouseup', this.onDragEnd);
+    // 손잡이를 끌지 않고 누르기만 하면 열고 닫기(2026-12)
+    const moved = this.sectionTop === null || this.dragStartSectionTop === null
+      ? this.sectionTop !== this.dragStartSectionTop
+      : Math.abs(this.sectionTop - this.dragStartSectionTop) >= 6;
+    if (this.fromHandle && !moved) {
+      if (this.isExpanded) this.collapseSection();
+      else this.expandSection();
+      return;
+    }
     if (this.sectionTop === null) return;
     const mid = (this.collapsedTop + this.expandedTop) / 2;
     if (this.sectionTop < mid) {
@@ -1933,6 +2156,15 @@ export default class TeamPage extends Vue {
     return `${month}월 ${day}일 (${dayName})`;
   }
 
+  private formatAmPm(time: string): string {
+    const hm = this.formatTime(time);
+    const [h, m] = hm.split(':');
+    const hour = parseInt(h, 10);
+    if (Number.isNaN(hour) || m === undefined) return hm;
+    const displayHour = hour > 12 ? hour - 12 : hour;
+    return `${hour < 12 ? 'Am' : 'Pm'} ${String(displayHour).padStart(2, '0')}:${m}`;
+  }
+
   private formatTime(time: string): string {
     if (!time) return '';
     const parts = time.split(':');
@@ -1959,6 +2191,35 @@ export default class TeamPage extends Vue {
 </script>
 
 <style scoped>
+.notice-actions {
+  margin-top: 8px;
+  justify-content: flex-end;
+}
+
+.report-guide {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: #666;
+  line-height: 1.5;
+}
+
+.report-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.report-block-check {
+  margin-top: 12px;
+  white-space: normal;
+}
+
+.report-block-check ::v-deep .el-checkbox__label {
+  white-space: normal;
+  line-height: 1.4;
+}
+
 /* ===== Team Profile Section ===== */
 .team-profile-section {
   display: flex;
@@ -1990,7 +2251,7 @@ export default class TeamPage extends Vue {
 
 .team-profile-name {
   color: #fff;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   margin: 0 0 2px;
   letter-spacing: -0.3px;
@@ -1998,7 +2259,7 @@ export default class TeamPage extends Vue {
 
 .team-profile-owner {
   color: rgba(255, 255, 255, 0.85);
-  font-size: 13px;
+  font-size: 16px;
   margin: 0 0 14px;
   font-weight: 400;
 }
@@ -2011,7 +2272,7 @@ export default class TeamPage extends Vue {
 .team-btn {
   padding: 8px 20px;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
   border: none;
@@ -2051,13 +2312,13 @@ export default class TeamPage extends Vue {
 
 .owner-bar-text {
   color: #333;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 500;
 }
 
 .owner-bar-link {
   color: #f7c600;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   padding: 4px 10px;
@@ -2086,7 +2347,7 @@ export default class TeamPage extends Vue {
 .team-tab-item {
   flex-shrink: 0;
   padding: 12px 14px;
-  font-size: 14px;
+  font-size: 17px;
   color: #999;
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -2119,7 +2380,7 @@ export default class TeamPage extends Vue {
 }
 
 .empty-state p {
-  font-size: 14px;
+  font-size: 17px;
   margin: 0;
 }
 
@@ -2145,11 +2406,11 @@ export default class TeamPage extends Vue {
 }
 
 .notice-icon {
-  font-size: 16px;
+  font-size: 19px;
 }
 
 .notice-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #333;
 }
@@ -2160,7 +2421,7 @@ export default class TeamPage extends Vue {
 }
 
 .notice-text {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #333;
   margin: 0 0 2px;
@@ -2169,7 +2430,7 @@ export default class TeamPage extends Vue {
 }
 
 .notice-desc {
-  font-size: 12px;
+  font-size: 15px;
   color: #666;
   margin: 4px 0 0;
   line-height: 1.6;
@@ -2212,17 +2473,17 @@ export default class TeamPage extends Vue {
 
 .post-writer-dot {
   color: #4CAF50;
-  font-size: 10px;
+  font-size: 15px;
 }
 
 .post-writer-name {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #333;
 }
 
 .post-date {
-  font-size: 12px;
+  font-size: 15px;
   color: #bbb;
 }
 
@@ -2232,7 +2493,7 @@ export default class TeamPage extends Vue {
 }
 
 .post-content-text {
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
   font-weight: 500;
   margin: 0 0 4px;
@@ -2241,7 +2502,7 @@ export default class TeamPage extends Vue {
 }
 
 .post-content-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
   margin: 0 0 10px;
   line-height: 1.5;
@@ -2277,7 +2538,7 @@ export default class TeamPage extends Vue {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
   cursor: pointer;
 }
@@ -2300,7 +2561,7 @@ export default class TeamPage extends Vue {
 }
 
 .post-action-btn {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   cursor: pointer;
   padding: 2px 6px;
@@ -2348,20 +2609,20 @@ export default class TeamPage extends Vue {
 }
 
 .comment-writer {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #333;
 }
 
 .comment-date {
-  font-size: 11px;
+  font-size: 15px;
   color: #bbb;
 }
 
 .comment-text {
   text-align: left;
   padding:8px 20px 0;
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   margin: 0;
   line-height: 1.4;
@@ -2374,7 +2635,7 @@ export default class TeamPage extends Vue {
 }
 
 .comment-action-btn {
-  font-size: 11px;
+  font-size: 15px;
   color: #999;
   cursor: pointer;
 
@@ -2391,7 +2652,7 @@ export default class TeamPage extends Vue {
   width: 100%;
   margin-top: 6px;
   padding: 6px 8px;
-  font-size: 13px;
+  font-size: 16px;
   border: 1px solid #ddd;
   border-radius: 6px;
   resize: none;
@@ -2413,7 +2674,7 @@ export default class TeamPage extends Vue {
 
 .comment-edit-confirm {
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: 15px;
   background: #409eff;
   color: #fff;
   border: none;
@@ -2423,7 +2684,7 @@ export default class TeamPage extends Vue {
 
 .comment-edit-cancel {
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: 15px;
   background: #f0f0f0;
   color: #666;
   border: none;
@@ -2435,7 +2696,7 @@ export default class TeamPage extends Vue {
   text-align: center;
   padding: 16px 0;
   color: #ccc;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .comment-input-row {
@@ -2449,7 +2710,7 @@ export default class TeamPage extends Vue {
   padding: 10px 14px;
   border: 1px solid #e0e0e0;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 16px;
   outline: none;
   transition: border-color 0.2s;
 }
@@ -2464,7 +2725,7 @@ export default class TeamPage extends Vue {
   border-radius: 20px;
   background: #061da1;
   color: #fff;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -2488,7 +2749,7 @@ export default class TeamPage extends Vue {
   border: 1px dashed #061da1;
   border-radius: 10px;
   color: #061da1;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s;
@@ -2525,7 +2786,7 @@ export default class TeamPage extends Vue {
 .match-filter-tag {
   padding: 6px 14px;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
   background: #f5f5f5;
   cursor: pointer;
@@ -2583,7 +2844,7 @@ export default class TeamPage extends Vue {
   padding: 4px 6px;
   cursor: pointer;
   color: #aab2cc;
-  font-size: 16px;
+  font-size: 19px;
   border-radius: 6px;
   line-height: 1;
 }
@@ -2610,7 +2871,7 @@ export default class TeamPage extends Vue {
 
 .match-more-menu li {
   padding: 8px 16px;
-  font-size: 14px;
+  font-size: 17px;
   color: #606266;
   cursor: pointer;
   white-space: nowrap;
@@ -2668,7 +2929,7 @@ export default class TeamPage extends Vue {
 }
 
 .guest-card-title {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #333;
   margin: 0;
@@ -2679,7 +2940,7 @@ export default class TeamPage extends Vue {
   flex-shrink: 0;
   padding: 4px 10px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -2715,7 +2976,7 @@ export default class TeamPage extends Vue {
   padding: 4px 6px;
   cursor: pointer;
   color: #aab2cc;
-  font-size: 16px;
+  font-size: 19px;
   border-radius: 6px;
   line-height: 1;
 }
@@ -2741,7 +3002,7 @@ export default class TeamPage extends Vue {
 
 .guest-more-menu li {
   padding: 8px 16px;
-  font-size: 14px;
+  font-size: 17px;
   color: #606266;
   cursor: pointer;
   white-space: nowrap;
@@ -2765,7 +3026,7 @@ export default class TeamPage extends Vue {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .guest-info-label {
@@ -2787,7 +3048,7 @@ export default class TeamPage extends Vue {
 .match-badge {
   padding: 3px 10px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -2817,7 +3078,7 @@ export default class TeamPage extends Vue {
 }
 
 .match-card-datetime {
-  font-size: 15px;
+  font-size: 18px;
   text-align: left;
   font-weight: 700;
   color: #333;
@@ -2835,7 +3096,7 @@ export default class TeamPage extends Vue {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: 16px;
   color: #4CAF50;
   font-weight: 600;
   cursor: pointer;
@@ -2843,7 +3104,7 @@ export default class TeamPage extends Vue {
 }
 
 .match-card-venue i {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .match-card-right {
@@ -2855,7 +3116,7 @@ export default class TeamPage extends Vue {
 }
 
 .match-fee-tag {
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 10px;
@@ -2886,7 +3147,7 @@ export default class TeamPage extends Vue {
 }
 
 .recruit-count {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   color: #4CAF50;
 }
@@ -2909,7 +3170,7 @@ export default class TeamPage extends Vue {
 .standings-table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .standings-table th {
@@ -2927,7 +3188,7 @@ export default class TeamPage extends Vue {
   text-align: center;
   /* border-bottom: 1px solid #f0f0f0; */
   color: #333;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .standings-table .rank-th {
@@ -2942,7 +3203,7 @@ export default class TeamPage extends Vue {
 .standings-table .rank-cell {
   font-weight: 700;
   color: #333;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .standings-table .team-name-cell {
@@ -2994,7 +3255,7 @@ export default class TeamPage extends Vue {
 .league-action-btn {
   padding: 8px 16px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
@@ -3055,7 +3316,7 @@ export default class TeamPage extends Vue {
 }
 
 .sub-section-title {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #333;
   margin: 0 0 12px;
@@ -3070,14 +3331,14 @@ export default class TeamPage extends Vue {
 }
 
 .league-match-date {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #333;
   margin-bottom: 4px;
 }
 
 .league-match-venue {
-  font-size: 12px;
+  font-size: 15px;
   color: #4CAF50;
   font-weight: 600;
   margin-bottom: 12px;
@@ -3108,7 +3369,7 @@ export default class TeamPage extends Vue {
 }
 
 .lm-team-name {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #333;
   text-align: center;
@@ -3119,13 +3380,13 @@ export default class TeamPage extends Vue {
 }
 
 .lm-vs {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   color: #061da1;
 }
 
 .lm-score {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #f08717;
 }
@@ -3134,7 +3395,7 @@ export default class TeamPage extends Vue {
   position: absolute;
   right: 0;
   color: #ccc;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 /* ========================================
@@ -3148,7 +3409,7 @@ export default class TeamPage extends Vue {
 }
 
 .stat-line {
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   margin: 0 0 4px;
   line-height: 1.6;
@@ -3201,7 +3462,7 @@ export default class TeamPage extends Vue {
 }
 
 .member-name {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #333;
 }
@@ -3209,7 +3470,7 @@ export default class TeamPage extends Vue {
 .member-role-badge {
   padding: 2px 10px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -3227,7 +3488,7 @@ export default class TeamPage extends Vue {
   margin-left: 6px;
   padding: 2px 8px;
   border-radius: 10px;
-  font-size: 10px;
+  font-size: 15px;
   font-weight: 600;
   background: #fdecea;
   color: #e53935;
@@ -3240,7 +3501,7 @@ export default class TeamPage extends Vue {
 }
 
 .go-arrow-icon {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   color: #f08717;
 }
@@ -3282,7 +3543,7 @@ export default class TeamPage extends Vue {
 
 .sponsor-banner-desc {
   margin: 8px 4px 0;
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   line-height: 1.5;
   white-space: pre-line;
@@ -3309,7 +3570,7 @@ export default class TeamPage extends Vue {
 }
 
 .banner-placeholder-inner p {
-  font-size: 13px;
+  font-size: 16px;
   margin: 0;
 }
 
@@ -3345,7 +3606,7 @@ export default class TeamPage extends Vue {
   flex-shrink: 0;
   padding: 1px 7px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -3355,7 +3616,7 @@ export default class TeamPage extends Vue {
 
 .sponsor-member-name {
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #222;
   max-width: 72px;
@@ -3366,7 +3627,7 @@ export default class TeamPage extends Vue {
 
 .sponsor-member-amount {
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   color: #061da1;
 }
@@ -3374,7 +3635,7 @@ export default class TeamPage extends Vue {
 .sponsor-member-message {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: 15px;
   color: #666;
   line-height: 1.4;
   word-break: break-word;
@@ -3383,14 +3644,14 @@ export default class TeamPage extends Vue {
 
 .sponsor-member-date {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 15px;
   color: #bbb;
   white-space: nowrap;
 }
 
 .sponsor-member-item .go-arrow-icon {
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: 17px;
   color: #ccc;
 }
 
@@ -3399,7 +3660,7 @@ export default class TeamPage extends Vue {
    ======================================== */
 .team-fab {
   position: fixed;
-  bottom: 100px;
+  bottom: calc(100px + var(--sab));
   right: 20px;
   width: 56px;
   height: 56px;
@@ -3440,9 +3701,14 @@ export default class TeamPage extends Vue {
 .action-modal-sheet {
   width: 100%;
   max-width: 480px;
+  /* 작은 화면에서 위가 잘리고 스크롤이 안 되던 것 수정(2026-12-04) */
+  max-height: calc(var(--vh, 1vh) * 85);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   background: #fff;
   border-radius: 20px 20px 0 0;
-  padding: 24px 20px calc(32px + 70px);
+  padding: 24px 20px calc(32px + 70px + env(safe-area-inset-bottom));
   box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.12);
 }
 
@@ -3454,13 +3720,13 @@ export default class TeamPage extends Vue {
 }
 
 .action-modal-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #333;
 }
 
 .action-modal-close {
-  font-size: 20px;
+  font-size: 22px;
   color: #999;
   cursor: pointer;
   padding: 4px;
@@ -3482,7 +3748,7 @@ export default class TeamPage extends Vue {
   border: 1px solid #eee;
   border-radius: 12px;
   background: #fff;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #333;
   cursor: pointer;
@@ -3514,7 +3780,7 @@ export default class TeamPage extends Vue {
 }
 
 .owner-info-name {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #111;
 }
@@ -3526,7 +3792,7 @@ export default class TeamPage extends Vue {
   width: 100%;
   padding: 8px 0;
   border-bottom: 1px solid #f0f0f0;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .owner-info-stat:last-child {
@@ -3555,13 +3821,13 @@ export default class TeamPage extends Vue {
 }
 
 .owner-info-empty-text {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   color: #333;
 }
 
 .owner-info-empty-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
   text-align: center;
   line-height: 1.5;
@@ -3588,9 +3854,11 @@ export default class TeamPage extends Vue {
   max-width: 480px;
   background: #fff;
   border-radius: 20px 20px 0 0;
-  max-height: 90vh;
+  max-height: calc(var(--vh, 1vh) * 90);
   overflow-y: auto;
-  padding-bottom:80px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }
 
 .write-modal-header {
@@ -3601,13 +3869,13 @@ export default class TeamPage extends Vue {
 }
 
 .write-modal-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #333;
 }
 
 .write-modal-close {
-  font-size: 20px;
+  font-size: 22px;
   color: #999;
   cursor: pointer;
   padding: 4px;
@@ -3626,7 +3894,7 @@ export default class TeamPage extends Vue {
   padding: 12px 14px;
   border: 1px solid #e0e0e0;
   border-radius: 10px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   box-sizing: border-box;
 }
@@ -3640,7 +3908,7 @@ export default class TeamPage extends Vue {
   padding: 12px 14px;
   border: 1px solid #e0e0e0;
   border-radius: 10px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   resize: vertical;
   box-sizing: border-box;
@@ -3664,7 +3932,7 @@ export default class TeamPage extends Vue {
   border: 2px dashed #e0e0e0;
   border-radius: 10px;
   color: #bbb;
-  font-size: 14px;
+  font-size: 17px;
   cursor: pointer;
   transition: border-color 0.2s;
 }
@@ -3699,7 +3967,7 @@ export default class TeamPage extends Vue {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .write-notice-field {
@@ -3714,7 +3982,7 @@ export default class TeamPage extends Vue {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #555;
   cursor: pointer;
 }
@@ -3737,7 +4005,7 @@ export default class TeamPage extends Vue {
   border: 1px solid #e0e0e0;
   border-radius: 12px;
   background: #fff;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #666;
   cursor: pointer;
@@ -3750,7 +4018,7 @@ export default class TeamPage extends Vue {
   border-radius: 12px;
   background: #061da1;
   color: #fff;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   cursor: pointer;
 }

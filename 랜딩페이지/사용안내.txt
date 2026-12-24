@@ -1,0 +1,19 @@
+뛰장 랜딩페이지 소스 파일
+
+실행 방법
+1. ZIP 파일을 압축 해제합니다.
+2. index.html 파일을 웹 브라우저로 엽니다.
+3. 웹 호스팅에 올릴 때는 index.html, style.css, app.js, assets 폴더를 함께 업로드합니다.
+
+파일 구성
+- index.html : 페이지 구조와 콘텐츠
+- style.css : 데스크톱·모바일 반응형 스타일
+- app.js : 기능 탭 전환, 이미지 확대, 다운로드 링크
+- assets/ : 앱 소개 이미지 6장과 파비콘
+
+별도의 패키지 설치나 빌드 없이 사용할 수 있습니다.
+Google Fonts의 Noto Sans KR 글꼴은 인터넷 연결 시 불러옵니다.
+앱 다운로드 버튼은 Google Play와 Apple App Store로 연결됩니다.
+
+배포 주소
+https://ttwijang-futsal.ohr4671.chatgpt.site

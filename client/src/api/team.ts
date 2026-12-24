@@ -1,4 +1,5 @@
 import request from '@/utils/request';
+import { compressImage } from '@/utils/compressImage';
 
 // 팀 목록 조회
 export function getTeamList(params?: {
@@ -269,9 +270,9 @@ export function stopRecruitment(teamUid: string) {
 }
 
 // 팀 사진 업로드
-export function uploadTeamPhoto(file: File) {
+export async function uploadTeamPhoto(file: File) {
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', await compressImage(file));
   return request({
     url: '/team/upload',
     method: 'post',
@@ -399,5 +400,56 @@ export function processLeaveRequest(data: { memberUid: string, approved: boolean
     url: '/team/leave-request/process',
     method: 'post',
     data,
+  });
+}
+
+// 팀원 강제 탈퇴 (운영자) — 정기결제도 함께 해지됨
+export function kickMember(teamUid: string, userUid: string) {
+  return request({
+    url: `/team/${teamUid}/members/${userUid}`,
+    method: 'delete',
+  });
+}
+
+// ─── 팀 지급 계좌 (이니시스 지급대행 서브몰, 대표자 = 운영자) ───
+export type PayoutAccountStatus = 'NOT_REGISTERED' | 'REGISTERED' | 'FAILED'
+
+export interface PayoutAccount {
+  teamUid: string
+  teamName: string
+  /** false면 아직 등록한 적 없음 — 값은 운영자 정보로 미리 채운 기본값 */
+  saved: boolean
+  accountHolder?: string
+  bankCode?: string
+  accountNo?: string
+  phone?: string
+  email?: string
+  birthDate?: string
+  status?: PayoutAccountStatus
+  resultMsg?: string
+  registeredAt?: string
+  teamRefundBankName?: string
+  teamRefundBankAccount?: string
+  /** 운영자 프로필 실명 — 예금주와 다르면 저장 전에 확인 창을 띄운다 */
+  ownerName?: string
+}
+
+export interface PayoutAccountSaveRequest {
+  accountHolder: string
+  bankCode: string
+  accountNo: string
+  phone: string
+  email: string
+  birthDate: string
+}
+
+export function getTeamPayoutAccount(teamUid: string) {
+  return request({ url: `/team/${teamUid}/payout-account`, method: 'get' });
+}
+
+// 이니시스 서브몰 등록까지 기다리므로 넉넉히
+export function saveTeamPayoutAccount(teamUid: string, data: PayoutAccountSaveRequest) {
+  return request({
+    url: `/team/${teamUid}/payout-account`, method: 'put', data, timeout: 60000,
   });
 }

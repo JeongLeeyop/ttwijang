@@ -114,7 +114,7 @@
           <div class="team-logo-wrap">
             <img
               v-if="team.logoUrl"
-              :src="team.logoUrl"
+              :src="team.logoUrl | thumb"
               alt="팀 로고"
               class="team-logo"
             >
@@ -404,7 +404,7 @@ export default class TeamRecruit extends Vue {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: #f5f5f5;
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + var(--sab));
   margin-top:60px;
 }
 
@@ -415,13 +415,13 @@ export default class TeamRecruit extends Vue {
 }
 
 .recruit-title {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
   margin: 0 0 4px;
 }
 
 .recruit-subtitle {
-  font-size: 13px;
+  font-size: 16px;
   opacity: 0.8;
   margin: 0;
 }
@@ -447,7 +447,7 @@ export default class TeamRecruit extends Vue {
 }
 
 .filter-row-label {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #888;
   flex-shrink: 0;
@@ -473,7 +473,7 @@ export default class TeamRecruit extends Vue {
   border: 1px solid #ddd;
   border-radius: 16px;
   background: #fff;
-  font-size: 12px;
+  font-size: 15px;
   color: #555;
   white-space: nowrap;
   cursor: pointer;
@@ -500,7 +500,7 @@ export default class TeamRecruit extends Vue {
   gap: 8px;
   padding: 60px 0;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .loading-wrap i,
@@ -550,7 +550,7 @@ export default class TeamRecruit extends Vue {
   align-items: center;
   justify-content: center;
   color: #adb5bd;
-  font-size: 20px;
+  font-size: 22px;
 }
 
 .team-info {
@@ -566,13 +566,13 @@ export default class TeamRecruit extends Vue {
 }
 
 .team-name {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   color: #333;
 }
 
 .manner-score {
-  font-size: 12px;
+  font-size: 15px;
   color: #061da1;
   font-weight: 600;
 }
@@ -580,7 +580,7 @@ export default class TeamRecruit extends Vue {
 .team-meta {
   display: flex;
   gap: 12px;
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
 }
 
@@ -601,7 +601,7 @@ export default class TeamRecruit extends Vue {
   background: #f0f2ff;
   color: #061da1;
   border-radius: 12px;
-  font-size: 11px;
+  font-size: 15px;
   white-space: nowrap;
 }
 
@@ -617,7 +617,7 @@ export default class TeamRecruit extends Vue {
   background: #f5f5f5;
   color: #666;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 15px;
   white-space: nowrap;
 }
 
@@ -625,7 +625,7 @@ export default class TeamRecruit extends Vue {
   text-align: center;
   padding: 16px;
   color: #061da1;
-  font-size: 14px;
+  font-size: 17px;
   cursor: pointer;
 }
 </style>

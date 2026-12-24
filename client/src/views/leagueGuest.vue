@@ -21,7 +21,7 @@
             @click="goToGuestDetail(guest)"
           >
             <div class="team-card-left">
-              <img :src="guest.logo" :alt="guest.name" class="team-logo">
+              <img :src="guest.logo | thumb" :alt="guest.name" class="team-logo">
             </div>
             <div class="team-card-right">
               <div class="team-tags">
@@ -34,7 +34,7 @@
               </div>
               <div class="guest-location-row">
                 <div class="guest-location">
-                  <img v-if="guest.teamLogo" :src="guest.teamLogo" :alt="guest.name" class="team-icon">
+                  <img v-if="guest.teamLogo" :src="guest.teamLogo | thumb" :alt="guest.name" class="team-icon">
                   <span>{{ guest.location }}</span>
                 </div>
                 <div class="guest-members">
@@ -107,7 +107,7 @@
                 @click="goToGuestDetail(guest)"
               >
                 <div class="team-card-left">
-                  <img :src="guest.logo" :alt="guest.name" class="team-logo">
+                  <img :src="guest.logo | thumb" :alt="guest.name" class="team-logo">
                 </div>
                 <div class="team-card-right">
                   <div class="team-tags">
@@ -121,7 +121,7 @@
                   </div>
                   <div class="guest-location-row">
                     <div class="guest-location">
-                      <img v-if="guest.teamLogo" :src="guest.teamLogo" :alt="guest.name" class="team-icon">
+                      <img v-if="guest.teamLogo" :src="guest.teamLogo | thumb" :alt="guest.name" class="team-icon">
                       <span>{{ guest.location }}</span>
                       <i class="el-icon-arrow-right"></i>
                     </div>
@@ -132,8 +132,8 @@
                   </div>
                 </div>
                 <div v-if="guest.isRecruitmentClosed" class="recruitment-overlay">
-                  <div class="recruitment-status">모집완료</div>
-                  <img v-if="guest.teamLogo" :src="guest.teamLogo" :alt="guest.name" class="small-team-logo">
+                  <div class="recruitment-status">{{ guest.closedLabel }}</div>
+                  <img v-if="guest.teamLogo" :src="guest.teamLogo | thumb" :alt="guest.name" class="small-team-logo">
                 </div>
               </div>
             </div>
@@ -159,6 +159,8 @@ import 'vue-slick-carousel/dist/vue-slick-carousel-theme.css';
 import {
   getGuestRecruitmentsByDateRange,
 } from '@/api/guest';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface GuestItem {
   uid: string
@@ -185,6 +187,7 @@ interface Match {
   currentMembers: number
   maxMembers: number
   isRecruitmentClosed: boolean
+  closedLabel: string
 }
 
 @Component({
@@ -200,6 +203,9 @@ export default class extends Vue {
   private isDragging = false
 
   private fromHandle = false
+
+  /** 펼친 상태에서 목록 맨 위에서 시작한 끌기 — 아래로 끌면 창을 닫는다 */
+  private contentPull = false
 
   private dragStartY = 0
 
@@ -242,7 +248,7 @@ export default class extends Vue {
       slidesToScroll: 1,
       arrows: false,
       centerMode: true,
-      centerPadding: '60px',
+      centerPadding: '24px',
       swipeToSlide: true,
       touchThreshold: 5,
       initialSlide: 0,
@@ -255,11 +261,10 @@ export default class extends Vue {
   }
 
   get upcomingGuestCards(): any[] {
-    return this.guestData.slice().sort((a: any, b: any) => {
-      const dateDiff = a.date.getTime() - b.date.getTime();
-      if (dateDiff !== 0) return dateDiff;
-      return (a.rawMatchTime || '').localeCompare(b.rawMatchTime || '');
-    });
+    // 추천 슬라이드엔 아직 신청할 수 있는 모집만
+    return this.guestData
+      .filter((g: any) => !g.isRecruitmentClosed)
+      .sort(byNearest((g: any) => this.guestTimestamp(g)));
   }
 
   private guestData: GuestItem[] = []
@@ -269,6 +274,19 @@ export default class extends Vue {
   private selectedDay: number = new Date().getDate()
 
   private showAllMonth = true
+
+  /** 창이 펼쳐져 있을 때만 문서 전체 클릭을 듣는다 — 창 위 빈 곳은 레이아웃의 헤더라 이 페이지의 @click이 닿지 않는다(2026-12) */
+  @Watch('isExpanded')
+  onSectionExpandedChanged(expanded: boolean): void {
+    document.removeEventListener('click', this.onOutsideTap);
+    if (!expanded) return;
+    // 펼친 그 클릭이 곧바로 닫기로 잡히지 않게 다음 틱에 붙인다
+    setTimeout(() => {
+      if (!this.isExpanded) return;
+      document.addEventListener('click', this.onOutsideTap);
+      this.$once('hook:beforeDestroy', () => document.removeEventListener('click', this.onOutsideTap));
+    }, 0);
+  }
 
   async created() {
     await this.loadData();
@@ -321,12 +339,13 @@ export default class extends Vue {
         const isFull = (guest.currentGuests || 0) >= (guest.maxGuests || 1)
           || guest.status === 'COMPLETED'
           || guest.status === 'CLOSED';
+        // 경기 시작 시각이 지나면 정원과 상관없이 마감 — 모집 상태값은 RECRUITING으로 남아 있어 목록에서 열린 모집처럼 보였다(2026-12)
+        const isStarted = matchTimestamp(guest.matchDate, guest.matchTime) <= Date.now();
 
         const logoUrl = (() => {
           const url = guest.teamLogoUrl;
           if (!url) return this.getTeamLogo(guest.teamName);
-          if (url.startsWith('http') || url.startsWith('/')) return url;
-          return `/api/attached-file/${url}`;
+          return fileUrl(url, THUMB.SMALL);
         })();
 
         return {
@@ -348,7 +367,8 @@ export default class extends Vue {
           maxMembers: guest.maxGuests || 0,
           teamMemberCount: guest.teamMemberCount || 0,
           maxPlayers: guest.maxPlayers || 0,
-          isRecruitmentClosed: isFull,
+          isRecruitmentClosed: isFull || isStarted,
+          closedLabel: isStarted ? '모집마감' : '모집완료',
         };
       });
     } catch (error) {
@@ -465,6 +485,24 @@ export default class extends Vue {
     return {};
   }
 
+  /** 펼친 창의 빈 곳(창 바깥)을 누르면 닫는다 — 버튼·입력·헤더 아이콘 등 누를 수 있는 곳은 제외(2026-12) */
+  private onOutsideTap(e: MouseEvent): void {
+    if (!this.isExpanded) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.league-section, button, a, input, select, textarea, i, img, svg, .el-select, .el-popover, .el-dialog, .el-message-box, .footer, [role="button"]')) return;
+    this.collapseSection();
+  }
+
+  private collapseSection(): void {
+    this.sectionTop = this.collapsedTop;
+    this.isExpanded = false;
+  }
+
+  private expandSection(): void {
+    this.sectionTop = this.expandedTop;
+    this.isExpanded = true;
+  }
+
   private onDragStart(e: TouchEvent | MouseEvent): void {
     const target = e.target as HTMLElement;
     this.fromHandle = !!target.closest('.league-section-handle');
@@ -472,8 +510,12 @@ export default class extends Vue {
 
     // 펼쳐진 상태에서 콘텐츠 영역을 터치한 경우, 패널 드래그 대신
     // 네이티브 스크롤이 동작하도록 드래그를 시작하지 않는다.
+    // 목록이 스크롤된 상태면 스크롤에 맡기고, 맨 위에 있으면 '아래로 끌기 = 닫기'로 받는다(2026-12)
+    this.contentPull = false;
     if (this.isExpanded && fromContent && !this.fromHandle) {
-      return;
+      const content = target.closest('.league-section-content') as HTMLElement | null;
+      if (content && content.scrollTop > 0) return;
+      this.contentPull = true;
     }
 
     this.isDragging = true;
@@ -509,6 +551,12 @@ export default class extends Vue {
 
     if (this.touchMoveIntent !== 'vertical') return;
 
+    // 목록 맨 위에서 위로 끄는 건 스크롤 — 창 끌기를 그만둔다
+    if (this.contentPull && deltaY < 0) {
+      this.isDragging = false;
+      return;
+    }
+
     if (e.cancelable) e.preventDefault();
 
     let newTop = this.dragStartTop + deltaY;
@@ -541,6 +589,16 @@ export default class extends Vue {
 
     const intent = this.touchMoveIntent;
     this.touchMoveIntent = 'unknown';
+
+    // 손잡이를 끌지 않고 누르기만 하면 열고 닫기
+    // (손가락이 몇 px 흔들리는 건 누른 것으로 본다)
+    if (wasDragging && this.fromHandle
+      && (this.pendingTop === null || Math.abs(this.pendingTop - this.dragStartTop) < 6)) {
+      this.pendingTop = null;
+      if (this.isExpanded) this.collapseSection();
+      else this.expandSection();
+      return;
+    }
 
     if (!wasDragging || intent === 'horizontal' || this.pendingTop === null) {
       this.pendingTop = null;
@@ -636,16 +694,21 @@ export default class extends Vue {
     return days;
   }
 
+  /** 모집 카드의 경기 시작 시각(ms) — date(Date) + rawMatchTime('HH:mm:ss') */
+  private guestTimestamp(g: any): number {
+    if (!g.date) return NaN;
+    const d: Date = g.date;
+    const [hh, mm] = (g.rawMatchTime || '00:00').split(':').map(Number);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh || 0, mm || 0).getTime();
+  }
+
   private hasGuestOnDay(day: number): boolean {
     return this.guestDaysSet.has(day);
   }
 
   get filteredGuests(): any[] {
-    const byDateTime = (a: any, b: any) => {
-      const dateDiff = a.date.getTime() - b.date.getTime();
-      if (dateDiff !== 0) return dateDiff;
-      return (a.rawMatchTime || '').localeCompare(b.rawMatchTime || '');
-    };
+    // 가까운 일정이 위(지난 모집은 그 아래 최근 순) — utils/sortByNearest
+    const byDateTime = byNearest((g: any) => this.guestTimestamp(g));
     if (this.showAllMonth) {
       return this.guestData
         .filter((g: any) => g.date
@@ -715,12 +778,12 @@ export default class extends Vue {
   text-align: center;
   padding: 40px 20px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 /* All button in date selector */
 .date-item.all-btn {
-  min-width: 44px;
+  min-width: 60px;
   flex-shrink: 0;
   align-items: center;
   left: 0;
@@ -729,7 +792,7 @@ export default class extends Vue {
 }
 
 .date-item.all-btn .day-number {
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 700;
 }
 
@@ -747,8 +810,8 @@ export default class extends Vue {
 }
 
 .match-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #061da1;
   margin: 2px auto 0;
@@ -766,11 +829,11 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .loading-container i {
-  font-size: 24px;
+  font-size: 26px;
   margin-bottom: 10px;
 }
 
@@ -778,7 +841,7 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .match-vs {
@@ -796,7 +859,7 @@ export default class extends Vue {
 }
 
 .vs-badge {
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   color: #ff6600;
   background: rgba(255, 102, 0, 0.1);
@@ -805,7 +868,7 @@ export default class extends Vue {
 }
 
 .match-teams-names {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #333;
   margin-bottom: 4px;
@@ -818,11 +881,11 @@ export default class extends Vue {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 15px;
   color: #666;
 }
 
 .team-location i {
-  font-size: 12px;
+  font-size: 15px;
 }
 </style>

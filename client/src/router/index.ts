@@ -260,6 +260,8 @@ export const constantRoutes: Array<RouteConfig> = [
 				name: 'BillingResult',
 				meta: {
 					title: '카드 등록 결과',
+					// 직전 히스토리가 이니시스 결제창이라 헤더 뒤로가기 시 결제를 다시 타게 됨 → 홈으로
+					backToHome: true,
 				},
 				component: () => import('@/views/billingResult.vue'),
 			},
@@ -387,6 +389,13 @@ export const constantRoutes: Array<RouteConfig> = [
 				component: () => import('@/views/serviceInfo.vue'),
 			},
 			{
+				// Google Play 계정 삭제 URL로 등록 — 비로그인 공개 페이지여야 함(requiresAuth 금지)
+				path: '/account-delete',
+				name: 'AccountDelete',
+				meta: { title: '계정 삭제 안내' },
+				component: () => import('@/views/accountDelete.vue'),
+			},
+			{
 				path: '/team-settings',
 				name: 'TeamSettings',
 				meta: {
@@ -409,6 +418,14 @@ export const constantRoutes: Array<RouteConfig> = [
 					title: '가입 신청 현황',
 				},
 				component: () => import('@/views/pendingApproval.vue'),
+			},
+			{
+				path: '/team-member-fee',
+				name: 'TeamMemberFee',
+				meta: {
+					title: '회비·회원 관리',
+				},
+				component: () => import('@/views/teamMemberFee.vue'),
 			},
 			{
 				path: '/pending-manage',

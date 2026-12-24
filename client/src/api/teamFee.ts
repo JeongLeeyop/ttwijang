@@ -106,3 +106,65 @@ export function cancelSubscription() {
     method: 'post',
   });
 }
+
+// ── 운영자: 회비·회원 관리 (팀 설정) ──
+
+export interface MemberFeeStatus {
+  userUid: string
+  userName: string | null
+  profileImageUrl: string | null
+  role: string
+  status: string
+  joinedDate: string | null
+  /** 팀에 가입비가 없으면 null */
+  joinFeePaid: boolean | null
+  /** ACTIVE | PENDING | CANCELLED | NONE, 팀에 월 회비가 없으면 null */
+  subscriptionStatus: string | null
+  currentMonthPaid: boolean | null
+  lastPaidDate: string | null
+  lastPaidAmount: number | null
+}
+
+export interface MonthlyReportItem {
+  stadiumName: string
+  matchDate: string
+  userName: string | null
+  amount: number
+  createdDate: string
+  itemType: 'MATCH' | 'MONTHLY_FEE' | 'JOIN_FEE' | 'SPONSORSHIP'
+}
+
+export interface MonthlyReport {
+  period: string
+  totalAmount: number
+  joinFeeAmount: number
+  joinFeeCount: number
+  monthlyFeeAmount: number
+  monthlyFeeCount: number
+  matchAmount: number
+  matchCount: number
+  sponsorshipAmount: number
+  sponsorshipCount: number
+  /** 정산 수수료율(%) · 수수료 · 송금 수수료 · 실지급액 — 정산서가 없으면(NONE) 현재 설정 기준 예상값 */
+  feeRate: number | null
+  feeAmount: number
+  transferFee: number
+  payoutAmount: number
+  settlementDays: number
+  /** NONE | PENDING | REQUESTING | REQUESTED | FAILED | COMPLETED */
+  settlementStatus: string
+  /** 이니시스 지급일 yyyyMMdd — 지급 요청 후에만 */
+  payoutDate: string | null
+  items: MonthlyReportItem[]
+}
+
+export const getMemberFeeStatus = (teamUid: string) => request({
+  url: `/team-fee/${teamUid}/members`,
+  method: 'get',
+});
+
+export const getMonthlyReport = (teamUid: string, period: string) => request({
+  url: `/team-fee/${teamUid}/monthly`,
+  method: 'get',
+  params: { period },
+});

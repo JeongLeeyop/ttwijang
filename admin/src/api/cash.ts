@@ -21,8 +21,20 @@ export const adminAdjustPoint = (data: {
 export const getAdminUserTransactions = (userUid: string, params?: {
   page?: number
   size?: number
+  type?: string
 }) => request({
   url: `${PATH}/transactions/${userUid}`,
+  method: 'get',
+  params: params ? { ...params, page: params.page ? params.page - 1 : 0 } : undefined,
+});
+
+export const getAdminExpiredLogs = (params?: {
+  page?: number
+  size?: number
+  startDate?: string
+  endDate?: string
+}) => request({
+  url: `${PATH}/expired`,
   method: 'get',
   params: params ? { ...params, page: params.page ? params.page - 1 : 0 } : undefined,
 });

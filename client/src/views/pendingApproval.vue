@@ -45,7 +45,7 @@
         <div class="team-card-header">
           <div class="team-logo-wrap">
             <img
-              :src="pendingInfo.teamLogoUrl || defaultLogo"
+              :src="(pendingInfo.teamLogoUrl || defaultLogo) | thumb"
               :alt="pendingInfo.teamName"
               class="team-logo-img"
             >
@@ -198,7 +198,7 @@ export default class PendingApproval extends Vue {
       this.$router.replace('/match');
     } catch (error) {
       console.error('가입 신청 취소 실패:', error);
-      this.$message.error('가입 신청 취소에 실패했습니다.');
+      this.$message.error(error?.response?.data?.message || '가입 신청 취소에 실패했습니다.');
     } finally {
       this.isCancelling = false;
     }
@@ -236,14 +236,14 @@ export default class PendingApproval extends Vue {
 .back-button {
   background: none;
   border: none;
-  font-size: 22px;
+  font-size: 24px;
   color: #333;
   cursor: pointer;
   padding: 4px;
 }
 
 .header-title {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
   color: #222;
   margin: 0;
@@ -291,14 +291,14 @@ export default class PendingApproval extends Vue {
 }
 
 .empty-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #333;
   margin: 0 0 8px;
 }
 
 .empty-desc {
-  font-size: 14px;
+  font-size: 17px;
   color: #888;
   margin: 0 0 24px;
   line-height: 1.5;
@@ -310,7 +310,7 @@ export default class PendingApproval extends Vue {
   color: #fff;
   border: none;
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -345,17 +345,17 @@ export default class PendingApproval extends Vue {
   background: #FFF3E0;
   color: #E65100;
   border-radius: 20px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   margin-bottom: 12px;
 }
 
 .status-badge i {
-  font-size: 16px;
+  font-size: 19px;
 }
 
 .status-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #888;
   line-height: 1.6;
   margin: 0;
@@ -400,7 +400,7 @@ export default class PendingApproval extends Vue {
 }
 
 .team-name {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 800;
   color: #222;
   margin: 0 0 4px;
@@ -413,7 +413,7 @@ export default class PendingApproval extends Vue {
 }
 
 .meta-item {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
   display: flex;
   align-items: center;
@@ -421,7 +421,7 @@ export default class PendingApproval extends Vue {
 }
 
 .meta-item i {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .team-card-body {
@@ -441,13 +441,13 @@ export default class PendingApproval extends Vue {
 }
 
 .info-label {
-  font-size: 13px;
+  font-size: 16px;
   color: #888;
   font-weight: 500;
 }
 
 .info-value {
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
   font-weight: 600;
 }
@@ -457,7 +457,7 @@ export default class PendingApproval extends Vue {
   background: #f5f5f5;
   padding: 2px 8px;
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 16px;
   letter-spacing: 1px;
 }
 
@@ -472,7 +472,7 @@ export default class PendingApproval extends Vue {
 }
 
 .section-title {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #333;
   margin: 0 0 16px;
@@ -530,7 +530,7 @@ export default class PendingApproval extends Vue {
 }
 
 .timeline-label {
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
   font-weight: 600;
 }
@@ -540,7 +540,7 @@ export default class PendingApproval extends Vue {
 }
 
 .timeline-date {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
 }
 
@@ -562,7 +562,7 @@ export default class PendingApproval extends Vue {
   color: #ff4757;
   border: 1.5px solid #ff4757;
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s;
@@ -578,7 +578,7 @@ export default class PendingApproval extends Vue {
 }
 
 .cancel-hint {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   margin: 10px 0 0;
 }

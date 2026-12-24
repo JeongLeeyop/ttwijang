@@ -55,9 +55,7 @@ SDK에 맡기면 보내는 값과 분기 기준이 구조적으로 항상 일치
 - `window.open`을 가로채 팝업 위치를 잡던 예전 코드(`openCenteredPopup`)는 제거함. SDK에서
   `window.open`은 `directPay`(간편결제 다이렉트 호출) 경로에서만 쓰는데 우리는 안 씀.
 - ⚠️ SDK는 `P_DEVICE_TYPE`이 `'WEB'`으로 정해지고 `P_RESERVED` 필드가 존재하면 `JSON.parse(P_RESERVED)`
-  를 한다. 우리 `P_RESERVED`(iOS 앱 복귀용 `app_scheme=...`)는 JSON이 아니라 **PC에서 이 조합이 되면
-  결제창 호출 자체가 터진다.** 지금은 `isIOS() && isNativeApp()`일 때만 P_RESERVED를 붙이므로
-  PC(=WEB)와 겹치지 않아 안전하지만, **P_RESERVED를 다른 용도로 추가할 때는 반드시 이 제약을 확인할 것.**
+  를 한다. **P_RESERVED는 항상 JSON 문자열로 보낼 것** — 옵션을 여러 개 쓰면 한 객체에 합쳐서 보냄.
 
 ## 앱(웹뷰) 환경 대응 (2026-08, manual.inicis.com/pay/pro.html "(WebView) 앱 연동 참고사항" 기준)
 
@@ -75,7 +73,7 @@ SDK에 맡기면 보내는 값과 분기 기준이 구조적으로 항상 일치
   전체 목록 반영 완료.
 - **iOS 앱 전환/복귀**: `Info.plist`에 `LSApplicationQueriesSchemes`(카드/은행/간편결제 앱 스킴
   전체)와 자체 스킴(`ttwijang`, `CFBundleURLTypes`) 등록. 신용카드 결제 시
-  `P_RESERVED = app_scheme=ttwijang://`를 실어 보내야 앱카드/계좌이체 앱이 결제 후 우리 앱으로
+  `P_RESERVED = {"app_scheme":"ttwijang://"}`를 실어 보내야 앱카드/계좌이체 앱이 결제 후 우리 앱으로
   돌아옴(iOS 전용 요구사항, Android는 해당 없음) — `client/src/utils/nativeApp.ts`의
   `isNativeApp()+isIOS()`가 참일 때만 `cashCharge.vue`/`teamFeeManage.vue`에서 붙임(일반 모바일
   브라우저 사용자에게 실재하지 않는 스킴을 보내면 오히려 복귀가 깨질 수 있어서 조건부로만 전송).
@@ -83,10 +81,10 @@ SDK에 맡기면 보내는 값과 분기 기준이 구조적으로 항상 일치
   발생. 네이티브 앱 감지는 UA 대신 `initialUserScripts`로 문서 시작 시점에
   `window.__TTWIJANG_APP__ = true`를 주입하는 방식을 씀.
 
-⚠️ **미검증**: `P_RESERVED`가 다른 곳에선 JSON(`'{"email":"...","phonenum":"..."}'`)으로 문서화돼
-있는데 `app_scheme` 예시만 raw key=value(`app_scheme=가맹점스키마명://`)로 나와 있어서 형식이
-문서상 일관되지 않음 — 문서에 나온 그대로(raw) 구현했지만, 실제 iOS 실기기로 카드/앱카드 결제
-테스트해서 결제 후 앱 복귀가 정상 동작하는지 확인 필요.
+⚠️ **P_RESERVED 형식**: 문서 iOS 섹션엔 `app_scheme=가맹점스키마명://`(raw key=value)로 나와 있지만,
+PRO 결제창에 그대로 보냈더니 iOS 앱에서 **"P_RESERVED 데이터 세팅이 잘못되었습니다"**로 결제창이 막혔음
+(2026-10 TestFlight). 지금은 `{"app_scheme":"ttwijang://"}` JSON으로 보냄 — 결제 후 앱 복귀까지
+iOS 실기기에서 확인 필요.
 
 ## 결제 용도(PaymentRequest.purpose) — 결제창/콜백 공용
 
@@ -118,6 +116,29 @@ SDK에 맡기면 보내는 값과 분기 기준이 구조적으로 항상 일치
 4. PaymentController가 팝업을 닫고 opener(원래 탭)를 payment/result로 이동시키는 작은 HTML 응답
    (INIPayPro 결제창은 팝업 방식이라 Toss처럼 단순 리다이렉트가 안 됨 — window.opener 사용)
 ```
+
+## 콜백 검증 · 망취소 (2026-11-30)
+
+콜백(P_NEXT_URL)은 사용자 브라우저가 보내는 POST라 **값을 전부 위조할 수 있다**(경로도 permitAll). 그래서 `InicisPaymentServiceImpl`은:
+
+- `P_IDCNAME`을 문서 값 **`fc`/`ks`/`stg`만 허용**. 예전엔 그대로 호스트에 끼워 넣어 `evil.com/x?` 같은 값으로 승인 요청을
+  공격자 서버로 보내고 가짜 `P_STATUS=00`으로 **무료 충전이 가능했다.**
+- 승인 요청의 `P_MID`는 `inicis.mid`, `P_AMT`는 `PaymentRequest.amount`(콜백 값 안 씀).
+- 승인 응답의 `P_OID`·`P_AMT`·`P_MID`를 대조(응답에 있을 때만 — 없으면 WARN), `P_APPL_TID`는 필수.
+- 승인 후 검증 실패·충전 실패 시 **망취소** `https://{P_IDCNAME}paypro.inicis.com/payment/v1/rest/payNetCancel.ini`
+  (P_MID, P_AUTH_TID, P_AMT, P_OID, P_CANCEL_MSG, P_TIMESTAMP, P_CHKFAKE=BASE64(SHA512(P_AMT+P_OID+P_TIMESTAMP+HashKey))).
+  가능 시간: 승인TID 기준 1분 이내. 망취소도 실패하면 `망취소 실패 — 이니시스 관리자에서 수동 취소 필요` ERROR 로그.
+- `PaymentRequest`는 `findByOrderIdForUpdate`로 잠가 같은 주문 콜백 동시 도착 시 한 번만 충전.
+  ⚠️ 잠금 직후 `entityManager.refresh(.., PESSIMISTIC_WRITE)` 필수(2026-12-01) — 컨트롤러가 같은 트랜잭션에서 주문을 먼저 읽어 두기 때문에,
+  refresh 없이는 Hibernate가 잠금 쿼리 결과를 무시하고 옛 객체(status=0)를 돌려줘 잠금이 무력했다.
+- 승인 응답 `P_TYPE=VBANK`(가상계좌)는 충전하지 않고 망취소 — 결제수단(`P_PAY_TYPE=CARD`)은 브라우저 값이라 바꿀 수 있고,
+  가상계좌 승인은 입금 전 "계좌 발급"이라 그대로 충전하면 돈 없이 캐시가 생긴다. 입금통보(P_NOTI_URL) 처리는 없음.
+- 주문번호 = MID + 밀리초 + 난수 4자리(2026-12-01). 밀리초만 쓰면 동시 요청끼리 겹쳤다(`order_id` 유니크 제약 없음).
+- 승인 요청 자체가 타임아웃·연결 끊김이면(응답 불명) 승인됐을 수 있으므로 **망취소 후 실패 처리**(2026-12-01).
+- 이 클래스와 `InicisApiClient`(환불)는 `WebClient.builder().build()`라 타임아웃 설정이 없다 → `.block(30초)`. 없으면 응답이 안 올 때
+  주문 행·지갑 잠금을 쥔 채 무기한 대기했다. 환불이 타임아웃이면 `환불 결과 불명` ERROR — 실제로 취소됐을 수 있어 수동 대사 필요.
+- ⚠️ 커밋(컨트롤러 트랜잭션 종료) 자체가 실패하면 망취소가 안 된다 — 남은 위험.
+- [ ] 망취소 실거래 미검증 — 테스트 MID로 승인 직후 강제 예외를 내 확인 필요.
 
 ## 결제 취소(환불) — `InicisApiClient`
 

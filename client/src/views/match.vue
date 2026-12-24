@@ -110,7 +110,7 @@
                 @click="goToMatchDetail(match)"
               >
                 <div class="team-card-left">
-                  <img :src="match.logo" :alt="match.name" class="team-logo">
+                  <img :src="match.logo | thumb" :alt="match.name" class="team-logo">
                 </div>
                 <div class="team-card-right">
                   <div class="team-tags">
@@ -167,6 +167,9 @@ import {
 } from '@/api/team';
 import { getMyTeamMatches } from '@/api/match';
 import { getGuestRecruitmentsByDateRange } from '@/api/guest';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { isMatchEnded } from '@/utils/matchTime';
+import { byNearest } from '@/utils/sortByNearest';
 
 interface MatchCard {
   uid: string
@@ -240,6 +243,9 @@ export default class extends Vue {
 
   private fromHandle = false
 
+  /** 펼친 상태에서 목록 맨 위에서 시작한 끌기 — 아래로 끌면 창을 닫는다 */
+  private contentPull = false
+
   private dragStartY = 0
 
   private dragStartClientX = 0
@@ -294,7 +300,8 @@ export default class extends Vue {
 
   get filteredMatches(): MatchCard[] {
     const now = Date.now();
-    const byProximity = (a: MatchCard, b: MatchCard) => a.date.getTime() - b.date.getTime();
+    // 가까운 일정이 위(지난 경기는 그 아래 최근 순) — utils/sortByNearest
+    const byProximity = byNearest((m: MatchCard) => m.date.getTime());
 
     if (this.showAllMonth) {
       return this.matchData
@@ -389,6 +396,24 @@ export default class extends Vue {
     return {};
   }
 
+  /** 펼친 창의 빈 곳(창 바깥)을 누르면 닫는다 — 버튼·입력·헤더 아이콘 등 누를 수 있는 곳은 제외(2026-12) */
+  private onOutsideTap(e: MouseEvent): void {
+    if (!this.isExpanded) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.league-section, button, a, input, select, textarea, i, img, svg, .el-select, .el-popover, .el-dialog, .el-message-box, .footer, [role="button"]')) return;
+    this.collapseSection();
+  }
+
+  private collapseSection(): void {
+    this.sectionTop = this.collapsedTop;
+    this.isExpanded = false;
+  }
+
+  private expandSection(): void {
+    this.sectionTop = this.expandedTop;
+    this.isExpanded = true;
+  }
+
   private onDragStart(e: TouchEvent | MouseEvent): void {
     const target = e.target as HTMLElement;
     this.fromHandle = !!target.closest('.league-section-handle');
@@ -396,8 +421,12 @@ export default class extends Vue {
 
     // 펼쳐진 상태에서 콘텐츠 영역을 터치한 경우, 패널 드래그 대신
     // 네이티브 스크롤이 동작하도록 드래그를 시작하지 않는다.
+    // 목록이 스크롤된 상태면 스크롤에 맡기고, 맨 위에 있으면 '아래로 끌기 = 닫기'로 받는다(2026-12)
+    this.contentPull = false;
     if (this.isExpanded && fromContent && !this.fromHandle) {
-      return;
+      const content = target.closest('.league-section-content') as HTMLElement | null;
+      if (content && content.scrollTop > 0) return;
+      this.contentPull = true;
     }
 
     this.isDragging = true;
@@ -433,6 +462,12 @@ export default class extends Vue {
 
     if (this.touchMoveIntent !== 'vertical') return;
 
+    // 목록 맨 위에서 위로 끄는 건 스크롤 — 창 끌기를 그만둔다
+    if (this.contentPull && deltaY < 0) {
+      this.isDragging = false;
+      return;
+    }
+
     if (e.cancelable) e.preventDefault();
 
     let newTop = this.dragStartTop + deltaY;
@@ -465,6 +500,16 @@ export default class extends Vue {
 
     const intent = this.touchMoveIntent;
     this.touchMoveIntent = 'unknown';
+
+    // 손잡이를 끌지 않고 누르기만 하면 열고 닫기
+    // (손가락이 몇 px 흔들리는 건 누른 것으로 본다)
+    if (wasDragging && this.fromHandle
+      && (this.pendingTop === null || Math.abs(this.pendingTop - this.dragStartTop) < 6)) {
+      this.pendingTop = null;
+      if (this.isExpanded) this.collapseSection();
+      else this.expandSection();
+      return;
+    }
 
     if (!wasDragging || intent === 'horizontal' || this.pendingTop === null) {
       this.pendingTop = null;
@@ -570,6 +615,19 @@ export default class extends Vue {
     this.$router.push('/pending-approval');
   }
 
+  /** 창이 펼쳐져 있을 때만 문서 전체 클릭을 듣는다 — 창 위 빈 곳은 레이아웃의 헤더라 이 페이지의 @click이 닿지 않는다(2026-12) */
+  @Watch('isExpanded')
+  onSectionExpandedChanged(expanded: boolean): void {
+    document.removeEventListener('click', this.onOutsideTap);
+    if (!expanded) return;
+    // 펼친 그 클릭이 곧바로 닫기로 잡히지 않게 다음 틱에 붙인다
+    setTimeout(() => {
+      if (!this.isExpanded) return;
+      document.addEventListener('click', this.onOutsideTap);
+      this.$once('hook:beforeDestroy', () => document.removeEventListener('click', this.onOutsideTap));
+    }, 0);
+  }
+
   async created() {
     this.currentYear = new Date().getFullYear();
     this.currentMonthIndex = new Date().getMonth();
@@ -664,7 +722,10 @@ export default class extends Vue {
             matchDate.setMinutes(parseInt(timeParts[1], 10) || 0);
           }
         }
-        const isCompleted = match.status === 'COMPLETED' || match.status === 'CANCELLED';
+        // 운영진이 종료를 누르기 전이라도 경기 끝 시각(시작 + 소요 시간)이 지나면 종료로 보인다(2026-12-11)
+        const isEnded = match.status === 'COMPLETED'
+          || (match.status !== 'CANCELLED' && isMatchEnded(match.matchDate, match.matchTime, match.durationHours));
+        const isCompleted = isEnded || match.status === 'CANCELLED';
 
         return {
           uid: match.uid,
@@ -672,7 +733,7 @@ export default class extends Vue {
           logo: (() => {
             const raw = match.hostTeamLogoUrl;
             if (!raw) return this.getTeamLogo(match.hostTeamName || this.myTeamInfo!.name);
-            return (raw.startsWith('http') || raw.startsWith('/')) ? raw : `/api/attached-file/${raw}`;
+            return fileUrl(raw, THUMB.SMALL);
           })(),
           matchTypeLabel: this.formatMatchType(match.matchType),
           manner: match.hostTeamMannerScore || 0,
@@ -681,8 +742,8 @@ export default class extends Vue {
           matchDay: dayNames[matchDate.getDay()],
           matchTime: this.formatTime(match.matchTime),
           stadiumName: match.stadiumName || '',
-          statusLabel: this.formatStatus(match.status),
-          statusKey: (match.status || '').toLowerCase(),
+          statusLabel: isEnded ? '경기종료' : this.formatStatus(match.status),
+          statusKey: isEnded ? 'completed' : (match.status || '').toLowerCase(),
           isCompleted,
           hasGuestRecruitment: match.hasGuestRecruitment || false,
           guestCurrentMembers: match.guestCurrentMembers || 0,
@@ -827,7 +888,7 @@ export default class extends Vue {
 }
 
 .team-section .loading-text {
-  font-size: 14px;
+  font-size: 17px;
   color: #606266;
   margin: 0;
 }
@@ -855,20 +916,20 @@ export default class extends Vue {
 }
 
 .my-team-name {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: bold;
   color: #333;
   margin-bottom: 4px;
 }
 
 .my-team-code {
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
 }
 
 .pending-notice {
   padding:0 30px;
-  font-size: 13px;
+  font-size: 16px;
   color: #e6a23c;
   margin-top: 8px;
   display: flex;
@@ -884,7 +945,7 @@ export default class extends Vue {
 
 .pending-arrow {
   margin-left: auto;
-  font-size: 14px;
+  font-size: 17px;
   color: #ccc;
 }
 
@@ -893,7 +954,7 @@ export default class extends Vue {
   text-align: center;
   padding: 40px 20px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .match-status-tag {
@@ -922,7 +983,7 @@ export default class extends Vue {
 
 /* All button in date selector */
 .date-item.all-btn {
-  min-width: 44px;
+  min-width: 60px;
   flex-shrink: 0;
   align-items: center;
   left: 0;
@@ -931,7 +992,7 @@ export default class extends Vue {
 }
 
 .date-item.all-btn .day-number {
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 700;
 }
 
@@ -949,8 +1010,8 @@ export default class extends Vue {
 }
 
 .match-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #061da1;
   margin: 2px auto 0;

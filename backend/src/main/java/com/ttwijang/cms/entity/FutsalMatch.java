@@ -91,6 +91,10 @@ public class FutsalMatch implements Serializable {
     // 원정팀 득점
     private Integer awayScore;
 
+    // 스코어 입력을 위임받은 참석자(팀 신청자 중 1명, 게스트 제외). null이면 운영진만 입력(2026-12-15)
+    @Column(length = 36)
+    private String scoreDelegateUid;
+
     // 추가 안내 사항
     @Column(columnDefinition = "TEXT")
     private String additionalInfo;

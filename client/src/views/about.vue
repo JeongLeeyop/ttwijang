@@ -254,7 +254,7 @@ export default class AboutPage extends Vue {
 }
 
 .hero-tagline {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: rgba(255,255,255,0.7);
   letter-spacing: 1px;
@@ -262,7 +262,7 @@ export default class AboutPage extends Vue {
 }
 
 .hero-desc {
-  font-size: 14px;
+  font-size: 17px;
   color: rgba(255,255,255,0.85);
   line-height: 1.7;
   margin-bottom: 28px;
@@ -284,14 +284,14 @@ export default class AboutPage extends Vue {
 }
 
 .stat-num {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 900;
   color: #ffd700;
   margin-bottom: 2px;
 }
 
 .stat-label {
-  font-size: 11px;
+  font-size: 15px;
   color: rgba(255,255,255,0.7);
 }
 
@@ -316,7 +316,7 @@ export default class AboutPage extends Vue {
 }
 
 .section-tag {
-  font-size: 10px;
+  font-size: 15px;
   font-weight: 800;
   color: #061da1;
   background: rgba(6,29,161,0.08);
@@ -328,7 +328,7 @@ export default class AboutPage extends Vue {
 }
 
 .section-title {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 800;
   color: #111;
   margin: 0 0 12px;
@@ -336,7 +336,7 @@ export default class AboutPage extends Vue {
 }
 
 .section-desc {
-  font-size: 14px;
+  font-size: 17px;
   color: #555;
   line-height: 1.7;
 }
@@ -347,7 +347,7 @@ export default class AboutPage extends Vue {
   border-left: 3px solid #061da1;
   padding: 12px 14px;
   border-radius: 0 10px 10px 0;
-  font-size: 13px;
+  font-size: 16px;
   color: #061da1;
   font-weight: 600;
   line-height: 1.6;
@@ -355,7 +355,7 @@ export default class AboutPage extends Vue {
 }
 
 .quote-mark {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 900;
   line-height: 0;
   vertical-align: -4px;
@@ -386,7 +386,7 @@ export default class AboutPage extends Vue {
 }
 
 .feature-icon {
-  font-size: 22px;
+  font-size: 24px;
 }
 
 .blue   { background: #e8eeff; }
@@ -397,7 +397,7 @@ export default class AboutPage extends Vue {
 .red    { background: #ffeaea; }
 
 .feature-name {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #111;
   text-align: left;
@@ -405,7 +405,7 @@ export default class AboutPage extends Vue {
 }
 
 .feature-desc {
-  font-size: 12px;
+  font-size: 15px;
   color: #777;
   line-height: 1.5;
 }
@@ -433,7 +433,7 @@ export default class AboutPage extends Vue {
   border-radius: 50%;
   background: #061da1;
   color: #fff;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -458,7 +458,7 @@ export default class AboutPage extends Vue {
 }
 
 .flow-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #111;
   margin-bottom: 3px;
@@ -466,7 +466,7 @@ export default class AboutPage extends Vue {
 }
 
 .flow-desc {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
 }
 
@@ -477,7 +477,7 @@ export default class AboutPage extends Vue {
 }
 
 .value-title {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 800;
   color: #444;
   margin: 0 0 12px;
@@ -503,14 +503,14 @@ export default class AboutPage extends Vue {
 }
 
 .value-name {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 800;
   color: #111;
   margin-bottom: 4px;
 }
 
 .value-desc {
-  font-size: 11px;
+  font-size: 15px;
   color: #888;
   line-height: 1.4;
 }
@@ -531,13 +531,13 @@ export default class AboutPage extends Vue {
 }
 
 .contact-title {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   margin-bottom: 8px;
 }
 
 .contact-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: rgba(255,255,255,0.75);
   line-height: 1.6;
   margin-bottom: 16px;
@@ -557,7 +557,7 @@ export default class AboutPage extends Vue {
   border: 1px solid rgba(255,255,255,0.3);
   border-radius: 20px;
   padding: 7px 16px;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
 }
 

@@ -14,7 +14,7 @@
         <div class="team-info-header">
           <div class="team-logo-wrap">
             <img
-              :src="teamInfo.logoUrl || defaultLogo"
+              :src="(teamInfo.logoUrl || defaultLogo) | thumb"
               :alt="teamInfo.name"
               class="team-logo-img"
             >
@@ -46,14 +46,25 @@
             </div>
           </div>
 
-          <!-- 환불 계좌 -->
+          <!-- 회비·회원 관리 -->
+          <div class="settings-menu-item" @click="goToMemberFee">
+            <div class="menu-label-row">
+              <span class="menu-label">회비·회원 관리</span>
+              <i class="el-icon-arrow-right menu-arrow"></i>
+            </div>
+          </div>
+
+          <!-- 지급 계좌 (정산금 받을 운영자 본인 계좌) -->
           <div class="settings-menu-item" @click="openBankDialog">
             <div class="menu-label-row">
               <span class="menu-label">
-                환불 계좌
-                <span v-if="teamInfo.refundBankName" class="bank-summary"> · {{ teamInfo.refundBankName }} {{ teamInfo.refundBankAccount }}</span>
+                지급 계좌
+                <span v-if="payoutAccount && payoutAccount.saved" class="bank-summary">
+                  · {{ bankLabel(payoutAccount.bankCode) }} {{ payoutAccount.accountNo }}
+                </span>
+                <span v-if="payoutAccount" :class="['payout-status', `payout-status--${payoutStatusKey}`]">{{ payoutStatusLabel }}</span>
               </span>
-              <span class="menu-tag tag-info" @click.stop="openBankDialog">정보수정</span>
+              <span class="menu-tag tag-info" @click.stop="openBankDialog">{{ payoutAccount && payoutAccount.saved ? '정보수정' : '등록' }}</span>
             </div>
           </div>
 
@@ -66,16 +77,41 @@
           </div>
         </div>
 
-        <!-- 환불 계좌 등록 다이얼로그 -->
-        <el-dialog title="환불 계좌 등록" :visible.sync="bankDialogVisible" width="340px" :append-to-body="true">
+        <!-- 지급 계좌 등록 다이얼로그 -->
+        <el-dialog title="지급 계좌 등록" :visible.sync="bankDialogVisible" width="340px" :append-to-body="true">
+          <p class="bank-desc">
+            팀 정산금(매치 참가비·회비·가입비·광고비)을 받을 계좌입니다.
+            저장하면 KG이니시스 지급대행에 바로 등록됩니다. 본인 확인 정보는 <b>운영자 본인</b> 것으로 입력해주세요.
+          </p>
+          <div
+            v-if="payoutAccount && payoutAccount.status && payoutAccount.status !== 'REGISTERED' && payoutAccount.resultMsg"
+            class="bank-error"
+          >
+            {{ payoutAccount.resultMsg }}
+          </div>
           <el-form :model="bankForm" label-position="top" size="small">
-            <el-form-item label="은행명">
-              <el-input v-model="bankForm.refundBankName" placeholder="예) 국민은행" />
+            <el-form-item label="은행" required>
+              <el-select v-model="bankForm.bankCode" filterable placeholder="은행 선택" style="width:100%">
+                <el-option v-for="b in banks" :key="b.code" :label="b.name" :value="b.code" />
+              </el-select>
             </el-form-item>
-            <el-form-item label="계좌번호">
-              <el-input v-model="bankForm.refundBankAccount" placeholder="예) 123-456-789012" />
+            <el-form-item label="계좌번호" required>
+              <el-input v-model="bankForm.accountNo" inputmode="numeric" placeholder="숫자만 입력" maxlength="20" />
+            </el-form-item>
+            <el-form-item label="예금주" required>
+              <el-input v-model="bankForm.accountHolder" placeholder="통장에 표시된 이름 그대로" maxlength="20" />
+            </el-form-item>
+            <el-form-item label="생년월일" required>
+              <el-input v-model="bankForm.birthDate" inputmode="numeric" placeholder="예) 19900101" maxlength="8" />
+            </el-form-item>
+            <el-form-item label="휴대전화번호" required>
+              <el-input v-model="bankForm.phone" inputmode="numeric" placeholder="숫자만 입력" maxlength="11" />
+            </el-form-item>
+            <el-form-item label="이메일" required>
+              <el-input v-model="bankForm.email" type="email" placeholder="example@email.com" />
             </el-form-item>
           </el-form>
+          <p class="bank-hint">생년월일·연락처는 지급대행사 본인 확인(자금세탁방지)에만 사용됩니다.</p>
           <span slot="footer">
             <el-button size="small" @click="bankDialogVisible = false">취소</el-button>
             <el-button size="small" type="primary" :loading="bankSaving" @click="saveBankInfo">저장</el-button>
@@ -193,10 +229,14 @@ import {
   getPendingLeaveRequests,
   getTeamMembers,
   delegateOwner,
-  updateTeam,
   checkTeamDeleteEligibility,
   requestDeleteTeam,
+  getTeamPayoutAccount,
+  saveTeamPayoutAccount,
+  PayoutAccount,
 } from '@/api/team';
+import { getUserInfo } from '@/api/user';
+import { BANKS, bankName, guessBankCode } from '@/utils/banks';
 
 @Component
 export default class TeamSettings extends Vue {
@@ -212,7 +252,31 @@ export default class TeamSettings extends Vue {
 
   private bankSaving = false
 
-  private bankForm = { refundBankName: '', refundBankAccount: '' }
+  private bankForm = {
+    bankCode: '', accountNo: '', accountHolder: '', birthDate: '', phone: '', email: '',
+  }
+
+  private banks = BANKS
+
+  private payoutAccount: PayoutAccount | null = null
+
+  get payoutStatusKey(): string {
+    const a = this.payoutAccount;
+    if (!a || !a.saved) return 'none';
+    if (a.status === 'REGISTERED') return 'ok';
+    if (a.status === 'FAILED') return 'fail';
+    return 'wait';
+  }
+
+  get payoutStatusLabel(): string {
+    return {
+      none: '미등록', ok: '등록 완료', fail: '등록 실패', wait: '확인 중',
+    }[this.payoutStatusKey] || '';
+  }
+
+  private bankLabel(code?: string | null): string {
+    return bankName(code);
+  }
 
   private delegateDialogVisible = false
 
@@ -251,7 +315,24 @@ export default class TeamSettings extends Vue {
     }
     if (this.teamUid) {
       await this.loadTeamInfo();
-      await Promise.all([this.loadPendingCount(), this.loadLeaveCount()]);
+      // 운영자 전용 화면 — 주소로 직접 들어온 팀원에게 위임·삭제·지급 계좌 메뉴가 그대로 보였다(2026-12-06, 서버는 거절)
+      if (!(await this.isCurrentUserOwner())) {
+        this.$message.warning('팀 운영자만 이용할 수 있습니다.');
+        const code = this.teamInfo && this.teamInfo.teamCode;
+        this.$router.replace(code ? `/team/${code}` : '/team').catch(() => undefined);
+        return;
+      }
+      await Promise.all([this.loadPendingCount(), this.loadLeaveCount(), this.loadPayoutAccount()]);
+    }
+  }
+
+  private async isCurrentUserOwner(): Promise<boolean> {
+    if (!this.teamInfo || !this.teamInfo.ownerUid) return false;
+    try {
+      const res = await getUserInfo();
+      return !!res.data && res.data.uid === this.teamInfo.ownerUid;
+    } catch (e) {
+      return false;
     }
   }
 
@@ -302,6 +383,13 @@ export default class TeamSettings extends Vue {
     });
   }
 
+  private goToMemberFee(): void {
+    this.$router.push({
+      path: '/team-member-fee',
+      query: { teamUid: this.teamUid },
+    });
+  }
+
   private goToLeaveManage(): void {
     this.$router.push({
       path: '/pending-manage',
@@ -309,28 +397,77 @@ export default class TeamSettings extends Vue {
     });
   }
 
-  private openBankDialog(): void {
+  private async loadPayoutAccount(): Promise<void> {
+    try {
+      const res = await getTeamPayoutAccount(this.teamUid);
+      this.payoutAccount = res.data || null;
+    } catch (e) {
+      // 운영자가 아니면 403/500 — 메뉴는 그대로 두고 상태만 숨긴다
+      this.payoutAccount = null;
+    }
+  }
+
+  private async openBankDialog(): Promise<void> {
+    if (!this.payoutAccount) await this.loadPayoutAccount();
+    const a: any = this.payoutAccount || {};
     this.bankForm = {
-      refundBankName: this.teamInfo.refundBankName || '',
-      refundBankAccount: this.teamInfo.refundBankAccount || '',
+      // 처음 등록이면 팀 생성 때 적은 환불 계좌(은행명 자유 입력)로 은행을 추정해 채운다
+      bankCode: a.bankCode || guessBankCode(a.teamRefundBankName || this.teamInfo.refundBankName),
+      accountNo: a.accountNo || (this.teamInfo.refundBankAccount || '').replace(/[^0-9]/g, ''),
+      accountHolder: a.accountHolder || '',
+      birthDate: a.birthDate || '',
+      phone: a.phone || '',
+      email: a.email || '',
     };
     this.bankDialogVisible = true;
   }
 
   private async saveBankInfo(): Promise<void> {
+    const f = this.bankForm;
+    const req = {
+      bankCode: f.bankCode,
+      accountNo: f.accountNo.replace(/[^0-9]/g, ''),
+      accountHolder: f.accountHolder.trim(),
+      birthDate: f.birthDate.replace(/[^0-9]/g, ''),
+      phone: f.phone.replace(/[^0-9]/g, ''),
+      email: f.email.trim(),
+    };
+    if (!req.bankCode) { this.$message.warning('은행을 선택해주세요.'); return; }
+    if (!req.accountNo) { this.$message.warning('계좌번호를 입력해주세요.'); return; }
+    if (!req.accountHolder) { this.$message.warning('예금주를 입력해주세요.'); return; }
+    if (req.birthDate.length !== 8) { this.$message.warning('생년월일 8자리를 입력해주세요. (예: 19900101)'); return; }
+    if (!req.phone) { this.$message.warning('휴대전화번호를 입력해주세요.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(req.email)) { this.$message.warning('이메일 형식을 확인해주세요.'); return; }
+
+    // 예금주가 운영자와 다르면 정산금이 다른 사람 계좌로 송금된다는 것을 한 번 더 확인
+    const ownerName = (this.payoutAccount && this.payoutAccount.ownerName) || '';
+    if (ownerName && ownerName.replace(/\s/g, '') !== req.accountHolder.replace(/\s/g, '')) {
+      try {
+        await this.$confirm(
+          `예금주(${req.accountHolder})가 운영자(${ownerName})와 다릅니다. 팀 정산금이 이 계좌로 송금됩니다. 등록할까요?`,
+          '예금주 확인',
+          { confirmButtonText: '등록', cancelButtonText: '취소', type: 'warning' },
+        );
+      } catch (e) {
+        return;
+      }
+    }
+
     this.bankSaving = true;
     try {
-      await updateTeam({
-        uid: this.teamUid,
-        refundBankName: this.bankForm.refundBankName,
-        refundBankAccount: this.bankForm.refundBankAccount,
-      });
-      this.teamInfo.refundBankName = this.bankForm.refundBankName;
-      this.teamInfo.refundBankAccount = this.bankForm.refundBankAccount;
-      this.bankDialogVisible = false;
-      this.$message.success('환불 계좌가 저장되었습니다');
-    } catch (e) {
-      this.$message.error('저장 실패');
+      const res = await saveTeamPayoutAccount(this.teamUid, req);
+      this.payoutAccount = res.data;
+      this.teamInfo.refundBankName = res.data.teamRefundBankName;
+      this.teamInfo.refundBankAccount = res.data.teamRefundBankAccount;
+      if (res.data.status === 'REGISTERED') {
+        this.bankDialogVisible = false;
+        this.$message.success('지급 계좌가 등록되었습니다.');
+      } else {
+        // 저장은 됐지만 이니시스 등록 실패 — 다이얼로그에 사유 표시
+        this.$message.error(`지급 계좌 등록에 실패했습니다${res.data.resultMsg ? `: ${res.data.resultMsg}` : ''}`);
+      }
+    } catch (e: any) {
+      this.$message.error(e?.response?.data?.message || '저장에 실패했습니다.');
     } finally {
       this.bankSaving = false;
     }
@@ -356,7 +493,20 @@ export default class TeamSettings extends Vue {
     this.selectedMember = member;
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private confirmDelegateBusy = false;
+
   private async confirmDelegate(): Promise<void> {
+    if (this.confirmDelegateBusy) return;
+    this.confirmDelegateBusy = true;
+    try {
+      await this.confirmDelegateOnce();
+    } finally {
+      this.confirmDelegateBusy = false;
+    }
+  }
+
+  private async confirmDelegateOnce(): Promise<void> {
     if (!this.selectedMember) return;
     this.delegating = true;
     try {
@@ -365,7 +515,7 @@ export default class TeamSettings extends Vue {
       this.delegateDialogVisible = false;
       this.$router.push('/');
     } catch (e) {
-      this.$message.error('위임에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '위임에 실패했습니다.');
     } finally {
       this.delegating = false;
     }
@@ -393,7 +543,7 @@ export default class TeamSettings extends Vue {
         return;
       }
     } catch (e) {
-      this.$message.error('삭제 가능 여부를 확인하지 못했습니다.');
+      this.$message.error(e?.response?.data?.message || '삭제 가능 여부를 확인하지 못했습니다.');
       return;
     }
     this.deleteDialogVisible = true;
@@ -407,7 +557,7 @@ export default class TeamSettings extends Vue {
       this.deleteDialogVisible = false;
       this.$router.push('/');
     } catch (e) {
-      this.$message.error('삭제 요청에 실패했습니다.');
+      this.$message.error(e?.response?.data?.message || '삭제 요청에 실패했습니다.');
     } finally {
       this.deleteRequesting = false;
     }
@@ -421,7 +571,11 @@ export default class TeamSettings extends Vue {
 
 <style scoped>
 .team-settings-page {
-  min-height: 100vh;
+  /* authLayout(height:100vh, overflow:hidden) 안에서 직접 스크롤 — 예전엔 화면 아래가 잘려 스크롤이 안 됐다(2026-12-04) */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #f5f6fa;
 }
 
@@ -436,7 +590,7 @@ export default class TeamSettings extends Vue {
 .back-button {
   background: none;
   border: none;
-  font-size: 22px;
+  font-size: 24px;
   color: #333;
   cursor: pointer;
   padding: 4px;
@@ -479,7 +633,7 @@ export default class TeamSettings extends Vue {
 }
 
 .team-name-text {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #222;
   letter-spacing: -0.3px;
@@ -513,7 +667,7 @@ export default class TeamSettings extends Vue {
 }
 
 .menu-label {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #333;
 }
@@ -527,7 +681,7 @@ export default class TeamSettings extends Vue {
 
 .menu-arrow {
   color: #ccc;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 .pending-badge {
@@ -540,7 +694,7 @@ export default class TeamSettings extends Vue {
   border-radius: 10px;
   background: #ff4757;
   color: #fff;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   margin-left: 8px;
   top: -2px;
@@ -554,7 +708,7 @@ export default class TeamSettings extends Vue {
 .menu-tag {
   padding: 4px 12px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -576,7 +730,7 @@ export default class TeamSettings extends Vue {
 }
 
 .danger-link {
-  font-size: 14px;
+  font-size: 17px;
   color: #ff4757;
   font-weight: 600;
   cursor: pointer;
@@ -588,14 +742,50 @@ export default class TeamSettings extends Vue {
 }
 
 .bank-summary {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
   font-weight: 400;
 }
 
+.payout-status {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.payout-status--ok { background: #e8f5e9; color: #2e7d32; }
+.payout-status--fail { background: #fdecea; color: #c62828; }
+.payout-status--wait { background: #fff3e0; color: #ef6c00; }
+.payout-status--none { background: #f0f0f0; color: #888; }
+
+.bank-desc {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: #555;
+  line-height: 1.6;
+}
+
+.bank-error {
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fdecea;
+  color: #c62828;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.bank-hint {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: #999;
+}
+
 /* Delegate Dialog */
 .delegate-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
   line-height: 1.6;
   margin-bottom: 14px;
@@ -606,7 +796,7 @@ export default class TeamSettings extends Vue {
   text-align: center;
   padding: 24px 0;
   color: #aaa;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .member-list {
@@ -639,7 +829,7 @@ export default class TeamSettings extends Vue {
   border-radius: 50%;
   background: #061da1;
   color: #fff;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -655,18 +845,18 @@ export default class TeamSettings extends Vue {
 }
 
 .member-name {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #222;
 }
 
 .member-position {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
 }
 
 .member-select-btn {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   color: #FF9800;
   padding: 4px 10px;
@@ -687,7 +877,7 @@ export default class TeamSettings extends Vue {
 }
 
 .confirm-msg {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #222;
   line-height: 1.7;
@@ -695,7 +885,7 @@ export default class TeamSettings extends Vue {
 }
 
 .confirm-warn {
-  font-size: 12px;
+  font-size: 15px;
   color: #ff4757;
 }
 </style>

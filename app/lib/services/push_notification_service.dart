@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -34,6 +36,10 @@ class PushNotificationService {
 
     await _messaging.requestPermission(alert: true, badge: true, sound: true);
 
+    // iOS는 앱이 켜져 있을 때 OS가 FCM 알림 배너를 직접 띄우게 함(로컬 알림으로 다시 띄우면 중복).
+    await _messaging.setForegroundNotificationPresentationOptions(
+        alert: true, badge: true, sound: true);
+
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosInit = DarwinInitializationSettings();
     await _localNotifications.initialize(
@@ -54,7 +60,7 @@ class PushNotificationService {
           importance: Importance.high,
         ));
 
-    // 앱이 포그라운드일 때는 FCM이 배너를 자동으로 띄워주지 않으므로 직접 표시.
+    // 안드로이드는 앱이 포그라운드일 때 FCM이 배너를 자동으로 띄워주지 않으므로 직접 표시.
     FirebaseMessaging.onMessage.listen(_showForegroundNotification);
 
     // 백그라운드 상태에서 알림을 탭해 앱이 열린 경우.
@@ -67,13 +73,34 @@ class PushNotificationService {
     }
   }
 
-  Future<String?> getToken() => _messaging.getToken();
+  /// iOS는 APNs 토큰이 없으면(Push Notifications capability 미설정, 시뮬레이터 등) 예외를 던지므로
+  /// null로 처리 — 토큰을 못 받아도 웹뷰 로딩 흐름은 계속되어야 함.
+  ///
+  /// iOS는 APNs 등록이 비동기라 앱 시작 직후엔 APNs 토큰이 아직 없어서 getToken()이 바로 실패하고,
+  /// 이후 onTokenRefresh도 오지 않아 FCM 토큰이 영영 전달되지 않았음 — APNs 토큰이 잡힐 때까지 기다림.
+  Future<String?> getToken() async {
+    try {
+      if (Platform.isIOS) {
+        var apnsToken = await _messaging.getAPNSToken();
+        for (var i = 0; apnsToken == null && i < 20; i++) {
+          await Future.delayed(const Duration(milliseconds: 500));
+          apnsToken = await _messaging.getAPNSToken();
+        }
+        if (apnsToken == null) return null;
+      }
+      return await _messaging.getToken();
+    } catch (_) {
+      return null;
+    }
+  }
 
   void listenTokenRefresh(void Function(String token) onToken) {
     _messaging.onTokenRefresh.listen(onToken);
   }
 
   Future<void> _showForegroundNotification(RemoteMessage message) async {
+    // iOS는 setForegroundNotificationPresentationOptions로 OS가 표시함
+    if (Platform.isIOS) return;
     final notification = message.notification;
     if (notification == null) return;
 

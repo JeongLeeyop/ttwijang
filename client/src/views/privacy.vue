@@ -48,6 +48,9 @@
         <p class="article-body">
           회사는 회원의 개인정보를 원칙적으로 외부에 제공하지 않습니다. 다만 아래의 경우
           관련 업무 수행을 위해 최소한의 범위로 제공합니다.<br><br>
+          - 경기를 운영하는 팀의 운영자·매니저: 회원이 게스트·매치·리그 경기에 참가 신청한 경우,
+          경기 진행 연락을 위해 이름, 휴대폰 번호, 성별, 나이(생년월일 기준), 게스트 신청 포지션을 제공합니다.
+          제공받는 팀은 해당 경기 연락 목적으로만 이용할 수 있으며, 회원이 신청을 취소하면 더 이상 조회할 수 없습니다.<br>
           - 카카오, 네이버, 애플: 소셜 로그인 인증 처리<br>
           - KG이니시스: 캐시 충전·가입비·월 회비 결제 처리<br>
           - 문자알리고(SMS): 휴대폰 본인인증 문자 발송
@@ -147,7 +150,7 @@ export default class PrivacyPage extends Vue {
 }
 
 .hero-tagline {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: rgba(255,255,255,0.75);
 }
@@ -165,20 +168,20 @@ export default class PrivacyPage extends Vue {
 }
 
 .article-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 800;
   color: #111;
   margin: 0 0 10px;
 }
 
 .article-body {
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   line-height: 1.8;
 }
 
 .article-effective {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   text-align: center;
   margin: 0;

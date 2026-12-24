@@ -4,6 +4,9 @@ import java.security.SecureRandom;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -49,6 +52,7 @@ public class TeamService {
     private final TeamFeeSubscriptionRepository teamFeeSubscriptionRepository;
     private final TeamMembershipCompletionService membershipCompletionService;
     private final FeatureFlags featureFlags;
+    private final EntityManager entityManager;
 
     private static final String TEAM_CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final int TEAM_CODE_LENGTH = 8;
@@ -76,6 +80,11 @@ public class TeamService {
         // BR-01: 이미 다른 팀에 소속되어 있는지 확인
         if (teamMemberRepository.existsByUserUidAndStatus(ownerUid, TeamMember.MemberStatus.APPROVED)) {
             throw new IllegalArgumentException("이미 소속된 팀이 있습니다. 계정 하나당 하나의 팀에만 가입할 수 있습니다.");
+        }
+        // 탈퇴 신청 중·결제 대기·가입 신청 중이어도 생성 불가(2026-12-04) — 예전엔 APPROVED만 봐서 탈퇴 신청 중인 사람이
+        // 새 팀을 만들면 두 팀에 동시에 속했다(화면 checkMembershipStatus.canCreateTeam과 같은 규칙)
+        if (teamMemberRepository.existsActiveOrPendingMembershipByUserUid(ownerUid)) {
+            throw new IllegalArgumentException("다른 팀에 가입 신청·결제 대기·탈퇴 신청 중에는 팀을 만들 수 없습니다.");
         }
 
         // 팀 코드 중복 확인 (DELETED된 팀의 코드는 재사용 허용)
@@ -128,26 +137,26 @@ public class TeamService {
      * 팀 상세 조회
      */
     @Transactional(readOnly = true)
-    public TeamDto.DetailResponse getTeamDetail(String uid) {
+    public TeamDto.DetailResponse getTeamDetail(String uid, String viewerUid) {
         Team team = teamRepository.findByUid(uid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
         if (team.getStatus() == Team.TeamStatus.DELETED) {
             throw new IllegalArgumentException("존재하지 않는 팀입니다.");
         }
-        return toDetailResponse(team);
+        return toDetailResponse(team, viewerUid);
     }
 
     /**
      * 팀 코드로 조회
      */
     @Transactional(readOnly = true)
-    public TeamDto.DetailResponse getTeamByCode(String teamCode) {
+    public TeamDto.DetailResponse getTeamByCode(String teamCode, String viewerUid) {
         Team team = teamRepository.findByTeamCode(teamCode)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
         if (team.getStatus() == Team.TeamStatus.DELETED) {
             throw new IllegalArgumentException("존재하지 않는 팀입니다.");
         }
-        return toDetailResponse(team);
+        return toDetailResponse(team, viewerUid);
     }
 
     /**
@@ -156,8 +165,9 @@ public class TeamService {
     @Transactional(readOnly = true)
     public TeamDto.DetailResponse getTeamByInviteCode(String inviteCode) {
         Team team = teamRepository.findByInviteCode(inviteCode)
+                .filter(t -> t.getStatus() == Team.TeamStatus.ACTIVE)
                 .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 초대 코드입니다."));
-        return toDetailResponse(team);
+        return toDetailResponse(team, null);
     }
 
     /**
@@ -173,7 +183,9 @@ public class TeamService {
             throw new IllegalArgumentException("이미 다른 팀에 가입 신청 중입니다. 기존 신청을 취소 후 다시 시도해주세요.");
         }
 
+        // 삭제(요청)된 팀에는 초대 링크로도 가입 불가(2026-12-04)
         Team team = teamRepository.findByInviteCode(inviteCode)
+                .filter(t -> t.getStatus() == Team.TeamStatus.ACTIVE)
                 .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 초대 코드입니다."));
 
         if (teamMemberRepository.existsByTeamUidAndUserUid(team.getUid(), userUid)) {
@@ -282,7 +294,7 @@ public class TeamService {
         if (request.getTeamPhotoFileUid() != null) team.setTeamPhotoFileUid(request.getTeamPhotoFileUid());
 
         team = teamRepository.save(team);
-        return toDetailResponse(team);
+        return toDetailResponse(team, userUid);
     }
 
     /**
@@ -307,6 +319,7 @@ public class TeamService {
         }
 
         Team team = teamRepository.findByUid(request.getTeamUid())
+                .filter(t -> t.getStatus() == Team.TeamStatus.ACTIVE)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
 
         TeamMember member = TeamMember.builder()
@@ -330,7 +343,9 @@ public class TeamService {
                 team.getName() + " 팀에 가입 신청이 완료되었습니다. 팀 운영자의 승인을 기다려주세요.",
                 team.getUid(),
                 "TEAM",
-                "/team-recruit-detail/" + team.getTeamCode()
+                // 승인 대기 화면으로 — 예전엔 /team-recruit-detail/{teamCode}였는데 그 화면은 uid로 조회해서
+                // 알림을 누르면 '팀 정보를 불러오지 못했습니다'가 떴다(2026-12-07)
+                "/pending-approval"
         );
 
         // 팀 운영자에게 알림
@@ -355,6 +370,12 @@ public class TeamService {
      */
     @Transactional
     public TeamMemberDto.Response joinTeamByCode(String teamCode, String userUid) {
+        // 막음(2026-12-04): teamCode는 팀 페이지 주소(/team/{teamCode})로 공개되는 값이라, 이 API로 아무 팀에나
+        // 운영자 승인·가입비·월 회비 없이 즉시 가입할 수 있었다. 바로 가입은 비공개 inviteCode(joinTeamByInviteCode)로만.
+        // 앱은 이 API를 쓰지 않는다(teamRecruitDetail.vue는 초대 링크 → joinTeamByInviteCode, 일반 → joinTeam).
+        if (teamCode != null) {
+            throw new IllegalArgumentException("초대 링크로만 바로 가입할 수 있습니다. 팀 페이지에서 가입 신청해주세요.");
+        }
         // BR-01: 이미 다른 팀에 소속되어 있는지 글로벌 확인
         if (teamMemberRepository.existsByUserUidAndStatus(userUid, TeamMember.MemberStatus.APPROVED)) {
             throw new IllegalArgumentException("이미 소속된 팀이 있습니다. 계정 하나당 하나의 팀에만 가입할 수 있습니다.");
@@ -403,6 +424,13 @@ public class TeamService {
         // 운영자 권한 확인
         if (!team.getOwnerUid().equals(ownerUid)) {
             throw new IllegalArgumentException("가입 신청 처리 권한이 없습니다.");
+        }
+
+        // 대기(PENDING) 신청만 처리(2026-12-04) — 잠금 후 최신 상태로 확인. 예전엔 상태 확인이 없어 승인 연타·이미 처리된
+        // 신청 재승인으로 memberCount가 두 번 늘었고, 정식 팀원(APPROVED)을 "거절"하면 인원수·정기결제는 그대로인 채 REJECTED가 됐다.
+        entityManager.refresh(member, LockModeType.PESSIMISTIC_WRITE);
+        if (member.getStatus() != TeamMember.MemberStatus.PENDING) {
+            throw new IllegalArgumentException("이미 처리된 가입 신청입니다.");
         }
 
         if (request.getApproved()) {
@@ -461,7 +489,7 @@ public class TeamService {
                     team.getName() + " 팀 가입 신청이 거절되었습니다.",
                     team.getUid(),
                     "TEAM",
-                    "/team-recruit-detail/" + team.getTeamCode()
+                    "/team-recruit-detail/" + team.getUid()
             );
         }
 
@@ -569,6 +597,47 @@ public class TeamService {
     }
 
     /**
+     * 회원 탈퇴 전 검증 — 운영 중인 팀(삭제 완료 제외)이 있으면 탈퇴 불가.
+     * 팀 탈퇴(requestLeaveTeam)와 같은 규칙: 운영자를 위임한 뒤에만 나갈 수 있음.
+     */
+    @Transactional(readOnly = true)
+    public void assertCanWithdraw(String userUid) {
+        boolean ownsTeam = teamRepository.findByOwnerUid(userUid).stream()
+                .anyMatch(team -> team.getStatus() != Team.TeamStatus.DELETED);
+        if (ownsTeam) {
+            throw new IllegalArgumentException("팀 운영자는 탈퇴할 수 없습니다. 운영자를 위임한 후 탈퇴하세요.");
+        }
+    }
+
+    /**
+     * 회원 탈퇴 시 모든 팀 소속 정리 — 가입 신청 중인 건까지 전부 삭제하고,
+     * 인원수에 포함된 상태(APPROVED/LEAVE_PENDING)였던 팀만 memberCount를 줄임.
+     * 활성 정기결제도 함께 해지(탈퇴 후 자동청구 방지). 알림은 보내지 않음(탈퇴자는 수신 불가).
+     */
+    @Transactional
+    public void removeAllMembershipsOnWithdraw(String userUid) {
+        for (TeamMember member : teamMemberRepository.findByUserUid(userUid)) {
+            boolean counted = member.getStatus() == TeamMember.MemberStatus.APPROVED
+                    || member.getStatus() == TeamMember.MemberStatus.LEAVE_PENDING;
+            if (counted) {
+                teamRepository.findByUid(member.getTeamUid()).ifPresent(team -> {
+                    if (team.getMemberCount() > 0) {
+                        team.setMemberCount(team.getMemberCount() - 1);
+                        teamRepository.save(team);
+                    }
+                });
+            }
+            teamMemberRepository.delete(member);
+        }
+
+        for (TeamFeeSubscription sub : teamFeeSubscriptionRepository.findByUserUidAndStatus(
+                userUid, TeamFeeSubscription.SubscriptionStatus.ACTIVE)) {
+            sub.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
+            teamFeeSubscriptionRepository.save(sub);
+        }
+    }
+
+    /**
      * 탈퇴 신청 처리 (OWNER만)
      * approved=true: 탈퇴 완료 → TeamMember 삭제, memberCount -1
      * approved=false: 탈퇴 거절 → APPROVED 복원
@@ -592,19 +661,7 @@ public class TeamService {
         String memberUserUid = member.getUserUid();
 
         if (approved) {
-            teamMemberRepository.delete(member);
-            if (team.getMemberCount() > 0) {
-                team.setMemberCount(team.getMemberCount() - 1);
-            }
-            teamRepository.save(team);
-
-            // 탈퇴 후에도 정기결제 구독이 남아있으면 계속 청구되는 버그 방지 — 탈퇴 완료 시 구독도 해지
-            teamFeeSubscriptionRepository.findTopByTeamUidAndUserUidOrderByCreatedDateDesc(team.getUid(), memberUserUid)
-                    .filter(sub -> sub.getStatus() == TeamFeeSubscription.SubscriptionStatus.ACTIVE)
-                    .ifPresent(sub -> {
-                        sub.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
-                        teamFeeSubscriptionRepository.save(sub);
-                    });
+            removeMember(team, member);
 
             notificationService.createNotification(
                     memberUserUid,
@@ -632,6 +689,58 @@ public class TeamService {
     }
 
     /**
+     * 팀원 강제 탈퇴 (운영자) — 탈퇴 승인과 동일하게 팀원 삭제 + 인원수 감소 + 정기결제 해지 후 알림.
+     * 운영자 본인은 내보낼 수 없음(위임 후 탈퇴). 결제 대기(PAYMENT_PENDING) 회원은 인원수에 안 잡혀 있으므로 감소하지 않음.
+     */
+    @Transactional
+    public void kickMember(String teamUid, String targetUserUid, String ownerUid) {
+        Team team = teamRepository.findByUid(teamUid)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
+        if (!team.getOwnerUid().equals(ownerUid)) {
+            throw new IllegalArgumentException("권한이 없습니다.");
+        }
+        if (team.getOwnerUid().equals(targetUserUid)) {
+            throw new IllegalArgumentException("운영자는 내보낼 수 없습니다.");
+        }
+        TeamMember member = teamMemberRepository.findByTeamUidAndUserUid(teamUid, targetUserUid)
+                .filter(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED
+                        || m.getStatus() == TeamMember.MemberStatus.LEAVE_PENDING
+                        || m.getStatus() == TeamMember.MemberStatus.PAYMENT_PENDING)
+                .orElseThrow(() -> new IllegalArgumentException("팀원이 아닙니다."));
+
+        removeMember(team, member);
+
+        notificationService.createNotification(
+                targetUserUid,
+                Notification.NotificationType.TEAM,
+                "팀 강제 탈퇴",
+                team.getName() + " 팀 운영자에 의해 팀에서 탈퇴 처리되었습니다.",
+                team.getUid(),
+                "TEAM",
+                "/"
+        );
+    }
+
+    /** 팀원 제거 공통 — 탈퇴 승인·강제 탈퇴 */
+    private void removeMember(Team team, TeamMember member) {
+        boolean counted = member.getStatus() != TeamMember.MemberStatus.PAYMENT_PENDING;
+        teamMemberRepository.delete(member);
+        if (counted && team.getMemberCount() > 0) {
+            team.setMemberCount(team.getMemberCount() - 1);
+        }
+        teamRepository.save(team);
+
+        // 탈퇴 후에도 정기결제 구독이 남아있으면 계속 청구되는 버그 방지 — 탈퇴 완료 시 구독도 해지
+        // (결제 대기 회원의 첫 청구 전 PENDING 구독도 같이 해지 — 남겨두면 배치가 첫 달을 청구함)
+        teamFeeSubscriptionRepository.findTopByTeamUidAndUserUidOrderByCreatedDateDesc(team.getUid(), member.getUserUid())
+                .filter(sub -> sub.getStatus() != TeamFeeSubscription.SubscriptionStatus.CANCELLED)
+                .ifPresent(sub -> {
+                    sub.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
+                    teamFeeSubscriptionRepository.save(sub);
+                });
+    }
+
+    /**
      * 팀 코드 중복 확인 (DELETED된 팀의 코드는 재사용 허용)
      */
     public boolean checkTeamCodeAvailable(String teamCode) {
@@ -650,7 +759,7 @@ public class TeamService {
         }
         Team team = teamRepository.findByUid(membership.getTeamUid())
                 .orElse(null);
-        return team != null ? toDetailResponse(team) : null;
+        return team != null ? toDetailResponse(team, userUid) : null;
     }
 
     /**
@@ -701,9 +810,18 @@ public class TeamService {
             throw new IllegalArgumentException("운영자 권한이 없습니다.");
         }
 
-        // 새 운영자가 팀원인지 확인
+        if (currentOwnerUid.equals(newOwnerUid)) {
+            throw new IllegalArgumentException("이미 운영자입니다.");
+        }
+
+        // 새 운영자는 정식 팀원(APPROVED)이어야 한다(2026-12-04) — 예전엔 가입 신청 중(PENDING)·결제 대기·탈퇴 신청 중인
+        // 사람에게도 위임돼, 아직 팀원이 아닌 사람이 운영자가 되거나 다른 팀을 운영하면서 이 팀도 운영할 수 있었다
         TeamMember newOwner = teamMemberRepository.findByTeamUidAndUserUid(teamUid, newOwnerUid)
-                .orElseThrow(() -> new IllegalArgumentException("팀원이 아닙니다."));
+                .filter(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED)
+                .orElseThrow(() -> new IllegalArgumentException("정식 팀원에게만 위임할 수 있습니다."));
+        if (teamRepository.existsByOwnerUidAndStatus(newOwnerUid, Team.TeamStatus.ACTIVE)) {
+            throw new IllegalArgumentException("이미 다른 팀을 운영 중인 회원에게는 위임할 수 없습니다.");
+        }
 
         // 기존 운영자를 일반 멤버로 변경
         TeamMember currentOwner = teamMemberRepository.findByTeamUidAndUserUid(teamUid, currentOwnerUid)
@@ -813,10 +931,22 @@ public class TeamService {
         }
         leagueTeamRepository.saveAll(leagueTeams);
 
-        // APPROVED / PENDING 멤버 전원 REJECTED 처리 + 알림 발송
+        // 남은 팀원 전원 REJECTED 처리 + 알림 발송. 결제 대기·탈퇴 신청 중도 포함(2026-12-04) — 예전엔 APPROVED/PENDING만 처리해서
+        // 탈퇴 신청 중(LEAVE_PENDING)이던 사람은 삭제된 팀에 묶여 다른 팀 가입·생성이 영영 막혔다.
         List<TeamMember> activeMembers = teamMemberRepository.findByTeamUidAndStatusIn(
                 teamUid,
-                java.util.Arrays.asList(TeamMember.MemberStatus.APPROVED, TeamMember.MemberStatus.PENDING));
+                java.util.Arrays.asList(TeamMember.MemberStatus.APPROVED, TeamMember.MemberStatus.PENDING,
+                        TeamMember.MemberStatus.PAYMENT_PENDING, TeamMember.MemberStatus.LEAVE_PENDING));
+
+        // 팀원들의 월 회비 정기결제 해지(2026-12-04) — 예전엔 구독이 ACTIVE로 남아 삭제된 팀 회비가 매달 계속 청구됐다
+        for (TeamMember member : activeMembers) {
+            teamFeeSubscriptionRepository.findTopByTeamUidAndUserUidOrderByCreatedDateDesc(teamUid, member.getUserUid())
+                    .filter(sub -> sub.getStatus() != TeamFeeSubscription.SubscriptionStatus.CANCELLED)
+                    .ifPresent(sub -> {
+                        sub.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
+                        teamFeeSubscriptionRepository.save(sub);
+                    });
+        }
 
         for (TeamMember member : activeMembers) {
             member.setStatus(TeamMember.MemberStatus.REJECTED);
@@ -885,7 +1015,7 @@ public class TeamService {
         team.setRecruitingMembers(true);
 
         team = teamRepository.save(team);
-        return toDetailResponse(team);
+        return toDetailResponse(team, userUid);
     }
 
     /**
@@ -1027,9 +1157,40 @@ public class TeamService {
                 .orElseThrow(() -> new IllegalArgumentException("대기 중인 가입 신청이 없습니다."));
 
         teamMemberRepository.delete(pending);
+
+        // 결제 대기 중 취소면 첫 청구 전 구독(PENDING)도 해지(2026-12-04) — 남겨두면 배치(sweepPendingFirstCharges)가
+        // 팀을 떠난 사람에게 첫 달 회비를 청구했다(removeMember와 같은 처리)
+        teamFeeSubscriptionRepository.findTopByTeamUidAndUserUidOrderByCreatedDateDesc(pending.getTeamUid(), userUid)
+                .filter(sub -> sub.getStatus() != TeamFeeSubscription.SubscriptionStatus.CANCELLED)
+                .ifPresent(sub -> {
+                    sub.setStatus(TeamFeeSubscription.SubscriptionStatus.CANCELLED);
+                    teamFeeSubscriptionRepository.save(sub);
+                });
     }
 
+    /** 운영자·관리자용 전체 응답 (팀 생성 결과, 관리자 삭제 요청 목록 등) */
     private TeamDto.DetailResponse toDetailResponse(Team team) {
+        return toDetailResponse(team, team.getOwnerUid());
+    }
+
+    /**
+     * 보는 사람 기준 응답(2026-12-04) — 계좌번호·초대 코드는 운영자에게만 내려준다.
+     * 예전엔 공개 API(/api/team/{uid}, /code/{teamCode})가 팀 계좌·환불 계좌와 inviteCode를 누구에게나 내려줘서,
+     * inviteCode로 승인·회비 없이 즉시 가입(joinTeamByInviteCode)할 수 있었다.
+     */
+    private TeamDto.DetailResponse toDetailResponse(Team team, String viewerUid) {
+        TeamDto.DetailResponse response = buildDetailResponse(team);
+        if (viewerUid == null || !viewerUid.equals(team.getOwnerUid())) {
+            response.setInviteCode(null);
+            response.setBankName(null);
+            response.setBankAccount(null);
+            response.setRefundBankName(null);
+            response.setRefundBankAccount(null);
+        }
+        return response;
+    }
+
+    private TeamDto.DetailResponse buildDetailResponse(Team team) {
         String logoUrl = (team.getLogoFileUid() != null && !team.getLogoFileUid().isEmpty())
                 ? "/api/attached-file/" + team.getLogoFileUid()
                 : null;

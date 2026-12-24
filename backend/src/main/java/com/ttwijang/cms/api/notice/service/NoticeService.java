@@ -45,7 +45,8 @@ public class NoticeService {
         Notice saved = noticeRepository.save(notice);
 
         // 전체 사용자에게 공지사항 알림 발송
-        userRepository.findAll().forEach(user -> notificationService.createNotification(
+        // 탈퇴 회원은 제외(FCM 토큰도 없고 알림을 볼 수도 없음)
+        userRepository.findAll().stream().filter(user -> !user.isWithdrawStatus()).forEach(user -> notificationService.createNotification(
                 user.getUid(),
                 Notification.NotificationType.SYSTEM,
                 "[공지] " + saved.getTitle(),

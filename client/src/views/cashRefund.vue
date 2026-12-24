@@ -76,8 +76,6 @@ import {
   getWallet, getTransactions, requestCashRefund, Transaction,
 } from '@/api/cash';
 
-const REFUND_ELIGIBLE_DAYS = 7;
-
 @Component({
   name: 'CashRefund',
 })
@@ -132,12 +130,8 @@ export default class CashRefund extends Vue {
         ? response.data
         : (response.data && response.data.content) || [];
 
-      const cutoff = new Date();
-      cutoff.setDate(cutoff.getDate() - REFUND_ELIGIBLE_DAYS);
-
-      this.eligibleTransactions = all.filter((t) => (
-        t.transactionType === 'CHARGE' && new Date(t.createdDate) >= cutoff
-      ));
+      // 환불 가능 여부는 서버가 판단 — 7일 이내여도 이미 쓴 충전 건은 환불할 수 없다
+      this.eligibleTransactions = all.filter((t) => t.transactionType === 'CHARGE' && t.refundable);
     } catch (error) {
       console.error('충전 내역 로드 실패:', error);
       this.$message.error('충전 내역을 불러오는데 실패했습니다.');
@@ -184,7 +178,7 @@ export default class CashRefund extends Vue {
       this.$router.push({ name: 'CashHistory' });
     } catch (error) {
       console.error('환불 신청 실패:', error);
-      this.$message.error('환불 신청에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      this.$message.error((error as any)?.response?.data?.message || '환불 신청에 실패했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       this.isSubmitting = false;
     }
@@ -211,7 +205,7 @@ export default class CashRefund extends Vue {
 }
 
 .balance-label {
-  font-size: 14px;
+  font-size: 17px;
   opacity: 0.9;
   font-weight: 500;
   margin-bottom: 8px;
@@ -229,7 +223,7 @@ export default class CashRefund extends Vue {
 }
 
 .balance-unit {
-  font-size: 14px;
+  font-size: 17px;
   opacity: 0.8;
 }
 
@@ -241,13 +235,13 @@ export default class CashRefund extends Vue {
   border-radius: 8px;
   padding: 12px 14px;
   margin-bottom: 20px;
-  font-size: 12px;
+  font-size: 15px;
   color: #061da1;
   line-height: 1.6;
 }
 
 .notice-box i {
-  font-size: 16px;
+  font-size: 19px;
   margin-top: 1px;
   flex-shrink: 0;
 }
@@ -257,7 +251,7 @@ export default class CashRefund extends Vue {
 }
 
 .list-label {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #1a1a1a;
   margin-bottom: 12px;
@@ -298,18 +292,18 @@ export default class CashRefund extends Vue {
 }
 
 .charge-date {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
 }
 
 .charge-desc {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 500;
   color: #1a1a1a;
 }
 
 .charge-amount {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #0a24a0;
   white-space: nowrap;
@@ -324,7 +318,7 @@ export default class CashRefund extends Vue {
   gap: 12px;
   padding: 40px 20px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
   background: #fff;
   border-radius: 8px;
 }
@@ -346,18 +340,18 @@ export default class CashRefund extends Vue {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
 }
 
 .summary-row strong {
-  font-size: 17px;
+  font-size: 20px;
   color: #061da1;
 }
 
 .summary-warning {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: 15px;
   color: #ff4d4f;
   line-height: 1.5;
 }
@@ -369,7 +363,7 @@ export default class CashRefund extends Vue {
   border-radius: 8px;
   background: #061da1;
   color: #fff;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s ease;

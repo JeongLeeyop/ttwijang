@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ttwijang.cms.api.comment.dto.CommentDto;
 import com.ttwijang.cms.api.comment.dto.search.CommentSearch;
 import com.ttwijang.cms.api.comment.service.CommentService;
+import com.ttwijang.cms.api.report.service.ReportService;
+import com.ttwijang.cms.entity.ContentReport;
 import com.ttwijang.cms.oauth.SinghaUser;
 
 import lombok.AllArgsConstructor;
@@ -29,11 +31,16 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor
 public class ClientCommentController {
     private final CommentService commentService;
+    private final ReportService reportService;
 
     @GetMapping
     public ResponseEntity<Page<CommentDto.Detail>> list(
+        @AuthenticationPrincipal SinghaUser authUser,
         @PageableDefault(size = 50, page = 0, direction = Direction.ASC, sort = {"createDate"}) Pageable pageable,
         CommentSearch commentSearch) {
+        String userUid = authUser != null && authUser.getUser() != null ? authUser.getUser().getUid() : null;
+        commentSearch.setExcludeUserUids(reportService.blockedUids(userUid));
+        commentSearch.setExcludeUids(reportService.reportedTargetUids(userUid, ContentReport.TargetType.COMMENT));
         return ResponseEntity.ok(commentService.list(pageable, commentSearch));
     }
 

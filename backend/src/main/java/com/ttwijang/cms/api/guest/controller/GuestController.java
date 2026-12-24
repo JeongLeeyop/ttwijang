@@ -126,6 +126,15 @@ public class GuestController {
         return ResponseEntity.ok(guestService.getRecruitmentApplications(recruitmentUid, userDetails.getUser().getUid()));
     }
 
+    @Operation(summary = "내 게스트 신청 취소 (경기 N일 전까지, 참가비 환불)", security = @SecurityRequirement(name = "bearerAuth"))
+    @PostMapping("/{recruitmentUid}/cancel-application")
+    public ResponseEntity<Void> cancelMyApplication(
+            @PathVariable String recruitmentUid,
+            @AuthenticationPrincipal SinghaUser userDetails) {
+        guestService.cancelMyApplication(recruitmentUid, userDetails.getUser().getUid());
+        return ResponseEntity.ok().build();
+    }
+
     @Operation(summary = "게스트 모집 취소", security = @SecurityRequirement(name = "bearerAuth"))
     @DeleteMapping("/{recruitmentUid}")
     public ResponseEntity<Void> cancelRecruitment(

@@ -502,7 +502,20 @@ export default class Register extends Vue {
     return true;
   }
 
-  private async handleRegister() {
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private handleRegisterBusy = false;
+
+  private async handleRegister(): Promise<void> {
+    if (this.handleRegisterBusy) return;
+    this.handleRegisterBusy = true;
+    try {
+      await this.handleRegisterOnce();
+    } finally {
+      this.handleRegisterBusy = false;
+    }
+  }
+
+  private async handleRegisterOnce(): Promise<void> {
     if (!this.validateForm()) {
       return;
     }

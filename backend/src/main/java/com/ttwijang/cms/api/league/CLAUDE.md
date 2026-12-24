@@ -48,7 +48,8 @@ RECRUITING → IN_PROGRESS → COMPLETED
 | `League` | 리그 기본 정보 (기간, 지역, 최대 팀 수, `participationPoints`=리그 참가비) |
 | `LeagueTeam` | **리그 참가** 기록 — 참가팀 + 전적 (wins/draws/losses/points/goalDifference) |
 | `LeagueMatch` | 리그 경기 일정 및 결과 |
-| `LeagueMatchApplication` | (신설 예정) **리그 경기 참가** 기록 — 팀 회원 개인이 특정 LeagueMatch에 참가 신청 |
+| `LeagueMatchScoreSubmission` | 팀별 점수 제출 (경기·팀 UNIQUE) — 양 팀 일치 시 자동 확정 |
+| `LeagueMatchApplication` | **리그 경기 참가** 기록 — 팀 회원 개인이 특정 LeagueMatch에 참가 신청 |
 
 ## 순위 및 전적 자동 업데이트
 
@@ -67,6 +68,32 @@ findByRegionAndStatus(sido, sigungu, status, pageable)
 findBySigunguAndStatus(sigungu, status, pageable)
 ```
 
+## 리그 참가 동시성 (2026-12-01)
+
+`applyToLeague`는 리그 행을 `findByUidForUpdate`로 첫 조회에서 잠근다(잠금 순서 리그 → 지갑). 없을 땐 연타로 참가비가 두 번 빠지고
+`LeagueTeam`이 두 개 생기며 최대 팀 수도 넘을 수 있었다.
+
+## 리그 경기 점수·결과 동시성 (2026-12-03)
+
+`submitManagerScore`·`updateMatchResult`·`deleteLeagueMatch`·`applyToLeagueMatch`·`cancelLeagueMatchApplication`은
+`LeagueMatchRepository.findByUidForUpdate`로 경기 행을 **첫 조회로** 잠근다. 잠금이 없을 땐 두 팀이 동시에 점수를 내면
+서로의 제출을 못 봐 확정이 안 되거나, 둘 다 확정을 실행해 전적(승점·득실)이 두 번 쌓였다.
+`tryConfirmMatchScore` → `updateMatchResult`는 같은 트랜잭션에서 이미 잠근 행을 다시 조회한다(문제 없음).
+
+## 관리자 리그 경기 생성 검증 (2026-12-03)
+
+`createLeagueMatch`는 홈 ≠ 원정, 두 팀 모두 그 리그에 참가 중(withdrawn 아님)이어야 한다. 아니면 결과를 입력해도
+`updateTeamStats`가 LeagueTeam을 못 찾아 전적이 조용히 반영되지 않았다.
+
+## 팀 제거·재추가 (2026-12-03)
+
+- `removeTeamFromLeague`: 이미 제외된 팀은 거절(예전엔 `currentTeams`만 한 번 더 감소)
+- `addTeamToLeague`: 제외된(withdrawn) 팀이면 새로 만들지 않고 복원(`withdrawn=false`, 기존 전적 유지). `league_team`이
+  (leagueUid, teamUid) UNIQUE라 예전엔 한 번 제거한 팀을 다시 넣을 수 없었다. 삭제된 팀은 추가 불가
+- 사용자 `applyToLeague`는 제외된 팀이면 "관리자에게 문의" 안내로 거절(재참가비 정책 미정)
+- 둘 다 리그 행을 `findByUidForUpdate`로 잠근다
+- `deleteLeague`는 점수 제출 내역(`LeagueMatchScoreSubmission`)도 함께 삭제
+
 ## currentTeams 관리
 
 `League.currentTeams`는 팀 추가/제거 시 직접 업데이트합니다 (`addTeamToLeague`, `removeTeamFromLeague`,
@@ -74,6 +101,10 @@ findBySigunguAndStatus(sigungu, status, pageable)
 최대 팀 수 초과 여부는 `currentTeams` 필드가 아니라 항상 `leagueTeamRepository.countByLeagueUidAndWithdrawnFalse()`
 (withdrawn=true 팀 제외한 실제 카운트)로 재확인합니다 — `countByLeagueUid()`(withdrawn 포함 전체 카운트)를 쓰면
 탈퇴한 팀 수만큼 최대 인원에 조기 도달한 것으로 오판해 신규 가입이 막히는 버그가 있었음 (2026-07 수정).
+
+## 리그 생성·수정 검증 (2026-12-04)
+- 시작일 ≤ 종료일, 최대 팀 수 ≥ 2, 참가비 ≥ 0 (`validateLeagueInput`)
+- 수정: 리그 행 잠금, 최대 팀 수 < 현재 참가 팀 수 불가, **참가 팀이 있으면 참가비 변경 불가**
 
 ## 주요 서비스 메서드
 
@@ -88,3 +119,8 @@ findBySigunguAndStatus(sigungu, status, pageable)
 | `getLeagueStandingsByMonth` | **월별 순위표** — `LeagueTeam`의 누적 필드를 쓰지 않고, 해당 월에 `COMPLETED`된 `LeagueMatch`만으로 승/무/패/승점/득실차를 직접 재계산. 프론트(`LeagueStatusView.vue`)에서 달력 가운데 라벨을 눌러 "월별"↔"전체"(`getLeagueStandings`) 전환 가능 (2026-08 신설) |
 | `getLeagueSchedule` | 월별 경기 일정 (year/month 없으면 현재 월) |
 | `getUpcomingMatchesByRegion` | 지역별 다가오는 경기 조회 (전체 리그 통합) |
+
+## 미완성 기능 (TODO)
+
+- [ ] 리그 참가비 환불 정책 — 관리자가 팀을 제외(`removeTeamFromLeague`)하거나 리그를 삭제(`deleteLeague`)해도 `participationPoints`는 환불되지 않는다
+- [ ] `LeagueTeam.mannerScore`는 갱신되는 곳이 없어 순위표 매너 점수가 항상 0 (manner/CLAUDE.md 참고)

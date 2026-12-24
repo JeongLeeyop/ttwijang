@@ -103,6 +103,12 @@ export const asyncRoutes: RouteConfig[] = [
         component: () => import('@/views/user/pointHistory.vue'),
         meta: { title: '포인트 내역', roles: ['ROLE_ADMIN'], hidden: true },
       },
+      {
+        path: 'cash-expired',
+        name: 'CashExpiredLog',
+        component: () => import('@/views/user/cashExpired.vue'),
+        meta: { title: '캐시 소멸 내역', roles: ['ROLE_ADMIN'] },
+      },
     ],
   },
 
@@ -183,6 +189,21 @@ export const asyncRoutes: RouteConfig[] = [
         name: 'FaqManage',
         component: () => import('@/views/faq/index.vue'),
         meta: { title: 'FAQ 관리', roles: ['ROLE_ADMIN'] },
+      },
+    ],
+  },
+
+  /* 신고 관리 — 팀 게시글/댓글 신고 (App Store 심사 1.2) */
+  {
+    path: '/report',
+    component: () => import('@/layout/default.vue'),
+    meta: { title: '신고 관리', roles: ['ROLE_ADMIN'] },
+    children: [
+      {
+        path: '',
+        name: 'ReportManage',
+        component: () => import('@/views/report/index.vue'),
+        meta: { title: '신고 관리', roles: ['ROLE_ADMIN'] },
       },
     ],
   },

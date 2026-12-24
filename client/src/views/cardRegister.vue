@@ -128,7 +128,7 @@ export default class CardRegister extends Vue {
 }
 
 .section-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a1a1a;
   line-height: 1.5;
@@ -145,7 +145,7 @@ export default class CardRegister extends Vue {
 }
 
 .fee-info-label {
-  font-size: 13px;
+  font-size: 16px;
   opacity: 0.85;
   margin-bottom: 6px;
 }
@@ -156,7 +156,7 @@ export default class CardRegister extends Vue {
 }
 
 .notice-text {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
   line-height: 1.7;
   background: #f7f8fa;
@@ -172,7 +172,7 @@ export default class CardRegister extends Vue {
   border-radius: 8px;
   background: #061da1;
   color: #fff;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
 }

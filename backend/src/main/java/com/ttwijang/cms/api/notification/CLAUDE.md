@@ -19,7 +19,12 @@ NotificationService.createNotification()
 ```
 
 - `FirebaseConfig`(`config` 패키지) — 앱 구동 시 서비스 계정 키로 `FirebaseApp` 초기화. 키 파일이
-  없으면 경고만 남기고 푸시 기능만 비활성화(앱 자체는 정상 구동).
+  없으면 ERROR 로그만 남기고 푸시 기능만 비활성화(앱 자체는 정상 구동).
+  - 키 탐색: `firebase.credentials-path`(운영: `/home/ttwijang/firebase-service-account.json`) → classpath
+    → **jar에 포함된 `*firebase-adminsdk*.json`** (2026-09-30 추가). 운영에 외부 키가 없어 "알림은 오는데 푸시는
+    안 오는" 문제가 있었음 — 키는 gitignore라 로컬 빌드 jar에만 들어감(CI 빌드면 외부 키 필수)
+- **알림 = 푸시**: 모든 알림은 `createNotification()` 한 곳을 거침. 다른 곳에서 `notificationRepository.save`로
+  직접 알림을 만들지 말 것(푸시가 빠짐)
 - `ClientUserController`의 `POST/DELETE /api/client/user/fcm-token` — 안드로이드/iOS 앱이 로그인 후
   토큰을 등록하고, 로그아웃 시 삭제하는 엔드포인트. `UserFcmTokenService`가 실제 저장/삭제 처리.
 - `UserFcmToken`(`api/user/dto` 패키지, PK=userUid) — **계정당 토큰 1개만 저장**. 같은 계정으로

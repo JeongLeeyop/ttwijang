@@ -637,8 +637,51 @@ status: 'RECRUITING',
     });
   }
 
+  /** 리그 삭제 — 되돌릴 수 없고 경기·신청·점수까지 모두 지워지므로, 무엇이 지워지는지 보여 주고 리그 이름을 그대로 입력해야 진행한다(2026-12) */
   async handleDelete(row: any) {
-    await this.$confirm(`"${row.name}" 리그를 삭제하시겠습니까?`, '삭제 확인', { type: 'warning' });
+    let teamCount = row.currentTeams ?? 0;
+    let matchCount = 0;
+    let completedCount = 0;
+    try {
+      const [teamsRes, matchesRes] = await Promise.all([getLeagueTeams(row.uid), getAdminLeagueMatches(row.uid)]);
+      const teams = teamsRes.data?.content || teamsRes.data || [];
+      const matches = matchesRes.data?.content || matchesRes.data || [];
+      teamCount = Array.isArray(teams) ? teams.length : teamCount;
+      if (Array.isArray(matches)) {
+        matchCount = matches.length;
+        completedCount = matches.filter((m: any) => m.status === 'COMPLETED').length;
+      }
+    } catch {
+      // 개수를 못 가져와도 경고 자체는 띄운다
+    }
+    const esc = (v: string) => String(v).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    } as any)[c]);
+    const message = `
+      <div style="line-height:1.7">
+        <p style="color:#d93025;font-weight:700;font-size:15px;margin:0 0 8px">⚠ 삭제하면 되돌릴 수 없습니다.</p>
+        <p style="margin:0 0 6px"><b>"${esc(row.name)}"</b> 리그와 함께 아래 데이터가 <b style="color:#d93025">영구 삭제</b>됩니다.</p>
+        <ul style="margin:0 0 10px;padding-left:18px">
+          <li>참가 팀 등록 <b>${teamCount}팀</b></li>
+          <li>리그 경기 <b>${matchCount}경기</b>${completedCount ? ` (결과 확정 ${completedCount}경기 포함)` : ''}</li>
+          <li>경기별 참가 신청·점수 제출 내역 전부</li>
+        </ul>
+        <p style="margin:0">계속하려면 아래 칸에 리그 이름 <b>${esc(row.name)}</b> 을(를) 그대로 입력하세요.</p>
+      </div>`;
+    try {
+      await this.$prompt(message, '리그 영구 삭제', {
+        type: 'error',
+        dangerouslyUseHTMLString: true,
+        confirmButtonText: '영구 삭제',
+        confirmButtonClass: 'el-button--danger',
+        cancelButtonText: '취소',
+        inputPlaceholder: row.name,
+        inputValidator: (v: string) => (v || '').trim() === String(row.name).trim() || '리그 이름이 일치하지 않습니다.',
+        closeOnClickModal: false,
+      });
+    } catch {
+      return; // 취소
+    }
     try {
       await deleteLeague(row.uid);
       this.$message.success('삭제되었습니다.');

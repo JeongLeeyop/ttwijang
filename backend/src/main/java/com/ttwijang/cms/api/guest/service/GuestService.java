@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import javax.persistence.EntityManager;
+import javax.persistence.LockModeType;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -18,6 +21,7 @@ import com.ttwijang.cms.api.guest.dto.GuestDto;
 import com.ttwijang.cms.api.guest.repository.GuestApplicationRepository;
 import com.ttwijang.cms.api.guest.repository.GuestRecruitmentRepository;
 import com.ttwijang.cms.api.match.repository.MatchApplicationRepository;
+import com.ttwijang.cms.api.match.repository.MatchConfigRepository;
 import com.ttwijang.cms.api.match.service.MatchService;
 import com.ttwijang.cms.api.notification.service.NotificationService;
 import com.ttwijang.cms.api.team.repository.TeamRepository;
@@ -26,6 +30,7 @@ import com.ttwijang.cms.entity.CashTransaction;
 import com.ttwijang.cms.entity.FutsalMatch;
 import com.ttwijang.cms.entity.GuestApplication;
 import com.ttwijang.cms.entity.GuestRecruitment;
+import com.ttwijang.cms.entity.MatchConfig;
 import com.ttwijang.cms.entity.MatchApplication;
 import com.ttwijang.cms.entity.Notification;
 import com.ttwijang.cms.entity.Team;
@@ -48,6 +53,8 @@ public class GuestService {
     private final CashService cashService;
     private final CashTransactionRepository cashTransactionRepository;
     private final NotificationService notificationService;
+    private final MatchConfigRepository matchConfigRepository;
+    private final EntityManager entityManager;
 
     private static final int MAX_RECRUITMENT_DAYS = 7;
 
@@ -127,10 +134,14 @@ public class GuestService {
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 게스트 모집입니다."));
         GuestDto.DetailResponse response = toDetailResponse(recruitment);
         if (userUid != null && !userUid.isEmpty()) {
-            response.setAlreadyApplied(
-                    applicationRepository.existsByRecruitmentUidAndUserUid(recruitment.getUid(), userUid));
+            // 취소·거절한 신청은 "신청함"이 아니다(2026-12-09) — 게스트 신청 취소 후 다시 신청할 수 있어야 한다.
+            response.setAlreadyApplied(applicationRepository.findByRecruitmentUidAndUserUid(recruitment.getUid(), userUid)
+                    .map(a -> isActive(a.getStatus()))
+                    .orElse(false));
+            response.setIsTeamOwner(isTeamManager(recruitment.getTeamUid(), userUid));
         } else {
             response.setAlreadyApplied(false);
+            response.setIsTeamOwner(false);
         }
         return response;
     }
@@ -222,15 +233,19 @@ public class GuestService {
      */
     @Transactional
     public GuestDto.ApplicationResponse applyAsGuest(GuestDto.ApplyRequest request, String userUid) {
-        GuestRecruitment recruitment = recruitmentRepository.findByUid(request.getRecruitmentUid())
+        // 모집 행 잠금(2026-12-01) — 없으면 동시 신청이 정원·중복 신청 확인을 함께 통과하고(참가비 이중 차감, currentGuests 유실),
+        // 모집 취소와 엇갈린 신청은 환불 대상에서 빠졌다. 잠금 순서: 모집 → 지갑.
+        GuestRecruitment recruitment = recruitmentRepository.findByUidForUpdate(request.getRecruitmentUid())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 게스트 모집입니다."));
 
         if (recruitment.getStatus() != GuestRecruitment.RecruitmentStatus.RECRUITING) {
             throw new IllegalArgumentException("모집 중인 게스트가 아닙니다.");
         }
 
-        // 이미 신청했는지 확인
-        if (applicationRepository.existsByRecruitmentUidAndUserUid(request.getRecruitmentUid(), userUid)) {
+        // 이미 신청했는지 확인 — 취소·거절한 신청은 그 행을 다시 쓴다((recruitmentUid, userUid) 유니크 제약, 2026-12-09)
+        GuestApplication previous = applicationRepository
+                .findByRecruitmentUidAndUserUid(request.getRecruitmentUid(), userUid).orElse(null);
+        if (previous != null && isActive(previous.getStatus())) {
             throw new IllegalArgumentException("이미 신청하셨습니다.");
         }
 
@@ -254,15 +269,16 @@ public class GuestService {
             }
         }
 
-        GuestApplication application = GuestApplication.builder()
+        GuestApplication application = previous != null ? previous : GuestApplication.builder()
                 .recruitmentUid(request.getRecruitmentUid())
                 .userUid(userUid)
-                .position(request.getPosition())
-                .age(request.getAge())
-                .message(request.getMessage())
-                .status(GuestApplication.ApplicationStatus.APPROVED)
-                .paymentCompleted(false)
                 .build();
+        application.setPosition(request.getPosition());
+        application.setAge(request.getAge());
+        application.setMessage(request.getMessage());
+        application.setStatus(GuestApplication.ApplicationStatus.APPROVED);
+        application.setPaymentCompleted(false);
+        application.setProcessedDate(null);
 
         application = applicationRepository.save(application);
 
@@ -309,6 +325,12 @@ public class GuestService {
             throw new IllegalArgumentException("신청 처리 권한이 없습니다.");
         }
 
+        // 신청은 참가비를 내고 즉시 APPROVED가 된다(applyAsGuest). 승인된 신청을 여기서 "거절"하면 환불도 인원 차감도 없이
+        // 참가비만 사라지고, 다시 "승인"하면 인원이 또 늘었다 — 대기(PENDING) 건만 처리한다(2026-12-01).
+        if (application.getStatus() != GuestApplication.ApplicationStatus.PENDING) {
+            throw new IllegalArgumentException("대기 중인 신청만 처리할 수 있습니다.");
+        }
+
         if (request.getApproved()) {
             application.setStatus(GuestApplication.ApplicationStatus.APPROVED);
             recruitment.setCurrentGuests(recruitment.getCurrentGuests() + 1);
@@ -332,7 +354,7 @@ public class GuestService {
     @Transactional(readOnly = true)
     public List<GuestDto.ApplicationResponse> getMyApplications(String userUid) {
         return applicationRepository.findByUserUid(userUid).stream()
-                .map(this::toApplicationResponse)
+                .map(this::toMyApplicationResponse)
                 .collect(Collectors.toList());
     }
 
@@ -354,6 +376,98 @@ public class GuestService {
         return applicationRepository.findByRecruitmentUid(recruitmentUid).stream()
                 .map(this::toApplicationResponse)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * 내 게스트 신청 취소(2026-12-09) — 매치 신청 취소와 같은 기한(경기 N일 전, MatchConfig.cancelDaysBeforeMatch),
+     * 낸 참가비 환불, 빈자리만큼 모집 재개, 모집 팀 운영자에게 알림.
+     */
+    @Transactional
+    public void cancelMyApplication(String recruitmentUid, String userUid) {
+        // 모집 행 잠금 — 취소 연타 시 두 요청이 같은 순납부액을 보고 두 번 환불하지 않게. 잠금 순서: 모집 → 지갑.
+        GuestRecruitment recruitment = recruitmentRepository.findByUidForUpdate(recruitmentUid)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 게스트 모집입니다."));
+
+        GuestApplication application = applicationRepository.findByRecruitmentUidAndUserUid(recruitmentUid, userUid)
+                .filter(a -> a.getStatus() == GuestApplication.ApplicationStatus.APPROVED)
+                .orElseThrow(() -> new IllegalArgumentException("신청 내역을 찾을 수 없습니다."));
+
+        if (recruitment.getStatus() == GuestRecruitment.RecruitmentStatus.CANCELLED) {
+            throw new IllegalArgumentException("이미 취소된 게스트 모집입니다.");
+        }
+
+        MatchConfig config = matchConfigRepository.findByUid("default")
+                .orElse(MatchConfig.builder().uid("default").cancelDaysBeforeMatch(1).build());
+        LocalDate cancelDeadline = LocalDate.now().plusDays(config.getCancelDaysBeforeMatch());
+        if (recruitment.getMatchDate() == null || !recruitment.getMatchDate().isAfter(cancelDeadline)) {
+            throw new IllegalArgumentException(
+                    "취소 기한이 지났습니다. 경기 " + config.getCancelDaysBeforeMatch() + "일 전까지만 취소 가능합니다.");
+        }
+
+        String stadiumName = recruitment.getStadiumName() != null ? recruitment.getStadiumName() : "";
+        int refundAmount = netPaidByUser(recruitmentUid).getOrDefault(userUid, 0);
+        if (refundAmount > 0) {
+            cashService.refund(userUid, refundAmount,
+                    "게스트 신청 취소 환불 (" + stadiumName + ")", recruitmentUid, "GUEST");
+        }
+
+        application.setStatus(GuestApplication.ApplicationStatus.CANCELLED);
+        application.setProcessedDate(java.time.LocalDateTime.now());
+        applicationRepository.save(application);
+
+        // 빈자리가 생겼으니 정원이 차서 마감된 모집은 다시 모집 중으로
+        recruitment.setCurrentGuests(Math.max(0, recruitment.getCurrentGuests() - 1));
+        if (recruitment.getStatus() == GuestRecruitment.RecruitmentStatus.COMPLETED
+                && recruitment.getCurrentGuests() < recruitment.getMaxGuests()) {
+            recruitment.setStatus(GuestRecruitment.RecruitmentStatus.RECRUITING);
+        }
+        recruitmentRepository.save(recruitment);
+
+        // 모집 팀 운영자에게 알림
+        Team team = teamRepository.findByUid(recruitment.getTeamUid()).orElse(null);
+        if (team != null && team.getOwnerUid() != null) {
+            String userName = userRepository.findByUid(userUid).map(User::getActualName).orElse("게스트");
+            notificationService.createNotification(
+                    team.getOwnerUid(),
+                    Notification.NotificationType.MATCH,
+                    "게스트 신청이 취소되었습니다",
+                    userName + "님이 " + recruitment.getMatchDate() + " " + stadiumName + " 게스트 신청을 취소했습니다.",
+                    recruitmentUid, "GUEST", "/match-detail/" + recruitmentUid + "?type=guest");
+        }
+    }
+
+    /**
+     * 사용자별로 이 게스트 모집에 내고 아직 돌려받지 않은 참가비 (USE 합계 − REFUND 합계).
+     * 신청 → 취소(환불) → 재신청 하면 USE가 두 건 남아, USE만 더하면 이미 돌려준 금액까지 또 환불된다.
+     */
+    private Map<String, Integer> netPaidByUser(String recruitmentUid) {
+        Map<String, Integer> net = new HashMap<>();
+        for (CashTransaction tx : cashTransactionRepository
+                .findByReferenceUidAndReferenceTypeAndType(recruitmentUid, "GUEST", CashTransaction.TransactionType.USE)) {
+            net.merge(tx.getUserUid(), tx.getAmount(), Integer::sum);
+        }
+        for (CashTransaction tx : cashTransactionRepository
+                .findByReferenceUidAndReferenceTypeAndType(recruitmentUid, "GUEST", CashTransaction.TransactionType.REFUND)) {
+            net.merge(tx.getUserUid(), -tx.getAmount(), Integer::sum);
+        }
+        return net;
+    }
+
+    /** 팀 운영자(ownerUid) 또는 APPROVED OWNER·MANAGER 역할 팀원 */
+    private boolean isTeamManager(String teamUid, String userUid) {
+        if (teamUid == null || userUid == null) return false;
+        Team team = teamRepository.findByUid(teamUid).orElse(null);
+        if (team == null) return false;
+        if (userUid.equals(team.getOwnerUid())) return true;
+        return teamMemberRepository.findByTeamUidAndUserUid(teamUid, userUid)
+                .filter(m -> m.getStatus() == TeamMember.MemberStatus.APPROVED)
+                .map(m -> m.getRole() == TeamMember.MemberRole.OWNER || m.getRole() == TeamMember.MemberRole.MANAGER)
+                .orElse(false);
+    }
+
+    private static boolean isActive(GuestApplication.ApplicationStatus status) {
+        return status == GuestApplication.ApplicationStatus.APPROVED
+                || status == GuestApplication.ApplicationStatus.PENDING;
     }
 
     /**
@@ -379,13 +493,22 @@ public class GuestService {
      */
     @Transactional
     public void cancelRecruitmentForMatch(GuestRecruitment recruitment) {
-        if (recruitment.getStatus() != GuestRecruitment.RecruitmentStatus.RECRUITING) {
+        entityManager.refresh(recruitment, LockModeType.PESSIMISTIC_WRITE);
+        // COMPLETED는 "정원이 다 참"일 뿐 경기 종료가 아니다 — 예전엔 RECRUITING만 취소해서, 게스트가 꽉 찬 모집은
+        // 매치가 취소돼도 게스트 참가비가 환불되지 않았다(2026-12-01).
+        if (recruitment.getStatus() == GuestRecruitment.RecruitmentStatus.CANCELLED) {
             return;
         }
         doCancelRecruitment(recruitment);
     }
 
     private void doCancelRecruitment(GuestRecruitment recruitment) {
+        // 행 잠금 + 최신값 재조회(2026-12-01) — 호출부가 잠금 없이 읽은 객체라 그대로 쓰면 동시 신청(applyAsGuest)을 못 보고
+        // 그 사람만 환불에서 빠지거나, 동시 취소 두 번이 둘 다 환불했다.
+        entityManager.refresh(recruitment, LockModeType.PESSIMISTIC_WRITE);
+        if (recruitment.getStatus() == GuestRecruitment.RecruitmentStatus.CANCELLED) {
+            throw new IllegalArgumentException("이미 취소된 게스트 모집입니다.");
+        }
         String recruitmentUid = recruitment.getUid();
         String stadiumName = recruitment.getStadiumName() != null ? recruitment.getStadiumName() : "";
         String matchInfo = recruitment.getMatchDate() + " " + stadiumName;
@@ -394,13 +517,8 @@ public class GuestService {
         List<GuestApplication> approvedApps = applicationRepository.findByRecruitmentUidAndStatus(
                 recruitmentUid, GuestApplication.ApplicationStatus.APPROVED);
 
-        // USE 트랜잭션 조회 (참가비 낸 내역)
-        List<CashTransaction> useTxs = cashTransactionRepository
-                .findByReferenceUidAndReferenceTypeAndType(recruitmentUid, "GUEST", CashTransaction.TransactionType.USE);
-        Map<String, Integer> refundMap = new HashMap<>();
-        for (CashTransaction tx : useTxs) {
-            refundMap.merge(tx.getUserUid(), tx.getAmount(), Integer::sum);
-        }
+        // 낸 참가비 − 이미 돌려준 금액(신청 취소 후 재신청한 사람의 이중 환불 방지, 2026-12-09)
+        Map<String, Integer> refundMap = netPaidByUser(recruitmentUid);
 
         // 각 신청자 환불 + 알림 + 상태 변경
         for (GuestApplication app : approvedApps) {
@@ -449,6 +567,8 @@ public class GuestService {
                         .uid(mApp.getApplicantUserUid())
                         .name(mUser != null ? mUser.getActualName() : "알 수 없음")
                         .teamName(mTeam != null ? mTeam.getName() : "")
+                        .profileImageUrl(mUser != null ? mUser.getProfileImageUrl() : null)
+                        .guest(false)
                         .build());
             });
         }
@@ -462,11 +582,36 @@ public class GuestService {
                     .uid(app.getUserUid())
                     .name(user != null ? user.getActualName() : "알 수 없음")
                     .teamName("게스트")
+                    .profileImageUrl(user != null ? user.getProfileImageUrl() : null)
+                    .guest(true)
                     .build());
         });
 
+        // 모집 팀 정보 — 회원 수·평균 나이는 승인된 팀원 기준(만 나이, 생일 없는 팀원 제외)
+        Integer teamMemberCount = null;
+        Integer teamAverageAge = null;
+        if (team != null) {
+            List<TeamMember> members = teamMemberRepository.findByTeamUidAndStatus(team.getUid(), TeamMember.MemberStatus.APPROVED);
+            teamMemberCount = members.size();
+            LocalDate today = LocalDate.now();
+            List<Integer> ages = new java.util.ArrayList<>();
+            for (TeamMember m : members) {
+                User u = userRepository.findById(m.getUserUid()).orElse(null);
+                if (u != null && u.getBirth() != null) {
+                    ages.add(java.time.Period.between(u.getBirth(), today).getYears());
+                }
+            }
+            if (!ages.isEmpty()) {
+                teamAverageAge = (int) Math.round(ages.stream().mapToInt(Integer::intValue).average().orElse(0));
+            }
+        }
+        String teamRegion = team == null ? null
+                : ((team.getRegionSido() != null ? team.getRegionSido() : "") + " "
+                    + (team.getRegionSigungu() != null ? team.getRegionSigungu() : "")).trim();
+
         FutsalMatch linkedMatch = recruitment.getMatch();
-        Integer ageGroups = (recruitment.getAgeGroups() != null && recruitment.getAgeGroups() != 0)
+        // 0은 "나이 무관"을 고른 값 — 팀 연령대로 대체하면 안 된다(값이 아예 없을 때만 팀 값 사용)
+        Integer ageGroups = recruitment.getAgeGroups() != null
                 ? recruitment.getAgeGroups()
                 : (team != null ? team.getAgeGroups() : null);
         Integer genderType = recruitment.getGenderType() != null ? recruitment.getGenderType()
@@ -479,6 +624,7 @@ public class GuestService {
                 .teamMannerScore(team != null ? team.getMannerScore() : 0.0)
                 .durationHours(linkedMatch != null ? linkedMatch.getDurationHours() : null)
                 .matchRules(linkedMatch != null ? linkedMatch.getMatchRules() : null)
+                .matchStatus(linkedMatch != null ? linkedMatch.getStatus() : null)
                 .matchUid(recruitment.getMatchUid())
                 .matchDate(recruitment.getMatchDate())
                 .matchTime(recruitment.getMatchTime())
@@ -497,6 +643,13 @@ public class GuestService {
                 .status(recruitment.getStatus())
                 .participants(participants)
                 .createdDate(recruitment.getCreatedDate())
+                .teamRegion(teamRegion)
+                .teamHomeStadium(team != null ? team.getHomeStadium() : null)
+                .teamMemberCount(teamMemberCount)
+                .teamAverageAge(teamAverageAge)
+                .teamGenderType(team != null ? team.getGenderType() : null)
+                .teamAgeGroups(team != null ? team.getAgeGroups() : null)
+                .teamDescription(team != null ? team.getDescription() : null)
                 .build();
     }
 
@@ -546,6 +699,20 @@ public class GuestService {
                 .teamMemberCount(teamMemberCount)
                 .status(recruitment.getStatus())
                 .build();
+    }
+
+    /** 신청 내역 화면용 — 모집(경기) 정보까지 담는다 */
+    private GuestDto.ApplicationResponse toMyApplicationResponse(GuestApplication application) {
+        GuestDto.ApplicationResponse res = toApplicationResponse(application);
+        recruitmentRepository.findByUid(application.getRecruitmentUid()).ifPresent(r -> {
+            res.setMatchDate(r.getMatchDate());
+            res.setMatchTime(r.getMatchTime() != null ? r.getMatchTime().toString() : null);
+            res.setStadiumName(r.getStadiumName());
+            res.setFee(r.getFee());
+            res.setRecruitmentStatus(r.getStatus() != null ? r.getStatus().name() : null);
+            teamRepository.findByUid(r.getTeamUid()).ifPresent(t -> res.setTeamName(t.getName()));
+        });
+        return res;
     }
 
     private GuestDto.ApplicationResponse toApplicationResponse(GuestApplication application) {

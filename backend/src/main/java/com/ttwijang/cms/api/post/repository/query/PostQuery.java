@@ -53,6 +53,9 @@ public class PostQuery {
         sql.append("AND p.parent_uid is null AND p.delete_status = 0 \n");
         
         sql.append("AND ((p.hidden_status = 1 AND p.user_uid = :userUid) OR p.hidden_status = 0) \n");
+        // 내가 차단한 사용자의 글, 내가 신고한 글은 숨김 (App Store 심사 1.2 — ReportService 참고)
+        sql.append("AND NOT EXISTS (SELECT 1 FROM user_block ub WHERE ub.blocker_uid = :userUid AND ub.blocked_uid = p.user_uid) \n");
+        sql.append("AND NOT EXISTS (SELECT 1 FROM content_report cr WHERE cr.reporter_uid = :userUid AND cr.target_type = 'POST' AND cr.target_uid = p.uid) \n");
         
         if (search.isSecretBoard()) sql.append("AND p.user_uid = :userUid \n");
 
@@ -157,6 +160,9 @@ public class PostQuery {
         }
         sql.append("AND p.parent_uid is null AND p.delete_status = 0 \n");
         sql.append("AND ((p.hidden_status = 1 AND p.user_uid = :userUid) OR p.hidden_status = 0) \n");
+        // 내가 차단한 사용자의 글, 내가 신고한 글은 숨김 (App Store 심사 1.2 — ReportService 참고)
+        sql.append("AND NOT EXISTS (SELECT 1 FROM user_block ub WHERE ub.blocker_uid = :userUid AND ub.blocked_uid = p.user_uid) \n");
+        sql.append("AND NOT EXISTS (SELECT 1 FROM content_report cr WHERE cr.reporter_uid = :userUid AND cr.target_type = 'POST' AND cr.target_uid = p.uid) \n");
 
         if (search.isSecretBoard()) sql.append("AND p.user_uid = :userUid \n");
         if (StringUtils.hasText(search.getPostUid())) sql.append("AND p.uid = :postUid \n");

@@ -74,7 +74,22 @@
       </section>
 
       <section class="card-section">
-        <h3 class="article-title">제7조 (회원의 의무 및 금지행위)</h3>
+        <h3 class="article-title">제7조 (팀 수입의 정산 및 수수료)</h3>
+        <p class="article-body">
+          1. 회원이 팀에 결제한 매치 참가비, 팀 가입비, 팀 월 회비, 팀 광고비(이하 "팀 수입")는 회사가 결제를
+          대행하여 받은 뒤 월 단위로 정산하여 팀 운영자가 등록한 계좌로 지급합니다.<br><br>
+          2. 회사는 정산 시 팀 수입 합계에서 정산 수수료(현재 {{ feeRateText }})와 송금 수수료(정산 1회당
+          현재 {{ transferFeeText }})를 공제한 금액을 지급합니다.<br><br>
+          3. 정산 수수료율과 송금 수수료는 회사 정책에 따라 변경될 수 있으며, 변경 시 제3조에 따라 사전에
+          공지합니다. 변경된 수수료는 변경 이후 새로 확정되는 정산부터 적용되며, 이미 확정된 정산에는 적용되지 않습니다.<br><br>
+          4. 매치 참가비는 경기 완료 후 회사가 정한 기간이 지난 뒤 정산되며, 정산 전에 취소·환불된 금액은
+          정산 금액에서 차감됩니다. 수수료를 공제한 지급액이 0원 이하인 경우 다음 정산으로 이월됩니다.<br><br>
+          5. 팀 운영자는 팀 관리의 회비·회원 관리 &gt; 월별 수입 화면에서 정산 내역과 공제된 수수료를 확인할 수 있습니다.
+        </p>
+      </section>
+
+      <section class="card-section">
+        <h3 class="article-title">제8조 (회원의 의무 및 금지행위)</h3>
         <p class="article-body">
           회원은 다음 각 호의 행위를 하여서는 안 됩니다.<br><br>
           1. 타인의 정보 도용 또는 허위 정보 등록<br>
@@ -86,16 +101,16 @@
       </section>
 
       <section class="card-section">
-        <h3 class="article-title">제8조 (계약 해지 및 이용 제한)</h3>
+        <h3 class="article-title">제9조 (계약 해지 및 이용 제한)</h3>
         <p class="article-body">
           1. 회원은 언제든지 마이페이지를 통해 이용계약 해지(회원탈퇴)를 요청할 수 있습니다.<br><br>
-          2. 회사는 회원이 제7조의 금지행위를 한 경우 사전 통지 후 서비스 이용을 제한하거나
+          2. 회사는 회원이 제8조의 금지행위를 한 경우 사전 통지 후 서비스 이용을 제한하거나
           이용계약을 해지할 수 있습니다.
         </p>
       </section>
 
       <section class="card-section">
-        <h3 class="article-title">제9조 (면책조항)</h3>
+        <h3 class="article-title">제10조 (면책조항)</h3>
         <p class="article-body">
           1. 회사는 천재지변, 시설 점검 등 불가항력으로 인해 서비스를 제공할 수 없는 경우
           책임이 면제됩니다.<br><br>
@@ -106,7 +121,7 @@
       </section>
 
       <section class="card-section">
-        <h3 class="article-title">제10조 (분쟁해결)</h3>
+        <h3 class="article-title">제11조 (분쟁해결)</h3>
         <p class="article-body">
           이 약관과 관련하여 회사와 회원 간 분쟁이 발생한 경우, 회사의 주소지를 관할하는 법원을
           전속 관할 법원으로 합니다.
@@ -124,9 +139,30 @@
 
 <script lang="ts">
 import { Vue, Component } from 'vue-property-decorator';
+import { getFeePolicy, FeePolicy } from '@/api/settlement';
+import { feeRateLabel, transferFeeLabel } from '@/utils/feePolicy';
 
 @Component({ name: 'TermsPage' })
 export default class TermsPage extends Vue {
+  private feePolicy: FeePolicy | null = null;
+
+  get feeRateText(): string {
+    return feeRateLabel(this.feePolicy);
+  }
+
+  get transferFeeText(): string {
+    return transferFeeLabel(this.feePolicy);
+  }
+
+  async created(): Promise<void> {
+    try {
+      const res = await getFeePolicy();
+      this.feePolicy = res.data;
+    } catch {
+      // 못 불러오면 "회사가 정한" 문구로 표시
+    }
+  }
+
   mounted(): void {
     const el = document.querySelector('.auth-layout') as HTMLElement | null;
     if (el) el.style.overflow = 'auto';
@@ -168,7 +204,7 @@ export default class TermsPage extends Vue {
 }
 
 .hero-tagline {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: rgba(255,255,255,0.75);
 }
@@ -186,14 +222,14 @@ export default class TermsPage extends Vue {
 }
 
 .article-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 800;
   color: #111;
   margin: 0 0 10px;
 }
 
 .article-body {
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   line-height: 1.8;
 }
@@ -205,7 +241,7 @@ export default class TermsPage extends Vue {
 }
 
 .article-effective {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   text-align: center;
   margin: 0;

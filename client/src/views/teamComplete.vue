@@ -5,7 +5,7 @@
       <div class="complete-container">
         <!-- Team Logo -->
         <div class="team-logo-large">
-          <img v-if="teamLogo" :src="teamLogo" :alt="teamName" class="logo-image">
+          <img v-if="teamLogo" :src="teamLogo | thumb" :alt="teamName" class="logo-image">
           <div v-else class="logo-placeholder">
             <i class="el-icon-picture"></i>
           </div>
@@ -59,6 +59,8 @@ export default class TeamCompletePage extends Vue {
   private teamLogo = ''
 
   private inviteCode = ''
+
+  private teamCode = ''
 
   private teamUid = ''
 
@@ -149,6 +151,7 @@ export default class TeamCompletePage extends Vue {
       const response = await createTeam(createRequest);
       this.teamUid = response.data.uid;
       this.inviteCode = response.data.inviteCode || response.data.teamCode;
+      this.teamCode = response.data.teamCode;
 
       this.$store.commit('teamCreation/CLEAR');
     } catch (error: any) {
@@ -161,7 +164,7 @@ export default class TeamCompletePage extends Vue {
   }
 
   private goToTeamInvite(): void {
-    this.$router.push(`/team/${this.inviteCode}`);
+    this.$router.push(this.teamCode ? `/team/${this.teamCode}` : '/team');
   }
 
   private shareInviteLink(): void {

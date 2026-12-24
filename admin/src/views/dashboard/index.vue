@@ -218,33 +218,38 @@ export default class extends Vue {
 
   matchStatusType(s: string) {
     return ({
- SCHEDULED: '', IN_PROGRESS: 'warning', FINISHED: 'success', CANCELLED: 'danger',
+ SCHEDULED: '', IN_PROGRESS: 'warning', COMPLETED: 'success', FINISHED: 'success', CANCELLED: 'danger',
 } as any)[s] || '';
   }
 
   matchStatusLabel(s: string) {
     return ({
- SCHEDULED: '예정', IN_PROGRESS: '진행중', FINISHED: '종료', CANCELLED: '취소',
+ SCHEDULED: '예정', IN_PROGRESS: '진행중', COMPLETED: '종료', FINISHED: '종료', CANCELLED: '취소',
 } as any)[s] || s;
   }
 
   async created() {
     this.loading = true;
     try {
+      // 하나가 실패해도 나머지는 보여주고, 실패는 알린다(예전엔 하나만 실패해도 전부 0으로 조용히 표시)
+      // 리그는 전체를 받아온다 — 기본 페이지 크기(10)만 받아 최근 10개 리그만 표·활성 리그 수에 잡혔다
       const [leagueRes, teamRes, userRes, regionRes] = await Promise.all([
-        getLeagueList(),
-        getTeamList(),
-        getUserList({}),
-        getSidoList(),
+        getLeagueList({ size: 1000 }).catch(() => null),
+        getTeamList({ size: 1 }).catch(() => null),
+        getUserList({ size: 1 }).catch(() => null),
+        getSidoList().catch(() => null),
       ]);
-      this.leagueList = leagueRes.data?.content || leagueRes.data || [];
+      if (!leagueRes || !teamRes || !userRes || !regionRes) {
+        this.$message.error('일부 현황을 불러오지 못했습니다. 새로고침해주세요.');
+      }
+      this.leagueList = leagueRes ? (leagueRes.data?.content || leagueRes.data || []) : [];
       const activeLeagues = this.leagueList.filter((l: any) => l.status !== 'COMPLETED');
       this.summary.leagues = activeLeagues.length;
-      this.summary.teams = teamRes.data?.totalElements || (teamRes.data?.content || []).length;
-      this.summary.users = userRes.data?.totalElements || 0;
-      this.summary.regions = (regionRes.data || []).length;
+      this.summary.teams = teamRes ? (teamRes.data?.totalElements ?? (teamRes.data?.content || []).length) : 0;
+      this.summary.users = userRes ? (userRes.data?.totalElements ?? 0) : 0;
+      this.summary.regions = regionRes ? (regionRes.data || []).length : 0;
     } catch (e) {
-      // silent fail
+      this.$message.error('현황을 불러오지 못했습니다.');
     } finally {
       this.loading = false;
     }

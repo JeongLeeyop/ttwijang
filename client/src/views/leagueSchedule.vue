@@ -36,11 +36,11 @@
             <div class="match-versus">
               <div class="match-team">
                 <span class="match-team-name">{{ match.homeTeam }}</span>
-                <img :src="match.homeLogo" :alt="match.homeTeam" class="match-team-logo">
+                <img :src="match.homeLogo | thumb" :alt="match.homeTeam" class="match-team-logo">
               </div>
               <span class="vs-text">VS</span>
               <div class="match-team">
-                <img :src="match.awayLogo" :alt="match.awayTeam" class="match-team-logo">
+                <img :src="match.awayLogo | thumb" :alt="match.awayTeam" class="match-team-logo">
                 <span class="match-team-name">{{ match.awayTeam }}</span>
               </div>
             </div>
@@ -54,6 +54,7 @@
 </template>
 
 <script lang="ts">
+import { hhmm } from '@/utils/time';
 import {
   Vue,
   Component,
@@ -61,6 +62,8 @@ import {
   Prop,
 } from 'vue-property-decorator';
 import { getLeagueList, getLeagueAllMatches } from '@/api/league';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface LeagueTeam {
   name: string
@@ -169,14 +172,14 @@ export default class extends Vue {
       const sortKey = (m: any) => `${m.matchDate || '9999-12-31'} ${m.matchTime || '99:99'}`;
       this.upcomingMatches = matches
         .slice()
-        .sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)))
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)))
         .map((match: any) => {
           const matchDate = new Date(match.matchDate);
           return {
             uid: match.uid,
             date: `${String(matchDate.getMonth() + 1).padStart(2, '0')}월 ${String(matchDate.getDate()).padStart(2, '0')}일`,
             day: dayNames[matchDate.getDay()],
-            time: match.matchTime,
+            time: hhmm(match.matchTime),
             location: match.stadiumName,
             homeTeam: match.homeTeamName,
             awayTeam: match.awayTeamName,
@@ -213,8 +216,7 @@ export default class extends Vue {
     if (!logoUrl) {
       return `https://ui-avatars.com/api/?name=${encodeURIComponent(name.substring(0, 2))}&background=random&color=fff&size=40`;
     }
-    if (logoUrl.startsWith('http') || logoUrl.startsWith('/')) return logoUrl;
-    return `/api/attached-file/${logoUrl}`;
+    return fileUrl(logoUrl, THUMB.SMALL);
   }
 
   private goBackToTeamPage(): void {

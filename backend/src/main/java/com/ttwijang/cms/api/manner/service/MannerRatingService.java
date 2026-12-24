@@ -37,17 +37,27 @@ public class MannerRatingService {
         if (futsalMatch != null) {
             throw new IllegalArgumentException("일반 매치는 매너 점수 평가를 지원하지 않습니다.");
         } else {
-            LeagueMatch leagueMatch = leagueMatchRepository.findByUid(request.getMatchUid())
+            // 경기 행 잠금 — 연타 시 두 요청이 "이미 평가" 확인을 함께 통과해 평가가 두 번 쌓이는 것 방지(2026-12-03)
+            LeagueMatch leagueMatch = leagueMatchRepository.findByUidForUpdate(request.getMatchUid())
                     .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 매치입니다."));
             if (leagueMatch.getStatus() != LeagueMatch.MatchStatus.COMPLETED) {
                 throw new IllegalArgumentException("완료된 매치에서만 매너 점수를 평가할 수 있습니다.");
             }
-            boolean isParticipant = leagueMatchApplicationRepository
-                    .existsByLeagueMatchUidAndUserUidAndStatus(
-                            request.getMatchUid(), raterUserUid,
-                            LeagueMatchApplication.ApplicationStatus.APPROVED);
-            if (!isParticipant) {
+            LeagueMatchApplication myApp = leagueMatchApplicationRepository
+                    .findByLeagueMatchUidAndUserUid(request.getMatchUid(), raterUserUid)
+                    .filter(a -> a.getStatus() == LeagueMatchApplication.ApplicationStatus.APPROVED)
+                    .orElseThrow(() -> new IllegalArgumentException("해당 경기에 참가한 선수만 매너 점수를 평가할 수 있습니다."));
+            // 평가 대상은 그 경기의 상대팀만(2026-12-03) — 확인이 없을 땐 아무 팀 UID로 요청해 경기와 무관한 팀이나
+            // 자기 팀 점수를 매길 수 있었다(대상 팀마다 한 번씩이라 여러 팀에 반복 가능)
+            if (myApp.getTeamUid() == null || (!myApp.getTeamUid().equals(leagueMatch.getHomeTeamUid())
+                    && !myApp.getTeamUid().equals(leagueMatch.getAwayTeamUid()))) {
                 throw new IllegalArgumentException("해당 경기에 참가한 선수만 매너 점수를 평가할 수 있습니다.");
+            }
+            String opponentTeamUid = leagueMatch.getHomeTeamUid().equals(myApp.getTeamUid())
+                    ? leagueMatch.getAwayTeamUid()
+                    : leagueMatch.getHomeTeamUid();
+            if (!opponentTeamUid.equals(request.getRatedTeamUid())) {
+                throw new IllegalArgumentException("상대팀만 평가할 수 있습니다.");
             }
         }
 

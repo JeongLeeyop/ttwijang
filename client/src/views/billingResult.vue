@@ -125,14 +125,14 @@ export default class BillingResult extends Vue {
 }
 
 .result-title {
-  font-size: 19px;
+  font-size: 21px;
   font-weight: 700;
   color: #1a1a1a;
   margin-bottom: 12px;
 }
 
 .result-message {
-  font-size: 14px;
+  font-size: 17px;
   color: #666;
   line-height: 1.7;
   margin-bottom: 32px;
@@ -151,7 +151,7 @@ export default class BillingResult extends Vue {
   border-radius: 8px;
   background: #061da1;
   color: #fff;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
 }

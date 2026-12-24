@@ -224,7 +224,7 @@
           v-model="recruitmentDescription"
           type="textarea"
           :rows="5"
-          placeholder="여기를 누르고 팀을 소개하세요.&#10;그 외 추가 사항을 입력해주세요."
+          :placeholder="'여기를 누르고 팀을 소개하세요.\n그 외 추가 사항을 입력해주세요.'"
         ></el-input>
       </div>
 
@@ -360,8 +360,10 @@ export default class RecruitmentCreate extends Vue {
   private isSubmitting = false
 
   async created() {
-    await this.loadMyTeam();
+    // 시/도 목록을 먼저 — 예전엔 팀 정보(지역)부터 불러와 loadSigunguBySido가 빈 시/도 목록에서 찾지 못해
+    // '지역' 선택창이 "데이터 없음"이었다(2026-12-06)
     await this.loadSidoList();
+    await this.loadMyTeam();
   }
 
   private async loadMyTeam(): Promise<void> {
@@ -659,14 +661,14 @@ export default class RecruitmentCreate extends Vue {
 }
 
 .step-title {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
   color: #000;
   margin-bottom: 24px;
 }
 
 .step-notice {
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
   line-height: 1.6;
   margin-bottom: 24px;
@@ -678,14 +680,14 @@ export default class RecruitmentCreate extends Vue {
 
 .form-label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #333;
   margin-bottom: 10px;
 }
 
 .form-label-hint {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 400;
   color: #999;
 }
@@ -704,7 +706,7 @@ export default class RecruitmentCreate extends Vue {
   border: 1px solid #ddd;
   border-radius: 20px;
   background: #fff;
-  font-size: 13px;
+  font-size: 16px;
   color: #333;
   cursor: pointer;
   transition: all 0.2s;
@@ -726,7 +728,7 @@ export default class RecruitmentCreate extends Vue {
   height: 40px;
   padding: 0;
   border-radius: 50%;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
 }
 
@@ -739,11 +741,11 @@ export default class RecruitmentCreate extends Vue {
 
 .time-label {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .time-range {
-  font-size: 11px;
+  font-size: 15px;
   color: #999;
 }
 
@@ -780,7 +782,7 @@ export default class RecruitmentCreate extends Vue {
   color: #fff;
   border: none;
   border-radius: 12px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   cursor: pointer;
   margin-top: 20px;
@@ -820,7 +822,7 @@ export default class RecruitmentCreate extends Vue {
   align-items: center;
   gap: 8px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .photo-placeholder i {
@@ -834,7 +836,7 @@ export default class RecruitmentCreate extends Vue {
 }
 
 .privacy-notice {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   line-height: 1.6;
   margin-top: 20px;

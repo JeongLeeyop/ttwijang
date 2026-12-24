@@ -75,7 +75,7 @@ export default class FooterNav extends Vue {
   display: flex;
   justify-content: space-around;
   align-items: center;
-  padding: 12px 20px;
+  padding: 12px 20px calc(12px + var(--sab));
   background: rgba(255, 255, 255, 0.95);
   border-top: solid 3px #c5cad5;
   flex-shrink: 0;
@@ -90,18 +90,18 @@ export default class FooterNav extends Vue {
     text-decoration: none;
 
     i {
-      font-size: 30px;
+      font-size: 36px;
       color: #666;
     }
 
     .footer-icon {
-      width: 30px;
-      height: 30px;
+      width: 36px;
+      height: 36px;
       color: #666;
     }
 
     span {
-      font-size: 13px;
+      font-size: 16px;
       color: #666;
     }
 
@@ -122,7 +122,7 @@ export default class FooterNav extends Vue {
       top: -40px;
 
       i {
-        font-size: 48px;
+        font-size: 54px;
         color: #ffffff;
         background: #061da1;
         border-radius: 50%;

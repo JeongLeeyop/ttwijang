@@ -184,7 +184,7 @@
           <textarea
             v-model="additionalInfo"
             class="form-textarea"
-            placeholder="게스트에게 전달할 추가 안내사항을 입력해주세요.&#10;(예: 주차 안내, 유니폼 색상, 집합 장소 등)"
+            :placeholder="'게스트에게 전달할 추가 안내사항을 입력해주세요.\n(예: 주차 안내, 유니폼 색상, 집합 장소 등)'"
             rows="5"
           ></textarea>
         </div>
@@ -217,7 +217,7 @@ export default class GuestRecruit extends Vue {
   private selectedMatch: any = null
 
   // Step 2
-  private genderType = 0
+  private genderType = 2
 
   private ageGroups = 0
 
@@ -234,18 +234,21 @@ export default class GuestRecruit extends Vue {
 
   private teamInfo: any = null
 
+  // 서버(GuestRecruitment.genderType) 기준: 0=남자, 1=여자, 2=무관
+  // 2026-12-06까지 남자=1·여자=2·무관=0으로 보내 성별이 뒤바뀌어 저장됐다
   private genderOptions = [
-    { label: '남자', value: 1 },
-    { label: '여자', value: 2 },
-    { label: '남녀무관', value: 0 },
+    { label: '남자', value: 0 },
+    { label: '여자', value: 1 },
+    { label: '남녀무관', value: 2 },
   ]
 
+  // 서버 기준 비트마스크: 10대=1, 20대=2, 30대=4, 40대=8, 50대 이상=16, 무관=0
   private ageOptions = [
-    { label: '10대', value: 10 },
-    { label: '20대', value: 20 },
-    { label: '30대', value: 30 },
-    { label: '40대', value: 40 },
-    { label: '50대 이상', value: 50 },
+    { label: '10대', value: 1 },
+    { label: '20대', value: 2 },
+    { label: '30대', value: 4 },
+    { label: '40대', value: 8 },
+    { label: '50대 이상', value: 16 },
     { label: '나이 무관', value: 0 },
   ]
 
@@ -427,7 +430,20 @@ export default class GuestRecruit extends Vue {
     return `${m}월 ${day}일 (${dow})`;
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private handleSubmitBusy = false;
+
   private async handleSubmit(): Promise<void> {
+    if (this.handleSubmitBusy) return;
+    this.handleSubmitBusy = true;
+    try {
+      await this.handleSubmitOnce();
+    } finally {
+      this.handleSubmitBusy = false;
+    }
+  }
+
+  private async handleSubmitOnce(): Promise<void> {
     try {
       const data: CreateGuestRecruitmentRequest = {
         teamUid: this.teamUid,
@@ -456,7 +472,7 @@ export default class GuestRecruit extends Vue {
       }).catch(() => { /* ignore NavigationDuplicated */ });
     } catch (error) {
       console.error('Failed to create guest recruitment:', error);
-      this.$message.error('게스트 모집 등록에 실패했습니다.');
+      this.$message.error(error?.response?.data?.message || '게스트 모집 등록에 실패했습니다.');
     }
   }
 }
@@ -477,7 +493,7 @@ export default class GuestRecruit extends Vue {
   -webkit-overflow-scrolling: touch;
   max-width: 600px;
   margin: 0 auto;
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + var(--sab));
 }
 
 .step-content {
@@ -486,7 +502,7 @@ export default class GuestRecruit extends Vue {
 }
 
 .page-title {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   color: #333;
   margin: 0 0 8px;
@@ -494,7 +510,7 @@ export default class GuestRecruit extends Vue {
 }
 
 .page-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #999;
   margin: 0 0 24px;
 }
@@ -541,7 +557,7 @@ export default class GuestRecruit extends Vue {
 
 .recruitment-badge {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 4px;
@@ -558,7 +574,7 @@ export default class GuestRecruit extends Vue {
 
 .match-type-badge {
   display: inline-block;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 4px;
@@ -567,7 +583,7 @@ export default class GuestRecruit extends Vue {
 }
 
 .match-format {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #666;
 }
@@ -583,14 +599,14 @@ export default class GuestRecruit extends Vue {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
 }
 
 .match-date-info i,
 .match-location-info i {
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .selected-check {
@@ -605,7 +621,7 @@ export default class GuestRecruit extends Vue {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
 }
 
@@ -615,11 +631,11 @@ export default class GuestRecruit extends Vue {
   text-align: center;
   padding: 40px 0;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .loading-area i {
-  font-size: 24px;
+  font-size: 26px;
   margin-bottom: 8px;
   display: block;
 }
@@ -629,7 +645,7 @@ export default class GuestRecruit extends Vue {
   background: none;
   border: none;
   color: #061da1;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   text-decoration: underline;
@@ -642,7 +658,7 @@ export default class GuestRecruit extends Vue {
 
 .form-group label {
   display: block;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #333;
   margin-bottom: 12px;
@@ -666,7 +682,7 @@ export default class GuestRecruit extends Vue {
   border-radius: 8px;
   background: #fff;
   color: #555;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -697,7 +713,7 @@ export default class GuestRecruit extends Vue {
 }
 
 .info-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #333;
   margin-bottom: 10px;
@@ -717,7 +733,7 @@ export default class GuestRecruit extends Vue {
 }
 
 .info-list li {
-  font-size: 13px;
+  font-size: 16px;
   color: #666;
   line-height: 1.6;
   margin-bottom: 4px;
@@ -730,7 +746,7 @@ export default class GuestRecruit extends Vue {
   padding: 14px;
   border: 1.5px solid #e0e0e0;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   color: #333;
   resize: none;
   outline: none;
@@ -756,7 +772,7 @@ export default class GuestRecruit extends Vue {
   border-radius: 8px;
   background: #061da1;
   color: #fff;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 12px;

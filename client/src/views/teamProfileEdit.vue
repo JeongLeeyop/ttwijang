@@ -525,7 +525,7 @@ export default class TeamProfileEdit extends Vue {
       this.$router.go(-1);
     } catch (error) {
       console.error('팀 프로필 수정 실패:', error);
-      this.$message.error('팀 프로필 수정에 실패했습니다.');
+      this.$message.error(error?.response?.data?.message || '팀 프로필 수정에 실패했습니다.');
     } finally {
       this.isSaving = false;
     }
@@ -554,7 +554,7 @@ export default class TeamProfileEdit extends Vue {
 .back-button {
   background: none;
   border: none;
-  font-size: 22px;
+  font-size: 24px;
   color: #333;
   cursor: pointer;
   padding: 4px;
@@ -624,12 +624,12 @@ export default class TeamProfileEdit extends Vue {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 15px;
   border: 2px solid #fff;
 }
 
 .team-name-text {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #222;
   letter-spacing: -0.3px;
@@ -642,7 +642,7 @@ export default class TeamProfileEdit extends Vue {
 
 .form-group label {
   display: block;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #555;
   margin-bottom: 6px;
@@ -653,7 +653,7 @@ export default class TeamProfileEdit extends Vue {
   padding: 12px 14px;
   border: 1px solid #ddd;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 17px;
   outline: none;
   transition: border-color 0.2s;
   box-sizing: border-box;
@@ -670,7 +670,7 @@ export default class TeamProfileEdit extends Vue {
 }
 
 .form-hint {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   margin: 4px 0 0;
 }
@@ -682,7 +682,7 @@ export default class TeamProfileEdit extends Vue {
 }
 
 .page-title {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   color: #222;
   line-height: 1.4;
@@ -709,7 +709,7 @@ export default class TeamProfileEdit extends Vue {
   border: 1.5px solid #ddd;
   border-radius: 8px;
   background: #fff;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #555;
   cursor: pointer;
@@ -750,7 +750,7 @@ export default class TeamProfileEdit extends Vue {
   color: #fff;
   border: none;
   border-radius: 10px;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 24px;

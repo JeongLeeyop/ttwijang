@@ -33,6 +33,9 @@ public class AppleApi {
     @Value("${spring.profiles}")
     private String profile;
 
+    @Value("${server.port:8080}")
+    private int serverPort;
+
     public static final String TEAM_ID = "PDTCUY63XW";
 	// public static final String REDIRECT_URL = "https://127.0.0.1/api/apple/login";
     public static final String CLIENT_ID = "unids.ttwijang";
@@ -64,7 +67,7 @@ public class AppleApi {
         String aud = jsonObject.getString("aud");
         long exp = jsonObject.getLong("exp");
 
-        if (!aud.equals(CLIENT_ID)) throw new BadRequestException(BadRequest.NOT_VALID_ID_TOKEN);
+        if (!AppleTokenVerifier.AUDIENCES.contains(aud)) throw new BadRequestException(BadRequest.NOT_VALID_ID_TOKEN);
         if (currentTime > exp) throw new BadRequestException(BadRequest.EXPIRED_ID_TOKEN);
         /*
         PrivateKey privateKey = null;
@@ -122,8 +125,9 @@ public class AppleApi {
     public ResponseEntity access(String access) {
         RestTemplate template = new RestTemplate();
         
-        String url = profile.equals("development") ? "http://localhost:8080/oauth/token" : "https://ttwijang.co.kr/oauth/token";
-        // String url = profile.equals("development") ? "ttp://leeyop.unids.kr:8080/oauth/token" : "https://ttwijang.co.kr/oauth/token";
+        // 같은 서버의 /oauth/token을 호출하는 내부 요청이라 운영에서도 localhost로 보냄(NaverApi와 동일).
+        // 예전엔 운영에서 존재하지 않는 도메인(ttwijang.co.kr)을 호출해 Apple 로그인이 UnknownHostException으로 실패했음.
+        String url = "http://localhost:" + serverPort + "/oauth/token";
         
         HttpHeaders headers  = new HttpHeaders();
         headers.add("authorization", "Basic c2luZ2hhX29hdXRoOnNpbmdoYXNjcmVjdCFAIyQ=");

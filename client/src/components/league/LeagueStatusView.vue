@@ -59,7 +59,7 @@
             >
               <td class="rank-cell">
                 <span class="rank-number">{{ index + 1 }}</span>
-                <img :src="team.logo" :alt="team.name" class="team-mini-logo">
+                <img :src="team.logo | thumb" :alt="team.name" class="team-mini-logo">
                 <span class="team-name">{{ team.name }}</span>
               </td>
               <td class="points">{{ team.points }}</td>
@@ -84,7 +84,7 @@
           <div class="past-match-teams">
             <div class="past-team">
               <span class="past-team-name">{{ match.homeTeam }}</span>
-              <img :src="match.homeLogo" :alt="match.homeTeam" class="past-team-logo">
+              <img :src="match.homeLogo | thumb" :alt="match.homeTeam" class="past-team-logo">
             </div>
             <div class="past-match-score">
               <span class="score-number">{{ match.homeScore }}</span>
@@ -92,7 +92,7 @@
               <span class="score-number">{{ match.awayScore }}</span>
             </div>
             <div class="past-team">
-              <img :src="match.awayLogo" :alt="match.awayTeam" class="past-team-logo">
+              <img :src="match.awayLogo | thumb" :alt="match.awayTeam" class="past-team-logo">
               <span class="past-team-name">{{ match.awayTeam }}</span>
             </div>
           </div>
@@ -109,6 +109,8 @@ import {
 import {
   getLeagueList, getLeagueStandings, getLeagueStandingsByMonth, getLeagueSchedule, getLeagueAllMatches, getLeagueDetail,
 } from '@/api/league';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface LeagueTeam {
   teamCode?: string
@@ -278,8 +280,7 @@ export default class LeagueStatusView extends Vue {
       const initials = (name || '??').substring(0, 2);
       return `https://ui-avatars.com/api/?name=${encodeURIComponent(initials)}&background=random&color=fff&size=40`;
     }
-    if (raw.startsWith('http') || raw.startsWith('/')) return raw;
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private async loadStandingsData(): Promise<void> {
@@ -324,7 +325,7 @@ export default class LeagueStatusView extends Vue {
       this.recentMatches = matches
         .filter((match: any) => match.status === 'COMPLETED')
         .slice()
-        .sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)))
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)))
         .map((match: any) => {
           const matchDate = new Date(match.matchDate);
           return {
@@ -377,14 +378,14 @@ export default class LeagueStatusView extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .empty-message {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .league-filter-row {
@@ -397,7 +398,7 @@ export default class LeagueStatusView extends Vue {
 
 ::v-deep .league-filter-select .el-input__inner {
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 /* 순위표 행 클릭 가능 스타일 */
@@ -430,7 +431,7 @@ export default class LeagueStatusView extends Vue {
   border-radius: 8px;
   background-color: #f2f2f2;
   color: #999;
-  font-size: 11px;
+  font-size: 15px;
 }
 
 .current-month--toggle {

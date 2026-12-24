@@ -46,3 +46,6 @@ app.*.map.json
 
 # Firebase 클라이언트 설정 — 프로젝트별로 다르고 배포 시 별도로 넣는 값이라 커밋 제외
 ios/Runner/GoogleService-Info.plist
+
+# App Store Connect API 키 — 절대 커밋 금지
+*.p8

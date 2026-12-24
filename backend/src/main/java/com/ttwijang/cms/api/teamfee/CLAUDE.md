@@ -25,6 +25,8 @@
 - BR-01-1: 가입비와 월회비가 둘 다 있으면 **둘 다 끝나야** APPROVED로 전환됨. 어느 쪽이 먼저 끝날지
   알 수 없으므로 양쪽 완료 시점에서 공통으로 `TeamMembershipCompletionService.completeIfAllFeesSettled()`를
   호출해 판정함(한쪽만 끝난 상태면 아무 일도 일어나지 않고 PAYMENT_PENDING 유지).
+- BR-01-1a (2026-12-03): `completeIfAllFeesSettled`는 회원을 `entityManager.refresh(.., PESSIMISTIC_WRITE)`로 다시 읽고 판정한다 —
+  호출부가 같은 요청에서 먼저 읽어 둔 옛 객체(open-in-view)로 판정하면 동시 호출 두 번이 둘 다 가입 확정해 memberCount가 2 올랐다.
 - BR-01-2: 가입비 금액은 반드시 서버가 `Team.joinFee`에서 조회해 확정함 — 클라이언트가 보낸 금액을
   쓰면 위변조 가능.
 - BR-01-3: 가입비 납부 여부는 별도 테이블 없이 `CashTransaction`(type=`USE`,
@@ -114,6 +116,29 @@
 - 사용자가 결과 페이지에 도달하지 못한 경우(중간 이탈)는 `sweepPendingFirstCharges()`가
   하루 뒤 배치에서 한 번 시도하고, 실패하면 `CANCELLED` + 알림.
 - 회귀 방지 테스트: `TeamFeeBillingServiceFirstChargeTest` (가드를 빼면 실제로 실패함을 확인함)
+
+### 동시 요청 이중 청구 방지 (2026-10-12 실서버 사고 후 보강)
+
+실서버(테스트 MID)에서 **같은 구독에 1초 간격으로 2번 청구**된 건이 2건, 해지 후 재등록으로
+**같은 달 3번 청구**된 건이 나왔다. "이번 달 PAID 있나?" 확인만 있고 잠금이 없어 동시 요청이 둘 다
+통과했고, 확인 단위가 구독이라 재등록(새 구독 row)이면 같은 달을 또 청구했다. 현재 규칙:
+
+- 모든 청구는 `inChargeTransaction`(REQUIRES_NEW + **READ_COMMITTED**) 안에서
+  `lockMember`(team_member row `FOR UPDATE`)를 먼저 잡고 `chargeOncePerPeriod`를 거친다.
+  RC인 이유: MySQL 기본 REPEATABLE READ면 잠금을 기다린 뒤에도 옛 스냅샷을 읽어 방금 커밋된 PAID를 못 본다.
+- 납부 여부는 **팀+회원+월** 단위(`existsByTeamUidAndUserUidAndPeriodAndStatus`). 같은 달 재등록 시 청구 생략.
+- 청구 트랜잭션과 후속 처리(활성화·가입 확정·알림) 트랜잭션을 분리 — 후속 처리 예외로 PAID 기록이 롤백되면 재시도 시 재청구됨.
+- 이니시스 승인 이후 사용내역(CashTransaction) 기록 실패는 로그만 남김 — 예전엔 이걸 FAILED로 처리해 재청구 위험이 있었다.
+  ⚠️ 기록은 **별도 트랜잭션(REQUIRES_NEW)** 으로 한다(2026-12-01, `recordCashHistory`). `recordTeamFeePayment`는 `@Transactional`이라
+  같은 트랜잭션에 합류하면 예외를 catch해도 청구 트랜잭션이 rollback-only가 되어 커밋 시 PAID 기록이 롤백됐다(재청구 위험).
+- 청구일(`billingDay`)이 그 달에 없으면(29~31일 등록) **말일에 청구**(`runDailyBilling`, 2026-12-01). 예전엔 그 달 청구가 통째로 빠졌다.
+- 일일 배치는 구독별 개별 트랜잭션 — 한 건 예외로 앞선 승인 건들의 PAID 기록이 롤백되지 않게.
+- 가입비(`TeamJoinFeeService.payJoinFee`)도 같은 방식(회원 row 잠금 + RC)으로 연타 이중 차감 방지.
+- `team_fee_payment`에 (subscription_uid, period) 중복 row가 실데이터로 존재 → 단건 조회는
+  `findFirstBySubscriptionUidAndPeriodOrderByCreatedDateDesc` 사용(유니크 인덱스는 데이터 정리 후 검토).
+- 정기청구 호출 타임아웃 60초(`InicisBillingClient`, 2026-12-01) — 예전엔 없어서 응답이 안 오면 회원 잠금을 쥔 채 멈추고 03시 배치가 뒤 구독을 못 돌았다.
+- 남은 위험(TODO): 이니시스 응답 타임아웃 시 실제로는 승인됐는데 FAILED로 기록될 수 있음 → 재시도 시 재청구 가능.
+  이니시스 거래조회 API로 moid 승인 여부를 확인한 뒤 재청구하는 보강이 필요.
 
 ### customData(제공기간)
 
@@ -244,8 +269,26 @@
 | `payJoinFee` | 보유 캐시에서 차감 + 가입 완료 판정. 금액은 서버가 `Team.joinFee`로 확정. 잔액 부족 시 `CashService`가 막음 |
 | `isJoinFeePaid` | CashTransaction(USE/TEAM_JOIN_FEE) 기준 납부 여부 확인 |
 
+### `TeamFeeReportService` (운영자 회비·수입 조회, 2026-10)
+
+팀 설정 > **회비·회원 관리** 화면(`client/src/views/teamMemberFee.vue`)용. 운영자(`team.ownerUid`)만 조회 가능.
+
+| 메서드 | 설명 |
+|--------|------|
+| `getMemberFeeStatus` | `GET /api/team-fee/{teamUid}/members` — 팀원별 가입비 납부(`isJoinFeePaid`)·정기결제 상태(최근 구독)·이번 달 납부·마지막 납부. 팀에 해당 회비가 없으면 그 필드는 null. 결제 대기(PAYMENT_PENDING) 회원 포함 |
+| `getMonthlyReport` | `GET /api/team-fee/{teamUid}/monthly?period=YYYY-MM` — **정산 기준**(`SettlementService.getModalItems` 재사용)이라 관리자 정산 화면과 숫자가 같다. 매치 참가비는 경기 완료 + 유예일 경과분만, 테스트 MID 회비는 제외 |
+
+⚠️ 회원 현황의 "마지막 납부"는 `team_fee_payment` 원본이라 테스트 MID(`INIBillTst`) 건도 보인다 — 월별 수입(정산 기준)에는 안 잡히므로 테스트 데이터에선 두 화면 숫자가 다를 수 있다.
+
+강제 탈퇴는 `TeamService.kickMember`(team 도메인) — 탈퇴 승인과 같은 공통 처리로 구독도 해지된다(BR-04와 동일, PENDING 구독 포함).
+
 ### `TeamMembershipCompletionService` (공통 가입 확정 판정)
 
 가입비/월회비 완료 시점이 서로 달라서, 양쪽이 공통으로 호출하는 판정 로직을 분리해 둠.
 가입비 납부 확인을 `TeamJoinFeeService`가 아니라 `PaymentRequestRepository`로 직접 하는 이유는
 `TeamJoinFeeService`가 이 서비스를 주입받기 때문(순환 참조 방지).
+
+## 정기 청구 시 팀·회원 상태 확인 (2026-12-04)
+
+`billMonthly`는 청구 전에 팀이 `DELETED`이거나 회원이 없음/APPROVED·LEAVE_PENDING·PAYMENT_PENDING이 아니면 **청구하지 않고 구독을 CANCELLED**로 바꾼다.
+예전엔 팀 삭제 승인이 구독을 해지하지 않았고 배치도 상태를 보지 않아 삭제된 팀 회비가 매달 청구됐다(`TeamService.approveDeleteTeam`도 이제 구독 해지).

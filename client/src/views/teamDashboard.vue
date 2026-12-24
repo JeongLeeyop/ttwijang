@@ -112,7 +112,7 @@
 
     <!-- Visualization Modal -->
     <transition name="slide-up">
-      <div v-if="vizVisible" class="viz-overlay" @click.self="vizVisible = false">
+      <div v-if="vizVisible" class="viz-overlay" @touchmove.self.prevent @click.self="vizVisible = false">
         <div class="viz-sheet">
           <div class="viz-handle"></div>
 
@@ -413,7 +413,11 @@ export default class TeamDashboardView extends Vue {
 
 <style scoped>
 .team-dashboard-page {
-  min-height: 100vh;
+  /* authLayout(height:100vh, overflow:hidden) 안에서 직접 스크롤 — 예전엔 화면 아래가 잘려 스크롤이 안 됐다(2026-12-04) */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: #f4f6fb;
 }
 
@@ -438,7 +442,7 @@ export default class TeamDashboardView extends Vue {
   background: #f4f6fb;
   border: none;
   color: #3d4a6b;
-  font-size: 18px;
+  font-size: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -446,7 +450,7 @@ export default class TeamDashboardView extends Vue {
 }
 
 .page-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a2340;
   letter-spacing: -0.3px;
@@ -497,7 +501,7 @@ export default class TeamDashboardView extends Vue {
 }
 
 .section-title {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   color: #1a2340;
   margin: 0;
@@ -505,7 +509,7 @@ export default class TeamDashboardView extends Vue {
 }
 
 .viz-btn {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #3949ab;
   background: #e8eaf6;
@@ -540,7 +544,7 @@ export default class TeamDashboardView extends Vue {
 }
 
 .item-label {
-  font-size: 14px;
+  font-size: 17px;
   color: #6b7699;
   display: flex;
   align-items: center;
@@ -556,7 +560,7 @@ export default class TeamDashboardView extends Vue {
 }
 
 .item-value {
-  font-size: 14px;
+  font-size: 17px;
   color: #1a2340;
   font-weight: 600;
 }
@@ -578,12 +582,13 @@ export default class TeamDashboardView extends Vue {
 
 .viz-sheet {
   width: 100%;
-  max-height: 85vh;
+  max-height: calc(var(--vh, 1vh) * 85);
   background: #fff;
   border-radius: 24px 24px 0 0;
   padding: 12px 24px 40px;
   overflow-y: auto;
   box-shadow: 0 -8px 32px rgba(57, 73, 171, 0.12);
+  overscroll-behavior: contain; /* 팝업 끝까지 스크롤해도 뒤 화면이 따라 스크롤되지 않게 */
 }
 
 .viz-handle {
@@ -595,7 +600,7 @@ export default class TeamDashboardView extends Vue {
 }
 
 .viz-sheet-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #1a2340;
   margin: 0 0 24px;
@@ -606,7 +611,7 @@ export default class TeamDashboardView extends Vue {
   text-align: center;
   padding: 40px 0;
   color: #aab2cc;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 /* 도넛 차트 */
@@ -647,14 +652,14 @@ export default class TeamDashboardView extends Vue {
 }
 
 .donut-pct {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   color: #1a2340;
   line-height: 1.1;
 }
 
 .donut-label {
-  font-size: 11px;
+  font-size: 15px;
   color: #aab2cc;
   font-weight: 500;
 }
@@ -683,7 +688,7 @@ export default class TeamDashboardView extends Vue {
 .legend-dot.loss { background: #ef5350; }
 
 .legend-text {
-  font-size: 13px;
+  font-size: 16px;
   color: #4a5473;
   font-weight: 500;
 }
@@ -704,7 +709,7 @@ export default class TeamDashboardView extends Vue {
 
 .bar-label {
   width: 18px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   color: #6b7699;
   flex-shrink: 0;
@@ -730,7 +735,7 @@ export default class TeamDashboardView extends Vue {
 
 .bar-count {
   width: 20px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   color: #1a2340;
   text-align: right;
@@ -760,14 +765,14 @@ export default class TeamDashboardView extends Vue {
 }
 
 .viz-stat-val {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   color: #1a2340;
   line-height: 1.1;
 }
 
 .viz-stat-lbl {
-  font-size: 11px;
+  font-size: 15px;
   color: #aab2cc;
   font-weight: 500;
 }
@@ -795,7 +800,7 @@ export default class TeamDashboardView extends Vue {
 }
 
 .rank-unit {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: rgba(255,255,255,0.7);
 }
@@ -840,13 +845,13 @@ export default class TeamDashboardView extends Vue {
 }
 
 .points-val {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   color: #1a2340;
 }
 
 .points-lbl {
-  font-size: 12px;
+  font-size: 15px;
   color: #aab2cc;
 }
 
@@ -870,7 +875,7 @@ export default class TeamDashboardView extends Vue {
 }
 
 .goal-diff-val {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
 }
 
@@ -878,7 +883,7 @@ export default class TeamDashboardView extends Vue {
 .goal-diff-card.negative .goal-diff-val { color: #c62828; }
 
 .goal-diff-lbl {
-  font-size: 11px;
+  font-size: 15px;
   color: #aab2cc;
 }
 
@@ -890,7 +895,7 @@ export default class TeamDashboardView extends Vue {
   background: #f4f6fb;
   border: 1px solid #edf0f7;
   color: #6b7699;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   margin-top: 4px;

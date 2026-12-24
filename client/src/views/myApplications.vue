@@ -19,6 +19,13 @@
       </button>
       <button
         class="tab-btn"
+        :class="{ active: activeTab === 'guest' }"
+        @click="activeTab = 'guest'"
+      >
+        게스트
+      </button>
+      <button
+        class="tab-btn"
         :class="{ active: activeTab === 'league' }"
         @click="activeTab = 'league'"
       >
@@ -66,7 +73,7 @@
             </div>
             <div class="info-row">
               <i class="el-icon-date"></i>
-              <span>{{ item.matchDate }} {{ item.matchTime }}</span>
+              <span>{{ item.matchDate }} {{ hhmm(item.matchTime) }}</span>
             </div>
             <div class="info-row">
               <i class="el-icon-trophy"></i>
@@ -79,6 +86,53 @@
               v-if="isCancellable(item)"
               class="btn-cancel-app"
               @click="handleCancelApplication(item, $event)"
+            >신청 취소</button>
+            <i v-else class="el-icon-arrow-right"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 게스트 탭 (게스트 신청 내역) -->
+    <div v-else-if="activeTab === 'guest'" class="list-wrap">
+      <div v-if="guestApplications.length === 0" class="state-center">
+        <div class="empty-icon"><i class="el-icon-user"></i></div>
+        <p class="empty-text">신청한 게스트가 없습니다</p>
+      </div>
+      <div v-else class="card-list">
+        <div
+          v-for="(item, idx) in guestApplications"
+          :key="item.uid"
+          class="app-card"
+          :style="{ animationDelay: idx * 40 + 'ms' }"
+          @click="goToGuest(item.recruitmentUid)"
+        >
+          <div class="card-top">
+            <div class="team-name">{{ item.teamName || '게스트 모집' }}</div>
+            <span class="status-chip" :class="guestStatusClass(item)">
+              {{ guestStatusLabel(item) }}
+            </span>
+          </div>
+          <div class="card-mid">
+            <div class="info-row">
+              <i class="el-icon-location-outline"></i>
+              <span>{{ item.stadiumName }}</span>
+            </div>
+            <div class="info-row">
+              <i class="el-icon-date"></i>
+              <span>{{ item.matchDate }} {{ hhmm(item.matchTime) }}</span>
+            </div>
+            <div class="info-row">
+              <i class="el-icon-wallet"></i>
+              <span>참가비 {{ item.fee ? `${formatNumber(item.fee)}원` : '무료' }}</span>
+            </div>
+          </div>
+          <div class="card-bottom">
+            <span class="applied-at">신청일 {{ formatDate(item.createdDate) }}</span>
+            <button
+              v-if="isGuestCancellable(item)"
+              class="btn-cancel-app"
+              @click="handleCancelGuestApplication(item, $event)"
             >신청 취소</button>
             <i v-else class="el-icon-arrow-right"></i>
           </div>
@@ -154,7 +208,7 @@
         <div class="team-card-header">
           <div class="team-logo-wrap">
             <img
-              :src="teamStatus.teamLogoUrl || defaultTeamLogo"
+              :src="(teamStatus.teamLogoUrl || defaultTeamLogo) | thumb"
               :alt="teamStatus.teamName || ''"
               class="team-logo-img"
             >
@@ -227,10 +281,13 @@
 </template>
 
 <script lang="ts">
+import { hhmm } from '@/utils/time';
 import { Vue, Component, Watch } from 'vue-property-decorator';
 import { getMyMatchApplications, cancelMyMatchApplication, getMatchConfig } from '@/api/match';
 import { getMyLeagueMatchApplications, cancelLeagueMatchApplication } from '@/api/league';
 import { getMyApplicationStatus, cancelJoinRequest, MyApplicationStatus } from '@/api/team';
+import { getMyGuestApplications, cancelMyGuestApplication, GuestApplication } from '@/api/guest';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface LeagueMatchApplicationItem {
   applicationUid: string
@@ -262,7 +319,13 @@ interface MatchApplication {
 
 @Component
 export default class MyApplicationsPage extends Vue {
-  private activeTab: 'match' | 'league' | 'team' = 'match';
+  private hhmm = hhmm;
+
+  private activeTab: 'match' | 'guest' | 'league' | 'team' = 'match';
+
+  private guestApplications: GuestApplication[] = [];
+
+  private guestLoaded = false;
 
   private isLoading = false;
 
@@ -318,6 +381,9 @@ export default class MyApplicationsPage extends Vue {
 
   @Watch('activeTab')
   onTabChange(): void {
+    if (this.activeTab === 'guest' && !this.guestLoaded) {
+      this.loadGuests();
+    }
     if (this.activeTab === 'league' && this.leagueApplications.length === 0) {
       this.loadLeagues();
     }
@@ -347,10 +413,78 @@ export default class MyApplicationsPage extends Vue {
   private async loadMatches(): Promise<void> {
     try {
       const res = await getMyMatchApplications();
-      const sortKey = (i: any) => `${i.matchDate || '9999-12-31'} ${i.matchTime || '99:99'}`;
-      this.matchApplications = (res.data || []).slice().sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)));
+      this.matchApplications = (res.data || []).slice().sort(byNearest((i: any) => matchTimestamp(i.matchDate, i.matchTime)));
     } catch (e) {
       // ignore
+    }
+  }
+
+  private async loadGuests(): Promise<void> {
+    this.isLoading = true;
+    try {
+      const res = await getMyGuestApplications();
+      this.guestApplications = (res.data || []).slice().sort(byNearest((i: any) => matchTimestamp(i.matchDate, i.matchTime)));
+      this.guestLoaded = true;
+    } catch (e) {
+      // ignore
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  private goToGuest(recruitmentUid: string): void {
+    this.$router.push({ path: `/match-detail/${recruitmentUid}`, query: { type: 'guest' } });
+  }
+
+  private isGuestCancellable(item: GuestApplication): boolean {
+    if (item.status !== 'APPROVED') return false;
+    if (item.recruitmentStatus !== 'RECRUITING' && item.recruitmentStatus !== 'COMPLETED') return false;
+    if (!item.matchDate) return false;
+    return this.isAfterCancelDeadline(item.matchDate);
+  }
+
+  private guestStatusClass(item: GuestApplication): string {
+    if (item.status === 'CANCELLED' || item.status === 'REJECTED' || item.recruitmentStatus === 'CANCELLED') {
+      return 'status-cancelled';
+    }
+    if (item.recruitmentStatus === 'EXPIRED') return 'status-completed';
+    return 'status-matched';
+  }
+
+  private guestStatusLabel(item: GuestApplication): string {
+    if (item.recruitmentStatus === 'CANCELLED') return '모집 취소';
+    if (item.status === 'CANCELLED') return '취소 완료';
+    if (item.status === 'REJECTED') return '신청 거절';
+    if (item.status === 'PENDING') return '승인 대기';
+    if (item.recruitmentStatus === 'EXPIRED' || this.isPast(item.matchDate)) return '경기 종료';
+    return '참가 확정';
+  }
+
+  private isPast(matchDate?: string): boolean {
+    if (!matchDate) return false;
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return String(matchDate).slice(0, 10) < today;
+  }
+
+  private async handleCancelGuestApplication(item: GuestApplication, event: Event): Promise<void> {
+    event.stopPropagation();
+    const feeText = item.fee ? ` 참가비 ${this.formatNumber(item.fee)}원은 캐시로 환불됩니다.` : '';
+    try {
+      await this.$confirm(
+        `경기 ${this.cancelDaysBeforeMatch}일 전까지만 취소 가능합니다.${feeText} 게스트 신청을 취소하시겠습니까?`,
+        '게스트 신청 취소',
+        { confirmButtonText: '취소하기', cancelButtonText: '닫기', type: 'warning' },
+      );
+    } catch {
+      return;
+    }
+    try {
+      await cancelMyGuestApplication(item.recruitmentUid);
+      this.$message.success('게스트 신청이 취소되었습니다.');
+      await this.loadGuests();
+    } catch (e: any) {
+      this.$message.error(e?.response?.data?.message || '취소 중 오류가 발생했습니다.');
     }
   }
 
@@ -358,8 +492,7 @@ export default class MyApplicationsPage extends Vue {
     this.isLoading = true;
     try {
       const res = await getMyLeagueMatchApplications();
-      const sortKey = (i: any) => `${i.matchDate || '9999-12-31'} ${i.matchTime || '99:99'}`;
-      this.leagueApplications = (res.data || []).slice().sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)));
+      this.leagueApplications = (res.data || []).slice().sort(byNearest((i: any) => matchTimestamp(i.matchDate, i.matchTime)));
     } catch (e) {
       // ignore
     } finally {
@@ -371,14 +504,22 @@ export default class MyApplicationsPage extends Vue {
     this.$router.push({ name: 'MatchDetail', params: { uid: matchUid } });
   }
 
+  /**
+   * 서버와 같은 날짜 단위 비교 — 경기일 > (오늘 + N일). 예전엔 new Date('YYYY-MM-DD')(=오전 9시)와 현재 시각을 비교해
+   * 오전 9시 전에는 취소 버튼이 보이는데 누르면 "취소 기한이 지났습니다"로 실패했다.
+   */
+  private isAfterCancelDeadline(matchDate: string): boolean {
+    const d = new Date();
+    d.setDate(d.getDate() + this.cancelDaysBeforeMatch);
+    const deadline = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return String(matchDate).slice(0, 10) > deadline;
+  }
+
   private isCancellable(item: MatchApplication): boolean {
     if (item.applicationStatus !== 'APPROVED') return false;
     if (item.matchStatus !== 'RECRUITING' && item.matchStatus !== 'MATCHED') return false;
     if (!item.matchDate) return false;
-    const matchDate = new Date(item.matchDate);
-    const deadline = new Date();
-    deadline.setDate(deadline.getDate() + this.cancelDaysBeforeMatch);
-    return matchDate > deadline;
+    return this.isAfterCancelDeadline(item.matchDate);
   }
 
   private async handleCancelApplication(item: MatchApplication, event: Event): Promise<void> {
@@ -465,10 +606,7 @@ export default class MyApplicationsPage extends Vue {
     if (item.applicationStatus !== 'APPROVED') return false;
     if (item.matchStatus !== 'SCHEDULED') return false;
     if (!item.matchDate) return false;
-    const matchDate = new Date(item.matchDate);
-    const deadline = new Date();
-    deadline.setDate(deadline.getDate() + this.cancelDaysBeforeMatch);
-    return matchDate > deadline;
+    return this.isAfterCancelDeadline(item.matchDate);
   }
 
   private async handleCancelLeagueApplication(
@@ -507,7 +645,20 @@ export default class MyApplicationsPage extends Vue {
     }
   }
 
+  // 연타 방지(2026-12-04) — 진행 중에 다시 누르면 무시. 예전엔 빠르게 두 번 누르면 같은 요청이 두 번 나갔다
+  private handleCancelTeamApplicationBusy = false;
+
   private async handleCancelTeamApplication(): Promise<void> {
+    if (this.handleCancelTeamApplicationBusy) return;
+    this.handleCancelTeamApplicationBusy = true;
+    try {
+      await this.handleCancelTeamApplicationOnce();
+    } finally {
+      this.handleCancelTeamApplicationBusy = false;
+    }
+  }
+
+  private async handleCancelTeamApplicationOnce(): Promise<void> {
     try {
       await this.$confirm(
         '가입 신청을 정말 취소하시겠습니까?',
@@ -618,7 +769,7 @@ export default class MyApplicationsPage extends Vue {
   background: #f4f6fb;
   border: none;
   color: #3d4a6b;
-  font-size: 18px;
+  font-size: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -630,7 +781,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .page-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a2340;
   letter-spacing: -0.3px;
@@ -651,7 +802,7 @@ export default class MyApplicationsPage extends Vue {
   padding: 14px 0;
   border: none;
   background: transparent;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #aab2cc;
   cursor: pointer;
@@ -666,7 +817,7 @@ export default class MyApplicationsPage extends Vue {
   position: absolute;
   bottom: 0;
   height: 2px;
-  width: 33.333%;
+  width: 25%;
   background: #3949ab;
   border-radius: 2px 2px 0 0;
   transition: left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -676,12 +827,16 @@ export default class MyApplicationsPage extends Vue {
   left: 0;
 }
 
+.tab-indicator.guest {
+  left: 25%;
+}
+
 .tab-indicator.league {
-  left: 33.333%;
+  left: 50%;
 }
 
 .tab-indicator.team {
-  left: 66.666%;
+  left: 75%;
 }
 
 /* 공통 상태 */
@@ -720,7 +875,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .empty-text {
-  font-size: 14px;
+  font-size: 17px;
   color: #aab2cc;
   margin: 0;
 }
@@ -780,14 +935,14 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .team-name {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #1a2340;
   letter-spacing: -0.3px;
 }
 
 .status-chip {
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 20px;
@@ -814,7 +969,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .rank-chip {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   background: linear-gradient(135deg, #3949ab, #5c6bc0);
   color: #fff;
@@ -833,12 +988,12 @@ export default class MyApplicationsPage extends Vue {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: 16px;
   color: #6b7699;
 }
 
 .info-row i {
-  font-size: 13px;
+  font-size: 16px;
   color: #aab2cc;
   flex-shrink: 0;
 }
@@ -852,17 +1007,17 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .applied-at {
-  font-size: 12px;
+  font-size: 15px;
   color: #aab2cc;
 }
 
 .card-bottom i {
-  font-size: 13px;
+  font-size: 16px;
   color: #c5cae9;
 }
 
 .btn-cancel-app {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #c62828;
   background: #fce4ec;
@@ -884,7 +1039,7 @@ export default class MyApplicationsPage extends Vue {
   color: #fff;
   border: none;
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -903,7 +1058,7 @@ export default class MyApplicationsPage extends Vue {
   gap: 6px;
   padding: 6px 16px;
   border-radius: 20px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   margin-bottom: 16px;
 }
@@ -958,7 +1113,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .team-info .team-name {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   margin: 0 0 4px;
   text-align: left;
@@ -970,7 +1125,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .meta-item {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
   display: flex;
   align-items: center;
@@ -978,7 +1133,7 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .team-status-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #888;
   line-height: 1.6;
   margin: 0 0 14px;
@@ -989,7 +1144,7 @@ export default class MyApplicationsPage extends Vue {
   justify-content: space-between;
   padding: 8px 0;
   border-bottom: 1px solid #f8f8f8;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .info-label {
@@ -1025,18 +1180,18 @@ export default class MyApplicationsPage extends Vue {
 }
 
 .fee-step-label {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
 }
 
 .fee-step-amount {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #222;
 }
 
 .fee-step-done {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #2e7d32;
   white-space: nowrap;
@@ -1049,7 +1204,7 @@ export default class MyApplicationsPage extends Vue {
   color: #fff;
   border: none;
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 4px;
@@ -1062,7 +1217,7 @@ export default class MyApplicationsPage extends Vue {
   color: #c62828;
   border: 1px solid #fce4ec;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   margin-top: 8px;

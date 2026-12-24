@@ -1,6 +1,7 @@
 package com.ttwijang.cms.api.teamfee.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ttwijang.cms.api.cash.dto.CashDto;
@@ -48,8 +49,12 @@ public class TeamJoinFeeService {
     /**
      * 가입비 결제(캐시 차감). 금액은 반드시 팀 설정값을 서버에서 조회해 사용(클라이언트 금액 신뢰 금지).
      * 잔액이 부족하면 CashService가 "잔액이 부족합니다"로 막으며, 이때 가입 상태는 그대로 유지된다.
+     *
+     * 중복 결제 방지: 회원 row를 잠그고(FOR UPDATE) READ_COMMITTED로 납부 여부를 본다. 잠금이 없으면
+     * 버튼 연타로 동시에 들어온 두 요청이 둘 다 "미납"을 보고 캐시를 두 번 차감한다. RC인 이유는
+     * 월 회비 청구(TeamFeeBillingService.inChargeTransaction)와 같다 — 잠금 해제 후 최신 커밋을 봐야 함.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void payJoinFee(String teamUid, String userUid) {
         if (!featureFlags.isJoinFeeEnabled()) {
             throw new IllegalArgumentException("현재 가입비 결제를 이용할 수 없습니다.");
@@ -61,7 +66,7 @@ public class TeamJoinFeeService {
             throw new IllegalArgumentException("가입비가 설정되지 않은 팀입니다.");
         }
 
-        TeamMember member = teamMemberRepository.findByTeamUidAndUserUid(teamUid, userUid)
+        TeamMember member = teamMemberRepository.findByTeamUidAndUserUidForUpdate(teamUid, userUid)
                 .orElseThrow(() -> new IllegalArgumentException("가입 신청 내역이 없습니다."));
         if (member.getStatus() != TeamMember.MemberStatus.PAYMENT_PENDING) {
             throw new IllegalArgumentException("가입비를 결제할 수 없는 상태입니다.");

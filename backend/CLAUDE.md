@@ -55,6 +55,21 @@ throw new IllegalArgumentException("존재하지 않는 팀입니다.");
 throw new NotFoundException(NotFound.USER.message());
 ```
 
+### 공통 예외 응답 (`common/exception/GlobalExceptionHandler`, 2026-12-04)
+
+| 예외 | 상태 | message |
+|------|------|---------|
+| `IllegalArgumentException` | 400 | 예외 메시지 그대로 — **사용자에게 보이는 문구로 쓸 것** |
+| `IllegalStateException` | 409 | 예외 메시지 그대로 (지금 상태에서 처리 불가) |
+| `@Valid` 실패 | 400 | 첫 필드의 검증 메시지 |
+| JSON 깨짐·파라미터 타입 오류 | 400 | "요청 형식이 올바르지 않습니다." |
+| `DataIntegrityViolationException` | 409 | 고정 안내(SQL 숨김, 로그에만) |
+| 잠금 충돌 | 409 | 고정 안내 |
+
+- 그 외(@ResponseStatus 예외, `ResponseStatusException`, `AccessDeniedException`)는 Spring 기본 처리. **모든 Exception을 잡는 핸들러를 추가하지 말 것** — `@PreAuthorize`의 401/403을 가로챈다.
+- 본문은 Spring 기본 형식(timestamp·status·error·message·path) 유지 — 화면은 `data.message`만 읽는다.
+- 예상 못 한 500은 앱(client)이 내부 메시지 대신 "일시적인 오류" 문구로 바꿔 보여준다 → 사용자에게 보여줄 오류는 반드시 위 예외로 던질 것.
+
 ## 코딩 컨벤션
 
 - 조회 전용 메서드: `@Transactional(readOnly = true)`

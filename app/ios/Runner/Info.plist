@@ -5,9 +5,15 @@
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>CFBundleDevelopmentRegion</key>
-		<string>$(DEVELOPMENT_LANGUAGE)</string>
+		<string>ko</string>
+		<!-- 앱 언어를 한국어로 선언 — 없으면 iOS가 앱 언어를 영어로 보고 웹뷰가 Accept-Language: en을 보내
+		     카카오 로그인 등 외부 페이지가 영어로 뜬다. 권한 팝업 등 시스템 문구도 한국어로 나옴 -->
+		<key>CFBundleLocalizations</key>
+		<array>
+			<string>ko</string>
+		</array>
 		<key>CFBundleDisplayName</key>
-		<string>App</string>
+		<string>뛰장</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -15,7 +21,7 @@
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
 		<key>CFBundleName</key>
-		<string>app</string>
+		<string>뛰장</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>
@@ -24,6 +30,9 @@
 		<string>????</string>
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
+		<!-- https(표준 암호화)만 사용 → 수출 규정 면제. 매 TestFlight 업로드마다 암호화 질문이 뜨지 않게 함 -->
+		<key>ITSAppUsesNonExemptEncryption</key>
+		<false/>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>UIApplicationSceneManifest</key>

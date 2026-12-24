@@ -43,7 +43,9 @@ public class InicisCheckoutService {
     @Transactional
     public Map<String, Object> prepare(String orderName, int amount, String userUid,
             PaymentRequest.PaymentPurpose purpose, String referenceUid) throws Exception {
-        String orderId = inicisMid + System.currentTimeMillis();
+        // 밀리초만 쓰면 같은 순간 두 요청의 주문번호가 겹친다(order_id 유니크 제약 없음 → 콜백에서 조회 실패) — 난수를 덧붙인다
+        String orderId = inicisMid + System.currentTimeMillis()
+                + String.format("%04d", java.util.concurrent.ThreadLocalRandom.current().nextInt(10000));
         String timestamp = String.valueOf(System.currentTimeMillis());
 
         paymentRequestRepository.save(

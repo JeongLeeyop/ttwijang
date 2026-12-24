@@ -189,6 +189,10 @@ class User extends VuexModule implements IUserState {
   public async AppleLogin(params: any) {
     return new Promise((resolve, reject) => {
       getAppleLogin(params).then((jwt) => {
+        if (!jwt.data.body || !jwt.data.body.access_token) {
+          reject(new Error('Apple 로그인 실패'));
+          return;
+        }
         setToken(jwt.data.body.access_token);
         this.SET_TOKEN(jwt.data.body.access_token);
         window.localStorage.setItem('jwttoken', jwt.data.body.access_token);
@@ -197,7 +201,7 @@ class User extends VuexModule implements IUserState {
         }
         this.GetUserInfo();
         resolve('');
-      });
+      }).catch(reject);
     });
   }
 

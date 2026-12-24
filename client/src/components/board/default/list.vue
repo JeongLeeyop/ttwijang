@@ -106,5 +106,5 @@ export default class extends Vue {
 </script>
 
 <style lang="scss">
-.font--border { font-weight: 700; color: black; font-size: 18px; }
+.font--border { font-weight: 700; color: black; font-size: 20px; }
 </style>

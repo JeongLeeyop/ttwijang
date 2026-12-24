@@ -327,7 +327,7 @@ public class LeagueService {
      */
     @Transactional
     public LeagueDto.MatchResponse updateMatchResult(LeagueDto.MatchResultRequest request) {
-        LeagueMatch match = leagueMatchRepository.findByUid(request.getMatchUid())
+        LeagueMatch match = leagueMatchRepository.findByUidForUpdate(request.getMatchUid())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 경기입니다."));
 
         if (match.getStatus() == LeagueMatch.MatchStatus.CANCELLED) {
@@ -484,6 +484,8 @@ public class LeagueService {
      */
     @Transactional
     public LeagueDto.DetailResponse createLeague(LeagueDto.CreateRequest request) {
+        // 입력 검증(2026-12-04) — 시작일이 종료일보다 늦거나 음수 참가비·최대 팀 수가 그대로 저장됐다
+        validateLeagueInput(request.getStartDate(), request.getEndDate(), request.getMaxTeams(), request.getParticipationPoints());
         League league = League.builder()
                 .name(request.getName())
                 .description(request.getDescription())
@@ -510,8 +512,24 @@ public class LeagueService {
      */
     @Transactional
     public LeagueDto.DetailResponse updateLeague(String uid, LeagueDto.UpdateRequest request) {
-        League league = leagueRepository.findByUid(uid)
+        // 리그 행 잠금 — 리그 참가(applyToLeague, 같은 잠금)와 엇갈려 참가비가 바뀐 채 결제되는 일 방지
+        League league = leagueRepository.findByUidForUpdate(uid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 리그입니다."));
+
+        validateLeagueInput(
+                request.getStartDate() != null ? request.getStartDate() : league.getStartDate(),
+                request.getEndDate() != null ? request.getEndDate() : league.getEndDate(),
+                request.getMaxTeams(), request.getParticipationPoints());
+        long activeTeams = leagueTeamRepository.countByLeagueUidAndWithdrawnFalse(uid);
+        if (request.getMaxTeams() != null && request.getMaxTeams() < activeTeams) {
+            throw new IllegalArgumentException("최대 팀 수를 현재 참가 팀 수(" + activeTeams + "팀)보다 적게 바꿀 수 없습니다.");
+        }
+        // 이미 참가비를 낸 팀이 있으면 참가비 변경 불가 — 먼저 낸 팀과 나중에 낸 팀의 금액이 달라진다
+        if (request.getParticipationPoints() != null
+                && !request.getParticipationPoints().equals(league.getParticipationPoints())
+                && activeTeams > 0) {
+            throw new IllegalArgumentException("참가 팀이 있는 리그는 참가비를 바꿀 수 없습니다.");
+        }
 
         if (request.getName() != null) league.setName(request.getName());
         if (request.getDescription() != null) league.setDescription(request.getDescription());
@@ -527,6 +545,18 @@ public class LeagueService {
 
         league = leagueRepository.save(league);
         return getLeagueDetail(league.getUid());
+    }
+
+    private void validateLeagueInput(LocalDate start, LocalDate end, Integer maxTeams, Integer points) {
+        if (start != null && end != null && start.isAfter(end)) {
+            throw new IllegalArgumentException("리그 시작일이 종료일보다 늦을 수 없습니다.");
+        }
+        if (maxTeams != null && maxTeams < 2) {
+            throw new IllegalArgumentException("최대 팀 수는 2팀 이상이어야 합니다.");
+        }
+        if (points != null && points < 0) {
+            throw new IllegalArgumentException("참가비는 0 이상이어야 합니다.");
+        }
     }
 
     /**
@@ -545,6 +575,8 @@ public class LeagueService {
                     .map(LeagueMatch::getUid)
                     .collect(Collectors.toList());
             leagueMatchApplicationRepository.deleteByLeagueMatchUidIn(matchUids);
+            // 점수 제출 내역도 같이 지운다 — 경기 단건 삭제(deleteLeagueMatch)와 달리 남아 고아 레코드가 됐다(2026-12-03)
+            leagueMatchScoreSubmissionRepository.deleteByMatchUidIn(matchUids);
         }
         // 2) 리그 매치 삭제
         leagueMatchRepository.deleteAll(matches);
@@ -559,20 +591,40 @@ public class LeagueService {
      */
     @Transactional
     public LeagueDto.LeagueTeamResponse addTeamToLeague(String leagueUid, String teamUid) {
-        League league = leagueRepository.findByUid(leagueUid)
+        League league = leagueRepository.findByUidForUpdate(leagueUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 리그입니다."));
         Team team = teamRepository.findByUid(teamUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 팀입니다."));
 
-        // 이미 등록된 팀인지 확인
-        if (leagueTeamRepository.findByLeagueUidAndTeamUid(leagueUid, teamUid).isPresent()) {
+        // 이미 등록된 팀인지 확인 — 제거(withdrawn)된 팀은 다시 추가할 수 있게 복원한다(2026-12-03).
+        // (league_team은 (leagueUid, teamUid) UNIQUE라 예전엔 한 번 제거한 팀을 영영 다시 넣을 수 없었다)
+        LeagueTeam existing = leagueTeamRepository.findByLeagueUidAndTeamUid(leagueUid, teamUid).orElse(null);
+        if (existing != null && !existing.isWithdrawn()) {
             throw new IllegalArgumentException("이미 리그에 등록된 팀입니다.");
+        }
+        if (team.getStatus() == Team.TeamStatus.DELETED) {
+            throw new IllegalArgumentException("삭제된 팀은 리그에 추가할 수 없습니다.");
         }
 
         // 최대 팀 수 확인 — 실제 LeagueTeam 카운트 기준 (탈퇴/withdrawn 팀 제외)
         long actualCount = leagueTeamRepository.countByLeagueUidAndWithdrawnFalse(leagueUid);
         if (league.getMaxTeams() != null && actualCount >= league.getMaxTeams()) {
             throw new IllegalArgumentException("리그 최대 참가 팀 수를 초과했습니다.");
+        }
+
+        if (existing != null) {
+            existing.setWithdrawn(false);
+            leagueTeamRepository.save(existing);
+            league.setCurrentTeams((league.getCurrentTeams() != null ? league.getCurrentTeams() : 0) + 1);
+            leagueRepository.save(league);
+            return LeagueDto.LeagueTeamResponse.builder()
+                    .teamUid(team.getUid())
+                    .teamName(team.getName())
+                    .teamLogoUrl(team.getLogoFileUid())
+                    .leagueName(league.getName())
+                    .ranking(existing.getRanking())
+                    .points(existing.getPoints())
+                    .build();
         }
 
         LeagueTeam leagueTeam = LeagueTeam.builder()
@@ -611,11 +663,15 @@ public class LeagueService {
      */
     @Transactional
     public void removeTeamFromLeague(String leagueUid, String teamUid) {
-        League league = leagueRepository.findByUid(leagueUid)
+        League league = leagueRepository.findByUidForUpdate(leagueUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 리그입니다."));
 
         LeagueTeam leagueTeam = leagueTeamRepository.findByLeagueUidAndTeamUid(leagueUid, teamUid)
                 .orElseThrow(() -> new IllegalArgumentException("리그에 등록되지 않은 팀입니다."));
+        // 이미 제거된 팀을 다시 제거하면 currentTeams만 한 번 더 줄었다(2026-12-03)
+        if (leagueTeam.isWithdrawn()) {
+            throw new IllegalArgumentException("이미 리그에서 제외된 팀입니다.");
+        }
 
         leagueTeam.setWithdrawn(true);
         leagueTeamRepository.save(leagueTeam);
@@ -632,7 +688,9 @@ public class LeagueService {
      */
     @Transactional
     public LeagueDto.LeagueTeamResponse applyToLeague(String leagueUid, String userUid) {
-        League league = leagueRepository.findByUid(leagueUid)
+        // 리그 행 잠금을 첫 조회로 — 없으면 연타 시 두 요청이 "이미 참여" 확인을 함께 통과해 참가비가 두 번 빠지고
+        // LeagueTeam이 두 개 생기며, 최대 팀 수도 넘을 수 있었다(2026-12-01)
+        League league = leagueRepository.findByUidForUpdate(leagueUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 리그입니다."));
 
         // 모집 중인 리그만 참가 가능 (IN_PROGRESS / COMPLETED 차단 — 캐시 차감 방지)
@@ -648,8 +706,11 @@ public class LeagueService {
                 .orElseThrow(() -> new IllegalArgumentException("운영 중인 팀이 없습니다. 팀 운영자만 리그에 참여할 수 있습니다."));
 
         // 이미 참여한 팀 여부 확인
-        if (leagueTeamRepository.findByLeagueUidAndTeamUid(leagueUid, team.getUid()).isPresent()) {
-            throw new IllegalArgumentException("이미 리그에 참여한 팀입니다.");
+        LeagueTeam joined = leagueTeamRepository.findByLeagueUidAndTeamUid(leagueUid, team.getUid()).orElse(null);
+        if (joined != null) {
+            throw new IllegalArgumentException(joined.isWithdrawn()
+                    ? "리그에서 제외된 팀입니다. 다시 참가하려면 관리자에게 문의해주세요."
+                    : "이미 리그에 참여한 팀입니다.");
         }
 
         // 최대 팀 수 확인 — 실제 LeagueTeam 카운트 기준 (탈퇴/withdrawn 팀 제외, currentTeams 동기화 어긋남 방지)
@@ -721,6 +782,22 @@ public class LeagueService {
         League league = leagueRepository.findByUid(request.getLeagueUid())
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 리그입니다."));
 
+        // 홈/원정이 같거나 리그 참가 팀이 아니면 결과를 입력해도 전적(updateTeamStats)이 조용히 반영되지 않았다(2026-12-03)
+        if (request.getHomeTeamUid() == null || request.getAwayTeamUid() == null) {
+            throw new IllegalArgumentException("홈팀과 원정팀을 선택해주세요.");
+        }
+        if (request.getHomeTeamUid().equals(request.getAwayTeamUid())) {
+            throw new IllegalArgumentException("홈팀과 원정팀이 같을 수 없습니다.");
+        }
+        for (String teamUid : new String[]{request.getHomeTeamUid(), request.getAwayTeamUid()}) {
+            boolean active = leagueTeamRepository.findByLeagueUidAndTeamUid(league.getUid(), teamUid)
+                    .map(lt -> !lt.isWithdrawn())
+                    .orElse(false);
+            if (!active) {
+                throw new IllegalArgumentException("리그에 참가 중인 팀만 경기에 배정할 수 있습니다.");
+            }
+        }
+
         LeagueMatch match = LeagueMatch.builder()
                 .leagueUid(request.getLeagueUid())
                 .homeTeamUid(request.getHomeTeamUid())
@@ -762,7 +839,7 @@ public class LeagueService {
      */
     @Transactional
     public void deleteLeagueMatch(String matchUid) {
-        LeagueMatch match = leagueMatchRepository.findByUid(matchUid)
+        LeagueMatch match = leagueMatchRepository.findByUidForUpdate(matchUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 경기입니다."));
 
         // COMPLETED 경기면 전적 역산
@@ -805,7 +882,7 @@ public class LeagueService {
      */
     @Transactional
     public void submitManagerScore(String matchUid, String userUid, LeagueDto.ScoreSubmitRequest request) {
-        LeagueMatch match = leagueMatchRepository.findByUid(matchUid)
+        LeagueMatch match = leagueMatchRepository.findByUidForUpdate(matchUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 경기입니다."));
 
         if (match.getStatus() == LeagueMatch.MatchStatus.CANCELLED) {
@@ -1301,7 +1378,7 @@ public class LeagueService {
      */
     @Transactional
     public void applyToLeagueMatch(String matchUid, String userUid) {
-        LeagueMatch match = leagueMatchRepository.findByUid(matchUid)
+        LeagueMatch match = leagueMatchRepository.findByUidForUpdate(matchUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 리그 경기입니다."));
 
         if (match.getStatus() == LeagueMatch.MatchStatus.CANCELLED) {
@@ -1363,7 +1440,7 @@ public class LeagueService {
      */
     @Transactional
     public void cancelLeagueMatchApplication(String matchUid, String userUid) {
-        LeagueMatch match = leagueMatchRepository.findByUid(matchUid)
+        LeagueMatch match = leagueMatchRepository.findByUidForUpdate(matchUid)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 리그 경기입니다."));
 
         LeagueMatchApplication application = leagueMatchApplicationRepository

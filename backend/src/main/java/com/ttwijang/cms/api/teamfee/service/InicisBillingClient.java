@@ -173,7 +173,9 @@ public class InicisBillingClient {
                 .bodyValue(body.getBytes(StandardCharsets.UTF_8))
                 .retrieve()
                 .bodyToMono(String.class)
-                .block();
+                // 타임아웃이 없으면 응답이 안 올 때 회원 잠금을 쥔 채 무기한 대기하고, 03시 배치는 그 뒤 구독을 전부 못 돈다.
+                // 타임아웃은 FAILED로 기록된다(승인됐을 수 있음 — teamfee/CLAUDE.md "남은 위험" 참고)
+                .block(java.time.Duration.ofSeconds(60));
 
         Map<?, ?> response;
         try {

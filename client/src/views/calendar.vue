@@ -63,7 +63,7 @@
                 @click="goToMatchDetail(match)"
               >
                 <div class="team-card-left">
-                  <img :src="match.logo" :alt="match.name" class="team-logo">
+                  <img :src="match.logo | thumb" :alt="match.name" class="team-logo">
                 </div>
                 <div class="team-card-right">
                   <div class="team-tags">
@@ -72,7 +72,7 @@
                     <span class="tag">{{ match.teamSize }}</span>
                   </div>
                   <div class="team-match-info">
-                    {{ match.matchDate }} ({{ match.matchDay }}) {{ match.matchTime }}
+                    {{ match.matchDate }} ({{ match.matchDay }}) {{ hhmm(match.matchTime) }}
                   </div>
                   <div class="team-location">
                     {{ match.location }} <i class="el-icon-arrow-right"></i>
@@ -97,7 +97,7 @@
                 @click="goToGuestDetail(guest)"
               >
                 <div class="team-card-left">
-                  <img :src="guest.logo" :alt="guest.name" class="team-logo">
+                  <img :src="guest.logo | thumb" :alt="guest.name" class="team-logo">
                 </div>
                 <div class="team-card-right">
                   <div class="team-tags">
@@ -105,11 +105,11 @@
                     <span class="tag">{{ guest.teamSize }}</span>
                   </div>
                   <div class="team-match-info">
-                    {{ guest.matchDate }} ({{ guest.matchDay }}) {{ guest.matchTime }}
+                    {{ guest.matchDate }} ({{ guest.matchDay }}) {{ hhmm(guest.matchTime) }}
                   </div>
                   <div class="guest-location-row">
                     <div class="guest-location">
-                      <img v-if="guest.teamLogo" :src="guest.teamLogo" :alt="guest.name" class="team-icon">
+                      <img v-if="guest.teamLogo" :src="guest.teamLogo | thumb" :alt="guest.name" class="team-icon">
                       <span>{{ guest.location }}</span>
                       <i class="el-icon-arrow-right"></i>
                     </div>
@@ -123,7 +123,7 @@
                   </div>
                 </div>
                 <div v-if="guest.isRecruitmentClosed" class="recruitment-overlay">
-                  <div class="recruitment-status">모집완료</div>
+                  <div class="recruitment-status">{{ guest.closedLabel || '모집완료' }}</div>
                 </div>
               </div>
             </div>
@@ -178,11 +178,14 @@
 </template>
 
 <script lang="ts">
+import { hhmm } from '@/utils/time';
 import { Vue, Component, Watch } from 'vue-property-decorator';
 import { getMyTeamMatches } from '@/api/match';
 import { getGuestRecruitmentsByDateRange } from '@/api/guest';
 import { getMyTeams } from '@/api/team';
 import { getToken } from '@/utils/cookies';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { matchTimestamp } from '@/utils/sortByNearest';
 
 interface CalendarDay {
   day: number
@@ -210,10 +213,13 @@ interface MatchItem {
   currentMembers?: number
   maxMembers?: number
   isRecruitmentClosed?: boolean
+  closedLabel?: string
 }
 
 @Component
 export default class CalendarPage extends Vue {
+  private hhmm = hhmm;
+
   private activeTab = 'match'
 
   private currentYear = new Date().getFullYear()
@@ -333,6 +339,8 @@ export default class CalendarPage extends Vue {
         this.guestData = guests.map((g: any) => {
           const d = new Date(g.matchDate);
           const isFull = g.currentGuests >= g.maxGuests;
+          // 경기 시작 시각이 지나면 마감(2026-12)
+          const isStarted = matchTimestamp(g.matchDate, g.matchTime) <= Date.now();
           const guestLogo = this.resolveLogoUrl(g.teamLogoUrl, g.teamName);
           return {
             uid: g.uid,
@@ -348,7 +356,8 @@ export default class CalendarPage extends Vue {
             teamLogo: guestLogo,
             currentMembers: g.currentGuests,
             maxMembers: g.maxGuests,
-            isRecruitmentClosed: isFull,
+            isRecruitmentClosed: isFull || isStarted,
+            closedLabel: isStarted ? '모집마감' : '모집완료',
           };
         });
       } catch (e) {
@@ -365,8 +374,7 @@ export default class CalendarPage extends Vue {
 
   private resolveLogoUrl(raw: string | null | undefined, name: string): string {
     if (!raw) return this.getTeamLogo(name);
-    if (raw.startsWith('http') || raw.startsWith('/')) return raw;
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private getTeamLogo(teamName: string): string {
@@ -579,7 +587,7 @@ export default class CalendarPage extends Vue {
   justify-content: center;
   align-items: center;
   padding: 40px 0;
-  font-size: 24px;
+  font-size: 26px;
   color: #061da1;
 }
 
@@ -589,7 +597,7 @@ export default class CalendarPage extends Vue {
   align-items: center;
   padding: 40px 0;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .tag-recruiting {

@@ -103,6 +103,9 @@ public class MatchDto {
         @Schema(description = "경기 시간")
         private LocalTime matchTime;
 
+        @Schema(description = "경기 소요 시간 (시간) — 화면이 경기 끝 시각을 계산할 때 쓴다")
+        private Integer durationHours;
+
         @Schema(description = "구장명")
         private String stadiumName;
 
@@ -241,6 +244,15 @@ public class MatchDto {
 
         @Schema(description = "홈팀 최고 리그 순위")
         private Integer leagueRanking;
+
+        @Schema(description = "스코어 입력을 위임받은 참석자 UID (없으면 null)")
+        private String scoreDelegateUid;
+
+        @Schema(description = "스코어 입력을 위임받은 참석자 이름")
+        private String scoreDelegateName;
+
+        @Schema(description = "현재 사용자가 스코어를 입력할 수 있는지 (운영진 또는 위임받은 참석자)")
+        private Boolean canEditScore;
     }
 
     @Data
@@ -260,6 +272,36 @@ public class MatchDto {
 
         @Schema(description = "프로필 이미지 URL")
         private String profileImageUrl;
+
+        @Schema(description = "게스트 참가자 여부 (게스트는 스코어 입력 위임 대상이 아니다)")
+        private Boolean guest;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "스코어 입력 위임 요청")
+    public static class ScoreDelegateRequest {
+        @Schema(description = "위임받을 참석자 UID. 비우면 위임 해제")
+        private String delegateUserUid;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "스코어 입력 요청 (경기 상태는 바꾸지 않는다)")
+    public static class ScoreRequest {
+        @javax.validation.constraints.NotNull(message = "홈팀 득점을 입력해주세요")
+        @javax.validation.constraints.Min(value = 0, message = "득점은 0 이상이어야 합니다")
+        @javax.validation.constraints.Max(value = 99, message = "득점이 너무 큽니다")
+        private Integer homeScore;
+
+        @javax.validation.constraints.NotNull(message = "원정팀 득점을 입력해주세요")
+        @javax.validation.constraints.Min(value = 0, message = "득점은 0 이상이어야 합니다")
+        @javax.validation.constraints.Max(value = 99, message = "득점이 너무 큽니다")
+        private Integer awayScore;
     }
 
     @Data

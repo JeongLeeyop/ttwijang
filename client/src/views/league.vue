@@ -78,7 +78,7 @@
                   <div class="team-badge-wrapper">
                     <span class="team-league-badge" :style="{ background: team.leagueColor }">{{ team.leagueName }}</span>
                     <div class="team-logo-container">
-                      <img :src="team.logo" :alt="team.name" class="join-team-logo">
+                      <img :src="team.logo | thumb" :alt="team.name" class="join-team-logo">
                     </div>
                   </div>
                   <div class="join-team-name">{{ team.name }}</div>
@@ -112,7 +112,7 @@
                   <div class="team-badge-wrapper">
                     <!-- <span class="team-league-badge" :style="{ background: team.leagueColor }">{{ team.leagueName }}</span> -->
                     <div class="team-logo-container">
-                      <img :src="team.logo" :alt="team.name" class="join-team-logo">
+                      <img :src="team.logo | thumb" :alt="team.name" class="join-team-logo">
                     </div>
                   </div>
                   <div class="join-team-name">{{ team.name }}</div>
@@ -174,6 +174,7 @@ import { getActiveBanners } from '@/api/banner';
 import { getRecruitingTeams } from '@/api/team';
 import LeagueScheduleView from '@/components/league/LeagueScheduleView.vue';
 import LeagueStatusView from '@/components/league/LeagueStatusView.vue';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface Banner {
   uid: string
@@ -227,6 +228,9 @@ export default class extends Vue {
 
   private fromHandle = false
 
+  /** 펼친 상태에서 목록 맨 위에서 시작한 끌기 — 아래로 끌면 창을 닫는다 */
+  private contentPull = false
+
   private dragStartY = 0
 
   private dragStartClientX = 0
@@ -263,6 +267,19 @@ export default class extends Vue {
 
   get currentMonth(): string {
     return `${this.currentYear}년 ${this.currentMonthIndex + 1}월`;
+  }
+
+  /** 창이 펼쳐져 있을 때만 문서 전체 클릭을 듣는다 — 창 위 빈 곳은 레이아웃의 헤더라 이 페이지의 @click이 닿지 않는다(2026-12) */
+  @Watch('isExpanded')
+  onSectionExpandedChanged(expanded: boolean): void {
+    document.removeEventListener('click', this.onOutsideTap);
+    if (!expanded) return;
+    // 펼친 그 클릭이 곧바로 닫기로 잡히지 않게 다음 틱에 붙인다
+    setTimeout(() => {
+      if (!this.isExpanded) return;
+      document.addEventListener('click', this.onOutsideTap);
+      this.$once('hook:beforeDestroy', () => document.removeEventListener('click', this.onOutsideTap));
+    }, 0);
   }
 
   async created() {
@@ -381,7 +398,7 @@ export default class extends Vue {
       slidesToScroll: 1,
       arrows: false,
       centerMode: true,
-      centerPadding: '60px',
+      centerPadding: '24px',
       swipeToSlide: true,
       touchThreshold: 5,
       initialSlide: 0,
@@ -442,6 +459,24 @@ export default class extends Vue {
     return {};
   }
 
+  /** 펼친 창의 빈 곳(창 바깥)을 누르면 닫는다 — 버튼·입력·헤더 아이콘 등 누를 수 있는 곳은 제외(2026-12) */
+  private onOutsideTap(e: MouseEvent): void {
+    if (!this.isExpanded) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.league-section, button, a, input, select, textarea, i, img, svg, .el-select, .el-popover, .el-dialog, .el-message-box, .footer, [role="button"]')) return;
+    this.collapseSection();
+  }
+
+  private collapseSection(): void {
+    this.sectionTop = this.collapsedTop;
+    this.isExpanded = false;
+  }
+
+  private expandSection(): void {
+    this.sectionTop = this.expandedTop;
+    this.isExpanded = true;
+  }
+
   private onDragStart(e: TouchEvent | MouseEvent): void {
     const target = e.target as HTMLElement;
     this.fromHandle = !!target.closest('.league-section-handle');
@@ -449,8 +484,12 @@ export default class extends Vue {
 
     // 펼쳐진 상태에서 콘텐츠 영역을 터치한 경우, 패널 드래그 대신
     // 네이티브 스크롤이 동작하도록 드래그를 시작하지 않는다.
+    // 목록이 스크롤된 상태면 스크롤에 맡기고, 맨 위에 있으면 '아래로 끌기 = 닫기'로 받는다(2026-12)
+    this.contentPull = false;
     if (this.isExpanded && fromContent && !this.fromHandle) {
-      return;
+      const content = target.closest('.league-section-content') as HTMLElement | null;
+      if (content && content.scrollTop > 0) return;
+      this.contentPull = true;
     }
 
     this.isDragging = true;
@@ -486,6 +525,12 @@ export default class extends Vue {
 
     if (this.touchMoveIntent !== 'vertical') return;
 
+    // 목록 맨 위에서 위로 끄는 건 스크롤 — 창 끌기를 그만둔다
+    if (this.contentPull && deltaY < 0) {
+      this.isDragging = false;
+      return;
+    }
+
     if (e.cancelable) e.preventDefault();
 
     let newTop = this.dragStartTop + deltaY;
@@ -518,6 +563,16 @@ export default class extends Vue {
 
     const intent = this.touchMoveIntent;
     this.touchMoveIntent = 'unknown';
+
+    // 손잡이를 끌지 않고 누르기만 하면 열고 닫기
+    // (손가락이 몇 px 흔들리는 건 누른 것으로 본다)
+    if (wasDragging && this.fromHandle
+      && (this.pendingTop === null || Math.abs(this.pendingTop - this.dragStartTop) < 6)) {
+      this.pendingTop = null;
+      if (this.isExpanded) this.collapseSection();
+      else this.expandSection();
+      return;
+    }
 
     if (!wasDragging || intent === 'horizontal' || this.pendingTop === null) {
       this.pendingTop = null;
@@ -598,10 +653,7 @@ export default class extends Vue {
     if (!raw) {
       return `https://ui-avatars.com/api/?name=${encodeURIComponent((name || '??').substring(0, 2))}&background=061da1&color=fff&size=80`;
     }
-    if (raw.startsWith('http') || raw.startsWith('/')) {
-      return raw;
-    }
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private handleBannerClick(banner: Banner): void {
@@ -631,7 +683,8 @@ export default class extends Vue {
 }
 
 .league-page .league-section.expanded {
-  top: 70px !important;
+  /* 70px이면 손잡이가 헤더(73px)에 가려 다시 눌러 닫을 수 없었다 — 다른 화면과 같은 80px(2026-12) */
+  top: 80px !important;
   padding-top: 0 !important;
 }
 
@@ -651,7 +704,7 @@ export default class extends Vue {
   border: 1px solid #ddd;
   border-radius: 20px;
   padding: 6px 16px;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #333;
   cursor: pointer;
@@ -664,7 +717,7 @@ export default class extends Vue {
 }
 
 .league-back-btn i {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: bold;
 }
 
@@ -678,11 +731,11 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .loading-container i {
-  font-size: 24px;
+  font-size: 26px;
   margin-bottom: 10px;
 }
 
@@ -690,7 +743,7 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .join-team-card {
@@ -717,7 +770,7 @@ export default class extends Vue {
 }
 
 .vs-badge {
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   color: #ff6600;
   background: rgba(255, 102, 0, 0.1);
@@ -726,7 +779,7 @@ export default class extends Vue {
 }
 
 .match-teams-names {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #333;
   margin-bottom: 4px;
@@ -763,7 +816,7 @@ export default class extends Vue {
 
 .banner-title {
   padding: 12px 16px;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #333;
   text-align: center;

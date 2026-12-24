@@ -8,6 +8,7 @@ import java.util.List;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 
+import com.ttwijang.cms.entity.FutsalMatch;
 import com.ttwijang.cms.entity.GuestApplication;
 import com.ttwijang.cms.entity.GuestRecruitment;
 
@@ -218,6 +219,34 @@ public class GuestDto {
         @Schema(description = "이미 신청했는지 여부")
         private Boolean alreadyApplied;
 
+        @Schema(description = "조회자가 모집 팀 운영자·매니저인지 (참여자 연락처 보기)")
+        private Boolean isTeamOwner;
+
+        @Schema(description = "연결된 매치의 상태 — 게스트 모집 화면에서 운영진이 매치를 종료할 수 있는지 판단")
+        private FutsalMatch.FutsalMatchStatus matchStatus;
+
+        // ── 모집 팀 정보 (게스트 모집 화면 '팀 정보' 칸, 2026-12-15)
+        @Schema(description = "팀 활동 지역 (시도 시군구)")
+        private String teamRegion;
+
+        @Schema(description = "팀 홈 구장")
+        private String teamHomeStadium;
+
+        @Schema(description = "팀 회원 수 (승인된 팀원)")
+        private Integer teamMemberCount;
+
+        @Schema(description = "팀 평균 나이 (만 나이, 생일 등록한 팀원 기준)")
+        private Integer teamAverageAge;
+
+        @Schema(description = "팀 성별 (0:남, 1:여, 2:무관)")
+        private Integer teamGenderType;
+
+        @Schema(description = "팀 연령대 비트마스크")
+        private Integer teamAgeGroups;
+
+        @Schema(description = "팀 소개")
+        private String teamDescription;
+
         @Schema(description = "생성일")
         private LocalDateTime createdDate;
     }
@@ -236,6 +265,12 @@ public class GuestDto {
 
         @Schema(description = "팀 이름")
         private String teamName;
+
+        @Schema(description = "프로필 이미지")
+        private String profileImageUrl;
+
+        @Schema(description = "게스트 참가자 여부 (false면 모집 팀 팀원)")
+        private Boolean guest;
     }
 
     @Data
@@ -290,6 +325,25 @@ public class GuestDto {
 
         @Schema(description = "신청일")
         private LocalDateTime createdDate;
+
+        // 아래는 내 신청 목록(/guest/my-applications)에서만 채운다
+        @Schema(description = "모집 팀 이름")
+        private String teamName;
+
+        @Schema(description = "경기 날짜")
+        private LocalDate matchDate;
+
+        @Schema(description = "경기 시간")
+        private String matchTime;
+
+        @Schema(description = "구장명")
+        private String stadiumName;
+
+        @Schema(description = "참가비")
+        private Integer fee;
+
+        @Schema(description = "모집 상태")
+        private String recruitmentStatus;
     }
 
     @Data

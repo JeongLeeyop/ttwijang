@@ -84,7 +84,7 @@
           >
             <i
               slot="suffix"
-              class="el-icon-search search-icon"
+              class="el-icon-search el-input__icon search-icon"
               @click="resetAndFetch"
             />
           </el-input>
@@ -118,7 +118,7 @@
       >
         <div class="card-logo">
           <img
-            :src="resolveLogoUrl(team.teamLogoUrl, team.teamName)"
+            :src="resolveLogoUrl(team.teamLogoUrl, team.teamName) | thumb"
             :alt="team.teamName"
             class="team-logo"
           >
@@ -165,6 +165,7 @@ import { Vue, Component } from 'vue-property-decorator';
 import { getAllLeagueTeams, getLeagueList } from '@/api/league';
 import { getSidoList, getSigunguList, getAllSigunguList } from '@/api/region';
 import { storageKey } from '@/enums/localStorage';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
 
 interface LeagueOption {
   uid: string
@@ -312,10 +313,7 @@ export default class LeagueTeams extends Vue {
     if (!raw) {
       return `https://ui-avatars.com/api/?name=${encodeURIComponent((name || '??').substring(0, 2))}&background=061da1&color=fff&size=80`;
     }
-    if (raw.startsWith('http') || raw.startsWith('/')) {
-      return raw;
-    }
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private goToTeam(team: LeagueTeamItem): void {
@@ -327,12 +325,12 @@ export default class LeagueTeams extends Vue {
 
 <style scoped>
 .league-teams-page {
-  height: calc(100vh - 60px);
+  height: calc(calc(var(--vh, 1vh) * 100) - 60px);
   margin-top: 60px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: #f5f5f5;
-  padding-bottom: 80px;
+  padding-bottom: calc(80px + var(--sab));
 }
 
 .page-header {
@@ -342,13 +340,13 @@ export default class LeagueTeams extends Vue {
 }
 
 .page-title {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
   margin: 0 0 4px;
 }
 
 .page-subtitle {
-  font-size: 13px;
+  font-size: 16px;
   opacity: 0.8;
   margin: 0;
 }
@@ -375,7 +373,7 @@ export default class LeagueTeams extends Vue {
 }
 
 .filter-label {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #888;
   flex-shrink: 0;
@@ -426,7 +424,7 @@ export default class LeagueTeams extends Vue {
   gap: 8px;
   padding: 60px 0;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .loading-wrap i,
@@ -467,7 +465,7 @@ export default class LeagueTeams extends Vue {
   background: #f2f2f2;
   color: #999;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -498,7 +496,7 @@ export default class LeagueTeams extends Vue {
 }
 
 .team-name {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   color: #222;
 }
@@ -509,7 +507,7 @@ export default class LeagueTeams extends Vue {
   background: #f0f2ff;
   color: #061da1;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -518,13 +516,13 @@ export default class LeagueTeams extends Vue {
   display: flex;
   align-items: center;
   gap: 3px;
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
   margin-bottom: 6px;
 }
 
 .team-region i {
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .team-stats {
@@ -538,13 +536,13 @@ export default class LeagueTeams extends Vue {
   background: #f5f5f5;
   color: #555;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 15px;
   white-space: nowrap;
 }
 
 .card-arrow {
   color: #ccc;
-  font-size: 14px;
+  font-size: 17px;
   flex-shrink: 0;
 }
 
@@ -553,7 +551,7 @@ export default class LeagueTeams extends Vue {
   text-align: center;
   padding: 16px;
   color: #061da1;
-  font-size: 14px;
+  font-size: 17px;
   cursor: pointer;
 }
 </style>

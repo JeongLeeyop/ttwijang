@@ -74,6 +74,7 @@ class UserServiceImpl implements UserService {
 	private final TokenStore tokenStore;
 	private final UserFcmTokenRepository userFcmTokenRepository;
 	private final TeamMemberRepository teamMemberRepository;
+	private final ClientUserService clientUserService;
 
 	@Override
 	public Page<UserDto.Page> list(UserSearch userSearch, Pageable pageable) {
@@ -144,16 +145,10 @@ class UserServiceImpl implements UserService {
 	@Transactional
 	@Override
 	public void delete(User user) {
-		// user.setWithdrawStatus(true);
-		// userRepository.save(user);
-		userRepository.delete(user);
-		postRepository.deleteWithdrawUser(user.getUid());
-		userFcmTokenRepository.deleteByUserUid(user.getUid());
-
-		Collection<OAuth2AccessToken> tokens = tokenStore.findTokensByClientIdAndUserName("singha_oauth", user.getUserId());
-		for (OAuth2AccessToken token : tokens) {
-			tokenStore.removeAccessToken(token);
-		}
+		// 행 삭제 대신 회원 탈퇴와 같은 익명화(2026-12-04) — user를 참조하는 캐시·결제·정산 기록 때문에 실제 삭제하면
+		// FK 오류·고아 데이터가 생기고 결제 기록 보관 의무와도 충돌한다(user/CLAUDE.md "회원 탈퇴"). 팀 정리·정기결제 해지·
+		// 캐시 소멸·토큰 삭제도 같이 된다. 팀 운영자는 위임 전엔 거절된다.
+		clientUserService.withdrawByAdmin(user.getUid());
 	}
 
 	@Transactional
@@ -162,6 +157,13 @@ class UserServiceImpl implements UserService {
 		User user = userRepository.findById(userUid).orElseThrow(() -> new UserNotFoundException());
 		user.setEnabled(enabled);
 		userRepository.save(user);
+		// 비활성화하면 이미 발급된 로그인 토큰도 끊는다(2026-12-04) — 예전엔 비활성화해도 기존 토큰으로 계속 이용 가능했다
+		if (!enabled) {
+			for (OAuth2AccessToken token : tokenStore.findTokensByClientIdAndUserName("singha_oauth", user.getUserId())) {
+				if (token.getRefreshToken() != null) tokenStore.removeRefreshToken(token.getRefreshToken());
+				tokenStore.removeAccessToken(token);
+			}
+		}
 	}
 
 	@Override

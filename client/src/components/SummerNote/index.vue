@@ -4,6 +4,7 @@
 
 <script lang="ts">
 import { uploadFile } from '@/api/attachedFile';
+import { compressImage } from '@/utils/compressImage';
 import $ from 'jquery';
 import 'popper.js';
 
@@ -73,14 +74,15 @@ export default class extends Vue {
       codeviewIframeFilter: false,
       toolbar: that.getToolbar(),
       callbacks: {
-        onImageUpload: function(files: any) {
+        onImageUpload: async function(files: any) {
           const formData = new FormData();
-          const attachedFile = files[0];
-          formData.append('file', attachedFile);
-          if (!attachedFile.type.startsWith('image')) {
+          if (!files[0].type.startsWith('image')) {
             that.$message.warning('이미지 파일만 업로드 가능합니다.');
             return;
           }
+          // 큰 사진도 축소 후 크기로 판단
+          const attachedFile = await compressImage(files[0]);
+          formData.append('file', attachedFile);
           if (attachedFile.size > 3 * 1024 * 1024) {
             that.$message.warning('최대 3MB까지 업로드 가능합니다.');
             return;

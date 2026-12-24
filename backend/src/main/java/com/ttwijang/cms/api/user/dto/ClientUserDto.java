@@ -98,11 +98,11 @@ public class ClientUserDto {
         private String lat;
         private String lon;
         private Integer gender;
-        private Integer point;
+        private Integer point; // 무시됨 — 사용자가 바꿀 수 없음(updateInfo 참고)
         private String profileImageUrl;
 
-        // 마케팅 동의 여부
-        private boolean marketingStatus;
+        // 마케팅 동의 여부 — 보내지 않으면(null) 기존 값 유지
+        private Boolean marketingStatus;
     }
 
     @Data

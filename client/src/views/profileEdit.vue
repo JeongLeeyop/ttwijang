@@ -280,7 +280,7 @@ export default class ProfileEdit extends Vue {
         this.profileImagePreview = url;
       }
     } catch (error) {
-      this.$message.error('이미지 업로드에 실패했습니다.');
+      this.$message.error(error?.response?.data?.message || '이미지 업로드에 실패했습니다.');
       this.profileImagePreview = this.form.profileImageUrl || '';
     } finally {
       this.isUploadingImage = false;
@@ -483,12 +483,12 @@ export default class ProfileEdit extends Vue {
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .avatar-hint {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: 15px;
   color: #aab2cc;
 }
 </style>

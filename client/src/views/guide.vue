@@ -224,7 +224,7 @@ export default class GuidePage extends Vue {
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 20px;
   padding: 4px 14px;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 1.5px;
   margin-bottom: 16px;
@@ -239,7 +239,7 @@ export default class GuidePage extends Vue {
 }
 
 .hero-sub {
-  font-size: 13px;
+  font-size: 16px;
   color: rgba(255, 255, 255, 0.8);
   line-height: 1.6;
   margin-bottom: 24px;
@@ -267,7 +267,7 @@ export default class GuidePage extends Vue {
 }
 
 .score-demo-val {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 900;
   color: #ffd700;
   margin-left: 8px;
@@ -287,7 +287,7 @@ export default class GuidePage extends Vue {
 }
 
 .section-tag {
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 800;
   color: #061da1;
   background: rgba(6, 29, 161, 0.08);
@@ -299,7 +299,7 @@ export default class GuidePage extends Vue {
 }
 
 .section-title {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 800;
   color: #111;
   margin: 0 0 12px;
@@ -307,7 +307,7 @@ export default class GuidePage extends Vue {
 }
 
 .section-desc {
-  font-size: 14px;
+  font-size: 17px;
   color: #555;
   line-height: 1.7;
   margin-bottom: 14px;
@@ -325,7 +325,7 @@ export default class GuidePage extends Vue {
   gap: 4px;
   background: #f0f3ff;
   color: #061da1;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   padding: 5px 10px;
   border-radius: 8px;
@@ -347,21 +347,21 @@ export default class GuidePage extends Vue {
 }
 
 .level-range {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 900;
   min-width: 46px;
   text-align: center;
 }
 
 .level-name {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   margin-bottom: 2px;
   text-align: left;
 }
 
 .level-desc {
-  font-size: 12px;
+  font-size: 15px;
   opacity: 0.75;
 }
 
@@ -389,7 +389,7 @@ export default class GuidePage extends Vue {
   border-radius: 50%;
   background: #061da1;
   color: #fff;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -398,7 +398,7 @@ export default class GuidePage extends Vue {
 }
 
 .step-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #111;
   margin-bottom: 4px;
@@ -406,7 +406,7 @@ export default class GuidePage extends Vue {
 }
 
 .step-desc {
-  font-size: 12px;
+  font-size: 15px;
   color: #777;
   line-height: 1.5;
 }
@@ -436,14 +436,14 @@ export default class GuidePage extends Vue {
 }
 
 .tip-icon {
-  font-size: 22px;
+  font-size: 24px;
   flex-shrink: 0;
   width: 36px;
   text-align: center;
 }
 
 .tip-title {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
   color: #111;
   margin-bottom: 2px;
@@ -451,7 +451,7 @@ export default class GuidePage extends Vue {
 }
 
 .tip-desc {
-  font-size: 12px;
+  font-size: 15px;
   color: #777;
 }
 
@@ -475,14 +475,14 @@ export default class GuidePage extends Vue {
 }
 
 .usage-name {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   color: #111;
   margin-bottom: 4px;
 }
 
 .usage-desc {
-  font-size: 11px;
+  font-size: 15px;
   color: #888;
   line-height: 1.5;
 }

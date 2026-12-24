@@ -309,14 +309,14 @@ export default class TeamFeeManage extends Vue {
 .back-button {
   background: none;
   border: none;
-  font-size: 22px;
+  font-size: 24px;
   color: #333;
   cursor: pointer;
   padding: 4px;
 }
 
 .header-title {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
   color: #222;
   margin: 0;
@@ -326,7 +326,7 @@ export default class TeamFeeManage extends Vue {
   display: flex;
   justify-content: center;
   padding: 60px 0;
-  font-size: 24px;
+  font-size: 26px;
   color: #999;
 }
 
@@ -348,21 +348,21 @@ export default class TeamFeeManage extends Vue {
 }
 
 .status-title {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   color: #222;
   margin-bottom: 6px;
 }
 
 .status-desc {
-  font-size: 13px;
+  font-size: 16px;
   color: #888;
   margin: 0 0 12px;
   line-height: 1.6;
 }
 
 .fee-amount {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 800;
   color: #061da1;
   margin-bottom: 12px;
@@ -372,13 +372,13 @@ export default class TeamFeeManage extends Vue {
   display: flex;
   justify-content: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 16px;
   color: #555;
   margin-bottom: 6px;
 }
 
 .billing-day {
-  font-size: 12px;
+  font-size: 15px;
   color: #999;
   margin-bottom: 16px;
 }
@@ -409,18 +409,18 @@ export default class TeamFeeManage extends Vue {
 }
 
 .fee-step-label {
-  font-size: 12px;
+  font-size: 15px;
   color: #888;
 }
 
 .fee-step-amount {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
   color: #222;
 }
 
 .fee-step-balance {
-  font-size: 11px;
+  font-size: 15px;
   color: #8a8fa3;
   margin-top: 2px;
 }
@@ -431,7 +431,7 @@ export default class TeamFeeManage extends Vue {
   border-radius: 8px;
   background: #061da1;
   color: #fff;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -443,7 +443,7 @@ export default class TeamFeeManage extends Vue {
 }
 
 .fee-step-done {
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #2e7d32;
   white-space: nowrap;
@@ -454,7 +454,7 @@ export default class TeamFeeManage extends Vue {
   padding: 14px;
   border: none;
   border-radius: 8px;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
   margin-top: 8px;
@@ -482,7 +482,7 @@ export default class TeamFeeManage extends Vue {
   padding: 40px 20px;
   text-align: center;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .history-section {
@@ -494,7 +494,7 @@ export default class TeamFeeManage extends Vue {
 
 .section-label {
   display: block;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   color: #555;
   margin-bottom: 10px;
@@ -506,7 +506,7 @@ export default class TeamFeeManage extends Vue {
   justify-content: space-between;
   padding: 10px 0;
   border-top: 1px solid #f0f0f0;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .history-item:first-of-type {

@@ -34,6 +34,9 @@
         <el-option label="사용(차감)" value="USE" />
         <el-option label="환불" value="REFUND" />
         <el-option label="취소" value="CANCEL" />
+        <el-option label="소멸" value="EXPIRE" />
+        <el-option label="팀 월회비(기록)" value="TEAM_FEE" />
+        <el-option label="팀 정산금(기록)" value="SETTLEMENT" />
       </el-select>
     </div>
 
@@ -52,8 +55,9 @@
         </el-table-column>
         <el-table-column label="금액" width="130" align="right">
           <template slot-scope="{ row }">
-            <span :class="row.transactionType === 'USE' ? 'amount-neg' : 'amount-pos'">
-              {{ row.transactionType === 'USE' ? '-' : '+' }}{{ row.amount.toLocaleString() }}원
+            <span v-if="isRecordOnly(row)">{{ row.amount.toLocaleString() }}원</span>
+            <span v-else :class="isDeduct(row) ? 'amount-neg' : 'amount-pos'">
+              {{ isDeduct(row) ? '-' : '+' }}{{ row.amount.toLocaleString() }}원
             </span>
           </template>
         </el-table-column>
@@ -127,14 +131,15 @@ export default class extends Vue {
   async fetchTransactions() {
     this.loading = true;
     try {
+      // 유형 필터는 서버에서 — 예전엔 현재 페이지 안에서만 걸러 다른 페이지의 내역이 안 보이고 페이지 수도 틀렸다
       const res = await getAdminUserTransactions(this.userUid, {
         page: this.currentPage,
         size: this.pageSize,
+        type: this.typeFilter || undefined,
       });
       const { data } = res;
-      const all = data.content || data || [];
-      this.transactions = this.typeFilter ? all.filter((t: any) => t.transactionType === this.typeFilter) : all;
-      this.totalElements = data.totalElements || this.transactions.length;
+      this.transactions = data.content || data || [];
+      this.totalElements = data.totalElements ?? this.transactions.length;
     } catch {
       this.$message.error('내역을 불러오는데 실패했습니다.');
     } finally {
@@ -147,16 +152,34 @@ export default class extends Vue {
     this.fetchTransactions();
   }
 
+  // 소멸·충전환불도 잔액이 줄어드는 거래라 '-'로 표시
+  isDeduct(row: any): boolean {
+    return row.transactionType === 'USE' || row.transactionType === 'EXPIRE'
+      || (row.transactionType === 'REFUND' && row.referenceType === 'CHARGE_REFUND');
+  }
+
+  // 월회비(카드 청구)·정산금(계좌 송금)은 캐시 잔액과 무관한 기록 — +/- 를 붙이면 잔액이 바뀐 것처럼 보인다
+  isRecordOnly(row: any): boolean {
+    return row.transactionType === 'TEAM_FEE' || row.transactionType === 'SETTLEMENT';
+  }
+
   typeLabel(type: string): string {
     const map: Record<string, string> = {
-      CHARGE: '충전', USE: '차감', REFUND: '환불', EARN: '지급', CANCEL: '취소',
+      CHARGE: '충전',
+      USE: '차감',
+      REFUND: '환불',
+      EARN: '지급',
+      CANCEL: '취소',
+      EXPIRE: '소멸',
+      TEAM_FEE: '월회비',
+      SETTLEMENT: '정산금',
     };
     return map[type] || type;
   }
 
   typeTagType(type: string): string {
     const map: Record<string, string> = {
-      CHARGE: 'primary', EARN: 'success', USE: 'danger', REFUND: 'warning', CANCEL: 'info',
+      CHARGE: 'primary', EARN: 'success', USE: 'danger', REFUND: 'warning', CANCEL: 'info', EXPIRE: 'info',
     };
     return map[type] || '';
   }

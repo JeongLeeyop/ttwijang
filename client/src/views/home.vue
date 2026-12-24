@@ -22,7 +22,7 @@
           >
             <div class="team-card-left">
               <div class="match-vs">
-                <img :src="card.teamLogo" :alt="card.teamName" class="team-logo">
+                <img :src="card.teamLogo | thumb" :alt="card.teamName" class="team-logo">
               </div>
             </div>
             <div class="team-card-right">
@@ -64,7 +64,7 @@
             <div class="recruit-mini-logo">
               <img
                 v-if="rt.logoUrl"
-                :src="rt.logoUrl"
+                :src="rt.logoUrl | thumb"
                 alt="로고"
                 class="mini-logo-img"
               >
@@ -77,11 +77,14 @@
       </div> -->
 
       <!-- League Schedule Section -->
+      <!-- touchstart.stop: 앱(Flutter)이 주입한 당겨서 새로고침 스크립트는 document의 touchstart로 제스처를 시작한다.
+           패널을 손을 뗐다가 다시 아래로 끌면 그 스크립트가 '당김'으로 판정해 새로고침되므로 여기서 전파를 막는다.
+           (패널 드래그 자체는 onDragStart가 document에 touchmove/touchend를 따로 붙여서 영향 없음) -->
       <div
         class="league-section"
         :class="{ 'expanded': isExpanded, 'dragging': isDragging }"
         :style="sectionStyle"
-        @touchstart="onDragStart"
+        @touchstart.stop="onDragStart"
         @mousedown="onDragStart"
       >
         <div
@@ -138,7 +141,7 @@
                 <tr v-for="(team, index) in leagueTable" :key="index">
                   <td class="rank-cell">
                     <span class="rank-number">{{ index + 1 }}</span>
-                    <img :src="team.logo" :alt="team.name" class="team-mini-logo">
+                    <img :src="team.logo | thumb" :alt="team.name" class="team-mini-logo">
                     <span class="team-name">{{ team.name }}</span>
                   </td>
                   <td class="points">{{ team.points }}</td>
@@ -160,7 +163,7 @@
               <div class="past-match-teams">
                 <div class="past-team">
                   <span class="past-team-name">{{ match.homeTeam }}</span>
-                  <img :src="match.homeLogo" :alt="match.homeTeam" class="past-team-logo">
+                  <img :src="match.homeLogo | thumb" :alt="match.homeTeam" class="past-team-logo">
                 </div>
                 <div class="past-match-score">
                   <span class="score-number">{{ match.homeScore }}</span>
@@ -168,7 +171,7 @@
                   <span class="score-number">{{ match.awayScore }}</span>
                 </div>
                 <div class="past-team">
-                  <img :src="match.awayLogo" :alt="match.awayTeam" class="past-team-logo">
+                  <img :src="match.awayLogo | thumb" :alt="match.awayTeam" class="past-team-logo">
                   <span class="past-team-name">{{ match.awayTeam }}</span>
                 </div>
               </div>
@@ -193,11 +196,11 @@
             <div class="match-versus">
               <div class="match-team">
                 <span class="match-team-name">{{ match.homeTeam }}</span>
-                <img :src="match.homeLogo" :alt="match.homeTeam" class="match-team-logo">
+                <img :src="match.homeLogo | thumb" :alt="match.homeTeam" class="match-team-logo">
               </div>
               <span class="vs-text">VS</span>
               <div class="match-team">
-                <img :src="match.awayLogo" :alt="match.awayTeam" class="match-team-logo">
+                <img :src="match.awayLogo | thumb" :alt="match.awayTeam" class="match-team-logo">
                 <span class="match-team-name">{{ match.awayTeam }}</span>
               </div>
             </div>
@@ -210,6 +213,7 @@
 </template>
 
 <script lang="ts">
+import { hhmm } from '@/utils/time';
 import {
   Vue, Component, Watch, Prop,
 } from 'vue-property-decorator';
@@ -217,10 +221,13 @@ import VueSlickCarousel from 'vue-slick-carousel';
 import 'vue-slick-carousel/dist/vue-slick-carousel.css';
 import 'vue-slick-carousel/dist/vue-slick-carousel-theme.css';
 import { getLeagueList, getLeagueStandings, getLeagueSchedule } from '@/api/league';
-import { getMatchList } from '@/api/match';
+import { getMyTeamMatches } from '@/api/match';
+import { isMatchEnded } from '@/utils/matchTime';
 import { getGuestRecruitmentList } from '@/api/guest';
-import { getRecruitingTeams } from '@/api/team';
+import { getRecruitingTeams, getMyTeams } from '@/api/team';
 import { storageKey } from '@/enums/localStorage';
+import { fileUrl, THUMB } from '@/utils/fileUrl';
+import { byNearest, matchTimestamp } from '@/utils/sortByNearest';
 
 interface HomeCard {
   uid: string
@@ -286,6 +293,9 @@ export default class extends Vue {
 
   private fromHandle = false
 
+  /** 펼친 상태에서 목록 맨 위에서 시작한 끌기 — 아래로 끌면 창을 닫는다 */
+  private contentPull = false
+
   private dragStartY = 0
 
   private dragStartClientX = 0
@@ -331,7 +341,7 @@ export default class extends Vue {
       slidesToScroll: 1,
       arrows: false,
       centerMode: true,
-      centerPadding: '60px',
+      centerPadding: '24px',
       swipeToSlide: true,
       touchThreshold: 5,
       initialSlide: 0,
@@ -411,6 +421,27 @@ export default class extends Vue {
     }
   }
 
+  /** 내 팀의 다가오는 매치 (로그인 안 했거나 팀이 없으면 빈 목록) */
+  private async loadMyTeamUpcomingMatches(): Promise<any[]> {
+    try {
+      const teamRes = await getMyTeams();
+      const teamData = teamRes.data;
+      const team = Array.isArray(teamData) ? teamData[0] : teamData;
+      if (!team || !team.uid) return [];
+      const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = new Date();
+      const until = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const res = await getMyTeamMatches(team.uid, { startDate: fmt(today), endDate: fmt(until), size: 50 });
+      const list = res.data?.content || res.data || [];
+      return list
+        .filter((m: any) => m.status !== 'COMPLETED' && m.status !== 'CANCELLED')
+        .filter((m: any) => !isMatchEnded(m.matchDate, m.matchTime, m.durationHours))
+        .slice(0, 10);
+    } catch (e) {
+      return [];
+    }
+  }
+
   private async loadTeamCards(): Promise<void> {
     try {
       const regionParams: any = {};
@@ -418,13 +449,14 @@ export default class extends Vue {
         regionParams.regionCode = this.effectiveRegion;
       }
 
-      // 일반 매치 + 게스트 모집 동시 호출
-      const [matchRes, guestRes] = await Promise.all([
-        getMatchList({ ...regionParams, status: 'RECRUITING', size: 10 }),
+      // 일반 매치(친선·자체)는 팀 안에서 하는 경기라 **내 팀 매치만** 보여준다(2026-12-12).
+      // 예전엔 지역의 모든 팀 매치가 떠서 다른 팀 사람이 남의 팀 경기에 신청할 수 있었다. 게스트 모집은 그대로 모두에게 보인다.
+      const [myMatches, guestRes] = await Promise.all([
+        this.loadMyTeamUpcomingMatches(),
         getGuestRecruitmentList({ ...regionParams, status: 'RECRUITING', size: 10 }),
       ]);
 
-      const matchCards: HomeCard[] = (matchRes.data?.content || []).map((m: any): HomeCard => {
+      const matchCards: HomeCard[] = myMatches.map((m: any): HomeCard => {
         const dateInfo = this.formatMatchDate(m.matchDate);
         return {
           uid: m.uid,
@@ -433,7 +465,7 @@ export default class extends Vue {
           teamLogo: (() => {
             const raw = m.hostTeamLogoUrl;
             if (!raw) return this.getTeamLogo(m.hostTeamName || '');
-            return (raw.startsWith('http') || raw.startsWith('/')) ? raw : `/api/attached-file/${raw}`;
+            return fileUrl(raw, THUMB.SMALL);
           })(),
           matchDate: dateInfo.date,
           matchDay: dateInfo.day,
@@ -446,7 +478,10 @@ export default class extends Vue {
         };
       });
 
-      const guestCards: HomeCard[] = (guestRes.data?.content || []).map((g: any): HomeCard => {
+      // 경기 시작 시각이 지난 모집은 상태값이 RECRUITING이어도 신청할 수 없으니 빼고 보여준다(2026-12)
+      const guestCards: HomeCard[] = (guestRes.data?.content || [])
+        .filter((g: any) => !(matchTimestamp(g.matchDate, g.matchTime) <= Date.now()))
+        .map((g: any): HomeCard => {
         const dateInfo = this.formatMatchDate(g.matchDate);
         const posLabels: Record<string, string> = { FIELD: '필드', GK: '골키퍼', ANY: '포지션 무관' };
         return {
@@ -456,7 +491,7 @@ export default class extends Vue {
           teamLogo: (() => {
             const raw = g.teamLogoUrl;
             if (!raw) return this.getTeamLogo(g.teamName || '');
-            return (raw.startsWith('http') || raw.startsWith('/')) ? raw : `/api/attached-file/${raw}`;
+            return fileUrl(raw, THUMB.SMALL);
           })(),
           matchDate: dateInfo.date,
           matchDay: dateInfo.day,
@@ -537,12 +572,12 @@ export default class extends Vue {
 
       this.recentMatches = allMatches
         .filter((m: any) => m.status === 'COMPLETED')
-        .sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)))
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)))
         .map((match: any) => this.transformMatch(match, true));
 
       this.upcomingMatches = allMatches
         .filter((m: any) => m.status !== 'COMPLETED')
-        .sort((a: any, b: any) => sortKey(a).localeCompare(sortKey(b)))
+        .sort(byNearest((m: any) => matchTimestamp(m.matchDate, m.matchTime)))
         .map((match: any) => this.transformMatch(match, false));
     } catch (error) {
       console.warn('일정 로드 실패:', error);
@@ -554,7 +589,7 @@ export default class extends Vue {
       uid: match.uid || '',
       date: this.formatDate(match.matchDate),
       day: this.getDayOfWeek(match.matchDate),
-      time: match.matchTime || '',
+      time: hhmm(match.matchTime),
       location: match.stadiumName || '',
       homeTeam: match.homeTeamName || '',
       awayTeam: match.awayTeamName || '',
@@ -570,8 +605,7 @@ export default class extends Vue {
 
   private resolveLogoUrl(raw: string | null | undefined, name: string): string {
     if (!raw) return this.getTeamLogo(name || '');
-    if (raw.startsWith('http') || raw.startsWith('/')) return raw;
-    return `/api/attached-file/${raw}`;
+    return fileUrl(raw, THUMB.SMALL);
   }
 
   private formatDate(dateStr: string): string {
@@ -653,6 +687,37 @@ export default class extends Vue {
     return {};
   }
 
+  /** 창이 펼쳐져 있을 때만 문서 전체 클릭을 듣는다 — 창 위 빈 곳은 레이아웃의 헤더라 이 페이지의 @click이 닿지 않는다(2026-12) */
+  @Watch('isExpanded')
+  onSectionExpandedChanged(expanded: boolean): void {
+    document.removeEventListener('click', this.onOutsideTap);
+    if (!expanded) return;
+    // 펼친 그 클릭이 곧바로 닫기로 잡히지 않게 다음 틱에 붙인다
+    setTimeout(() => {
+      if (!this.isExpanded) return;
+      document.addEventListener('click', this.onOutsideTap);
+      this.$once('hook:beforeDestroy', () => document.removeEventListener('click', this.onOutsideTap));
+    }, 0);
+  }
+
+  /** 펼친 창의 빈 곳(창 바깥)을 누르면 닫는다 — 버튼·입력·헤더 아이콘 등 누를 수 있는 곳은 제외(2026-12) */
+  private onOutsideTap(e: MouseEvent): void {
+    if (!this.isExpanded) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.league-section, button, a, input, select, textarea, i, img, svg, .el-select, .el-popover, .el-dialog, .el-message-box, .footer, [role="button"]')) return;
+    this.collapseSection();
+  }
+
+  private collapseSection(): void {
+    this.sectionTop = this.collapsedTop;
+    this.isExpanded = false;
+  }
+
+  private expandSection(): void {
+    this.sectionTop = this.expandedTop;
+    this.isExpanded = true;
+  }
+
   private onDragStart(e: TouchEvent | MouseEvent): void {
     const target = e.target as HTMLElement;
     this.fromHandle = !!target.closest('.league-section-handle');
@@ -660,8 +725,12 @@ export default class extends Vue {
 
     // 펼쳐진 상태에서 콘텐츠 영역을 터치한 경우, 패널 드래그 대신
     // 네이티브 스크롤이 동작하도록 드래그를 시작하지 않는다.
+    // 목록이 스크롤된 상태면 스크롤에 맡기고, 맨 위에 있으면 '아래로 끌기 = 닫기'로 받는다(2026-12)
+    this.contentPull = false;
     if (this.isExpanded && fromContent && !this.fromHandle) {
-      return;
+      const content = target.closest('.league-section-content') as HTMLElement | null;
+      if (content && content.scrollTop > 0) return;
+      this.contentPull = true;
     }
 
     this.isDragging = true;
@@ -697,6 +766,12 @@ export default class extends Vue {
 
     if (this.touchMoveIntent !== 'vertical') return;
 
+    // 목록 맨 위에서 위로 끄는 건 스크롤 — 창 끌기를 그만둔다
+    if (this.contentPull && deltaY < 0) {
+      this.isDragging = false;
+      return;
+    }
+
     if (e.cancelable) e.preventDefault();
 
     let newTop = this.dragStartTop + deltaY;
@@ -729,6 +804,16 @@ export default class extends Vue {
 
     const intent = this.touchMoveIntent;
     this.touchMoveIntent = 'unknown';
+
+    // 손잡이를 끌지 않고 누르기만 하면 열고 닫기
+    // (손가락이 몇 px 흔들리는 건 누른 것으로 본다)
+    if (wasDragging && this.fromHandle
+      && (this.pendingTop === null || Math.abs(this.pendingTop - this.dragStartTop) < 6)) {
+      this.pendingTop = null;
+      if (this.isExpanded) this.collapseSection();
+      else this.expandSection();
+      return;
+    }
 
     if (!wasDragging || intent === 'horizontal' || this.pendingTop === null) {
       this.pendingTop = null;
@@ -845,7 +930,7 @@ export default class extends Vue {
 }
 
 .vs-badge {
-  font-size: 10px;
+  font-size: 15px;
   font-weight: 700;
   color: #ff6600;
   background: rgba(255, 102, 0, 0.1);
@@ -861,13 +946,13 @@ export default class extends Vue {
 }
 
 .team-tags .tag {
-  font-size: 10px;
+  font-size: 15px;
   padding: 2px 6px;
   line-height: 1.2;
 }
 
 .match-teams-names {
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 600;
   color: #333;
   margin-bottom: 2px;
@@ -878,13 +963,13 @@ export default class extends Vue {
 }
 
 .team-match-info {
-  font-size: 12px;
+  font-size: 15px;
   color: #666;
   line-height: 1.3;
 }
 
 .team-location {
-  font-size: 11px;
+  font-size: 15px;
   color: #999;
   display: flex;
   align-items: center;
@@ -906,11 +991,11 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .loading-container i {
-  font-size: 24px;
+  font-size: 26px;
   margin-bottom: 10px;
 }
 
@@ -918,14 +1003,14 @@ export default class extends Vue {
   text-align: center;
   padding: 40px;
   color: #999;
-  font-size: 14px;
+  font-size: 17px;
 }
 
 .league-empty-message {
   text-align: center;
   padding: 30px 16px;
   color: #888;
-  font-size: 13px;
+  font-size: 16px;
   background: rgba(255, 255, 255, 0.6);
   border-radius: 12px;
   margin: 8px 0;
@@ -951,7 +1036,7 @@ export default class extends Vue {
   background: none;
   border: none;
   color: #061da1;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   padding: 4px 0;
@@ -1001,12 +1086,12 @@ export default class extends Vue {
 }
 
 .mini-logo-icon {
-  font-size: 24px;
+  font-size: 26px;
   color: #adb5bd;
 }
 
 .recruit-mini-name {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 600;
   color: #333;
   text-align: center;
@@ -1017,7 +1102,7 @@ export default class extends Vue {
 }
 
 .recruit-mini-region {
-  font-size: 10px;
+  font-size: 15px;
   color: #999;
   text-align: center;
   white-space: nowrap;
